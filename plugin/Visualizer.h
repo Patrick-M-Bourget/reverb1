@@ -1,0 +1,157 @@
+#pragma once
+
+// The visualizer that fills the top of reverb1's editor, drawn from the Engine's Settings and the processor's level feed
+// (the spec's Layout and visualizer), in three views on one switch: Tail, Room and Field.
+//
+// Tail: time runs left to right after your input, level up and down from the centre line. Your input shows as a faint
+// grey picture travelling along it, Pre-delay as the gap before the space, the early reflections as thin amber ticks,
+// and the tail as a glowing slope that falls to -60 dB at Decay: a warm band for the lows, ringing for Decay times Low
+// Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Three handles: the Pre-delay edge
+// sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, and the
+// tail's end sideways sets Decay. With the Gate on the view fits the short gated tail, a red line where the gate closes
+// after Gate Hold. Duck draws delay1's red band along the top and bottom edges, deeper where the key plays.
+//
+// Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
+// glowing dot for your sound, a listener's dot, the early reflections as rays off its walls and the tail as a haze; a
+// Plate draws as a hanging sheet with ripples. Two handles: the back corner (or the plate's) sideways sets Size, and the
+// listener up and down sets Distance, nearer the sound up.
+//
+// Field: plugkit's stereo floor (FieldFloor), depth being time after your input. The early reflections land as pixel
+// clusters left and right, the tail as a haze of pixels that spreads as it widens and thins as it fades. Three moves,
+// delay1's: the first reflection nearer or farther sets Pre-delay, the haze's far edge sets Decay, and the arrows at the
+// floor's edges set Width.
+//
+// In every view Shimmer shows as sparks rising off the tail, Duck dims the haze while it pulls the tail down, and a
+// closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, the state light reading Frozen. The
+// Space's name sits at the top right. With Key on Sidechain and no Sidechain connected, it says so in its centre. The
+// Tail and Field time span rescales in steps (1, 2, 5, 10 or 20 s), easing to the new one, never during a drag.
+//
+// It is drawn in plugkit's Time-effect View (plugkit/ui/TimeEffectView.h), as every time effect in the suite is: the
+// frame, the switch with the state light, Freeze's tint and caption, the message and the value pills are the kit's.
+// Every drag is one gesture, one undo step (Shift for fine), and a double-click sets the setting back to its default; a
+// screen reader reads the handles as sliders.
+
+#include "PluginProcessor.h"
+#include "plugkit/ui/FieldFloor.h"
+#include "plugkit/ui/InputHistory.h"
+#include "plugkit/ui/LevelBallistics.h"
+#include "plugkit/ui/TimeEffectView.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include <optional>
+
+namespace reverb1
+{
+
+class Visualizer final : public plugkit::ui::TimeEffectView
+{
+public:
+    explicit Visualizer (PluginProcessor& processor);
+    ~Visualizer() override;
+
+    // The level feed's latest reading, seconds after the one before, and the settings now: what the next paint draws.
+    void update (const PluginProcessor::Levels& levels, double seconds);
+    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, or the span easing.
+    bool isMoving() const;
+
+    // The view (the processor's, which the switch shows).
+    PluginProcessor::View view() const;
+    void setView (PluginProcessor::View view);
+
+    // The area Tail draws its time along (under the switch row, inside the L and R and the time labels), and the span
+    // of time it shows: Tail's width and Field's depth, in seconds after your input.
+    juce::Rectangle<float> plotArea() const;
+    double span() const { return shownSpan; }
+    // Tail's mapping: seconds after your input to x.
+    float tailX (double seconds) const;
+
+    // The handles' places, in its own coordinates. Tail: the Pre-delay edge's (at its top), the Tone handle on the top
+    // of the tail and the Decay handle at its end. Room: the back corner (Size) and the listener (Distance). Field: the
+    // first reflection (Pre-delay), the haze's far edge (Decay) and the Width arrows.
+    juce::Point<float> preDelayPoint() const;
+    juce::Point<float> tonePoint() const;
+    juce::Point<float> decayPoint() const;
+    juce::Point<float> sizePoint() const;
+    juce::Point<float> listenerPoint() const;
+    juce::Point<float> widthArrow (bool right) const;
+    // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
+    // "Distance · 40%", "Width 100%", and with the Gate on "Gate closes · hold 250 ms".
+    juce::String preDelayReadout() const;
+    juce::String toneReadout() const;
+    juce::String decayReadout() const;
+    juce::String sizeReadout() const;
+    juce::String distanceReadout() const;
+    juce::String widthReadout() const;
+    juce::String gateReadout() const;
+    // Where the Gate closes, in seconds after your input, while it is on.
+    std::optional<double> gateClosesAt() const;
+
+    void resized() override;
+
+    // The span's steps, in seconds.
+    static constexpr double spanSteps[] { 1.0, 2.0, 5.0, 10.0, 20.0 };
+
+private:
+    void paintView (juce::Graphics& g) override;
+    // Reads the settings and the tempo, picks the span, and places the handles for the view.
+    void layOut();
+    void placeHandles();
+
+    void paintTail (juce::Graphics& g);
+    void paintRoom (juce::Graphics& g);
+    void paintPlate (juce::Graphics& g);
+    void paintField (juce::Graphics& g);
+    void paintDuckBand (juce::Graphics& g, juce::Rectangle<float> plot, const double* keyEnvelope, int bins);
+    void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
+
+    // The span the settings ask for, one of spanSteps.
+    double wantedSpan() const;
+    // Pre-delay in seconds, for the settings and the host's tempo, or with Pre-delay's (or its Note Value's) host value
+    // at value.
+    double preDelaySeconds() const;
+    double preDelaySecondsAt (double value) const;
+    // The Pre-delay host value (ms, or a Note Value's index while Sync is on) for a Pre-delay of seconds.
+    double preDelayValueFor (double seconds) const;
+    // Decay in seconds as the picture draws it: Infinite as the span, so its tail runs off the edge.
+    double shownDecay() const;
+    double shownDecayAt (double value) const;
+    // How loud the tail is at seconds after its start, in dB, for a band ringing for rt60 seconds (flat under Freeze),
+    // its build by the Space and, with the Gate on, its closing.
+    double tailDb (double seconds, double rt60) const;
+    double bloomSeconds() const;
+    // Where along the tail the Tone handle stands, in seconds after its start.
+    double toneSeconds() const;
+    // The tail's height at Tone's host value (normalised), from the centre line, at its loudest.
+    float tailHeight (double toneNormalised) const;
+    float tallestTail() const;
+    // Tail's time for an x.
+    double timeAtX (float x) const;
+    // Room's back wall half-width at a Size (a share, 1 for 100%), and the listener's y at a Distance (a share).
+    float backHalfWidth (double size) const;
+    float listenerY (double distance) const;
+    juce::Point<float> soundPoint() const;
+    // How much the haze is dimmed now: by Duck as the key plays, and by a closed Gate.
+    float hazeDim() const;
+    // Field's depth for a time.
+    juce::Point<float> fieldPoint (double seconds, double pan) const;
+
+    PluginProcessor& processor;
+    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width;
+    Settings settings;
+    double bpm = plugkit::fallbackBpm;
+
+    plugkit::ui::InputHistory history;
+    plugkit::ui::LevelBallistics tailBallistics, keyBallistics;
+    double tailLevelDb = plugkit::levelFloorDb, keyLevelDb = plugkit::levelFloorDb;
+    double sparkPhase = 0.0;
+    plugkit::ui::FieldFloor floor;
+
+    double shownSpan = 5.0;            // the span drawn, easing to the one wanted
+    std::optional<double> heldSpan;    // the span a drag started with, held until it ends
+    bool layingOut = false;
+
+    Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight;
+};
+
+} // namespace reverb1

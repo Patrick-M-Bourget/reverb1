@@ -41,6 +41,7 @@ endif()
 if(REVERB1_BUILD_PLUGIN)
     # Host-level checks drive the Plugin Shell the way a host does. One source per line, as above.
     add_executable(reverb1_plugin_tests
+        plugin/BodyTest.cpp
         plugin/EditorTest.cpp
         plugin/ParametersTest.cpp
         plugin/SidechainTest.cpp
