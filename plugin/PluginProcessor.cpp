@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <map>
 #include <utility>
+#include <vector>
 
 namespace reverb1
 {
@@ -38,18 +40,54 @@ void migrate (juce::ValueTree& state)
             setting.setProperty ("value", 0.0, nullptr);
 }
 
-// The Factory Presets the plugin bundles (presets/factory), each named by its file's name without the extension.
+// The Factory Presets the plugin bundles (presets/factory). Default is one file named Default; each other is named
+// "Group – Name" and lists as Name in its group (Factory/Group in the Preset browser), the groups and their Presets in
+// the spec's order by job, each with its one-line Try note, shown under the browser's list while it is highlighted.
+// A name no file can take (it has a colon, which Windows refuses and macOS's Finder shows as a slash) gives the
+// file's name after "Group – " as file.
+struct FactoryPresetInfo
+{
+    const char* group;
+    const char* name;
+    const char* hint;
+    const char* file = nullptr; // where it isn't name
+};
+const std::vector<FactoryPresetInfo>& factoryPresetInfo()
+{
+    static const std::vector<FactoryPresetInfo> info {
+        { "Vocals", "Vocal plate", "Try: Lead vocals that stay upfront." },
+        { "Vocals", "Ducked hall", "Try: Slow songs, tail blooms in the gaps." },
+        { "Drums", "Drum room", "Try: Room mics without the room." },
+        { "Drums", "Gated snare", "Try: The 80s snare." },
+        { "Instruments", "Warm chamber", "Try: Acoustic guitar, piano." },
+        { "Instruments", "Concert hall", "Try: Strings, orchestral." },
+        { "Ambient", "Shimmer cloud", "Try: Pads, guitar swells." },
+        { "Ambient", "Endless", "Try: Drones; play a chord and press Freeze." },
+        { "Ambient", "Dark cave", "Try: Sound design, cinematic hits." },
+        { "Utility", "Tiny ambience", "Try: Dry mixes that need a little air." },
+        { "Utility", "Send: hall 100% wet", "Try: On an aux send.", "Send hall 100% wet" },
+    };
+    return info;
+}
+
 std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> factoryPresets (const juce::String& fileExtension)
 {
-    std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> presets;
+    const auto dash = juce::String::fromUTF8 (" \xe2\x80\x93 ");
+    std::map<juce::String, plugkit::ui::PresetLibrary::FactoryPresetData> files; // by file name, without the extension
     for (int i = 0; i < FactoryPresets::namedResourceListSize; ++i)
     {
         int size = 0;
         const auto* data = FactoryPresets::getNamedResource (FactoryPresets::namedResourceList[i], size);
-        presets.push_back ({ juce::String::fromUTF8 (FactoryPresets::originalFilenames[i]).upToLastOccurrenceOf (fileExtension, false, false),
-                             data,
-                             size });
+        const auto fileName = juce::String::fromUTF8 (FactoryPresets::originalFilenames[i]).upToLastOccurrenceOf (fileExtension, false, false);
+        files[fileName] = { fileName, data, size };
     }
+    std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> presets;
+    for (const auto& [group, name, hint, file] : factoryPresetInfo())
+        if (const auto found = files.extract (juce::String (group) + dash + (file != nullptr ? file : name)))
+            presets.push_back ({ name, found.mapped().data, found.mapped().size, group, hint });
+    // Default, and any file the table doesn't name, in Factory itself.
+    for (const auto& [fileName, data] : files)
+        presets.push_back (data);
     return presets;
 }
 
