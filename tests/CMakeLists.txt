@@ -10,9 +10,11 @@ include(Catch)
 
 # One source per line, sorted, so tickets adding tests in parallel merge cleanly.
 add_executable(reverb1_engine_tests
+    engine/DuckGateTest.cpp
     engine/NonFiniteInputTest.cpp
     engine/OutputGainTest.cpp
     engine/RealtimeSafetyTest.cpp
+    engine/ReverbTest.cpp
     engine/TailAndLatencyTest.cpp
 )
 # plugkit::test_support's AllocationGuard replaces operator new and delete in this executable.
@@ -40,6 +42,8 @@ if(REVERB1_BUILD_PLUGIN)
     # Host-level checks drive the Plugin Shell the way a host does. One source per line, as above.
     add_executable(reverb1_plugin_tests
         plugin/EditorTest.cpp
+        plugin/ParametersTest.cpp
+        plugin/SidechainTest.cpp
         plugin/StateTest.cpp
         plugin/TailAndLatencyTest.cpp
     )

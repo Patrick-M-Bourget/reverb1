@@ -2,6 +2,7 @@
 add_compile_options(${reverb1_compile_options})
 add_library(reverb1_engine STATIC
     src/Engine.cpp
+    src/Settings.cpp
 )
 add_library(reverb1::engine ALIAS reverb1_engine)
 
@@ -16,3 +17,5 @@ if(MSVC)
 else()
     target_compile_options(reverb1_engine PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 endif()
+# Linked into the plugin formats that load as shared libraries (VST3, CLAP), so built position-independent.
+set_target_properties(reverb1_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
