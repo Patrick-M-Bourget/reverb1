@@ -1,10 +1,10 @@
 // The tail and the latency the Engine reports, held against what it plays: Global Bypass passes the input delayed by
-// exactly the latency, and the output falls silent within the tail once the input stops, with Global Bypass on or off
-// (a tail rings out under Global Bypass: plugkit's docs/adr/0005). Those two are written from tailSecondsFor and
-// latencySamplesFor, so they still hold once the Engine has a tail or a latency of its own; the last pins Output Gain
-// alone at none of either.
+// exactly the latency (none), and the tail falls below -60 dB of the input within the reported tail once the input
+// stops, in every Space, with Global Bypass on or off (a tail rings out under Global Bypass: plugkit's docs/adr/0005).
+// The last cases pin the tail's formula: Pre-delay plus 1.2 times the longest band's RT60, and an infinite tail under
+// Freeze or at Infinite, so the host keeps calling.
 
-#include "reverb1/Engine.h"
+#include "Play.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -12,33 +12,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <vector>
+
+using reverb1::Engine;
+using reverb1::Settings;
 
 namespace
 {
 
-constexpr int blockSize = 512;
-
-// Plays input through engine in blocks of blockSize, both channels the same, and returns the left channel.
-std::vector<float> play (reverb1::Engine& engine, const std::vector<float>& input)
-{
-    std::vector<float> output (input.size());
-    std::vector<float> left (blockSize), right (blockSize);
-    for (std::size_t start = 0; start < input.size(); start += blockSize)
-    {
-        const auto length = std::min<std::size_t> (blockSize, input.size() - start);
-        for (std::size_t i = 0; i < length; ++i)
-            left[i] = right[i] = input[start + i];
-        float* channels[] = { left.data(), right.data() };
-        engine.process (channels, 2, static_cast<int> (length));
-        for (std::size_t i = 0; i < length; ++i)
-            output[start + i] = left[i];
-    }
-    return output;
-}
-
-// A deterministic noise-like signal in [-0.5, 0.5].
-std::vector<float> signal (std::size_t length)
+// A deterministic noise-like signal in [-0.5, 0.5], the same on both channels.
+reverb1::test::Channels signal (std::size_t length)
 {
     std::vector<float> samples (length);
     unsigned state = 12345u;
@@ -47,7 +31,7 @@ std::vector<float> signal (std::size_t length)
         state = state * 1664525u + 1013904223u;
         sample = static_cast<float> (state >> 8) / static_cast<float> (1u << 24) - 0.5f;
     }
-    return samples;
+    return { samples, samples };
 }
 
 } // namespace
@@ -55,45 +39,74 @@ std::vector<float> signal (std::size_t length)
 TEST_CASE ("Global Bypass passes the input delayed by exactly the Engine's latency")
 {
     const double sampleRate = GENERATE (44100.0, 48000.0, 96000.0, 192000.0);
-    const reverb1::Settings settings { .outputGainDb = -12.0, .globalBypass = true };
-    reverb1::Engine engine;
-    engine.setSettings (settings);
-    engine.prepare (sampleRate, blockSize, 2);
+    const Settings settings { .decaySeconds = 8.0, .mix = 0.5, .outputGainDb = -12.0, .globalBypass = true };
+    auto engine = reverb1::test::prepared (settings, sampleRate);
 
-    const auto latency = static_cast<std::size_t> (reverb1::Engine::latencySamplesFor (settings, sampleRate));
+    const auto latency = static_cast<std::size_t> (Engine::latencySamplesFor (settings, sampleRate));
     const auto input = signal (static_cast<std::size_t> (sampleRate / 2.0) + latency);
-    const auto output = play (engine, input);
-    for (std::size_t i = latency; i < input.size(); ++i)
-        REQUIRE (output[i] == input[i - latency]);
+    auto output = input;
+    reverb1::test::play (*engine, output);
+    for (std::size_t i = latency; i < input[0].size(); ++i)
+        REQUIRE (output[0][i] == input[0][i - latency]);
 }
 
-TEST_CASE ("The output falls silent within the Engine's tail once the input stops, with Global Bypass on or off")
+TEST_CASE ("The tail falls below -60 dB within the Engine's tail once the input stops, with Global Bypass on or off")
 {
-    const double sampleRate = GENERATE (44100.0, 48000.0, 96000.0, 192000.0);
+    const double sampleRate = GENERATE (44100.0, 96000.0);
     const bool bypassed = GENERATE (false, true);
-    const reverb1::Settings settings { .outputGainDb = 6.0, .globalBypass = bypassed };
-    reverb1::Engine engine;
-    engine.setSettings (settings);
-    engine.prepare (sampleRate, blockSize, 2);
+    const auto space = GENERATE (reverb1::Space::room, reverb1::Space::chamber, reverb1::Space::hall, reverb1::Space::plate);
+    // The longest band rings longest: Low Decay x2 on a 1 s Decay is 2 s in the bass.
+    const Settings settings { .space = space, .decaySeconds = 1.0, .preDelayMs = 120.0, .mix = 1.0, .lowCutHz = 0.0,
+                              .lowDecay = 2.0, .outputGainDb = 6.0, .globalBypass = bypassed };
+    // Into the tail first, then Global Bypass halfway through the input: what is already in it rings out.
+    auto playing = settings;
+    playing.globalBypass = false;
+    auto engine = reverb1::test::prepared (playing, sampleRate);
 
-    const auto stopsAt = static_cast<std::size_t> (sampleRate / 2.0);
-    const auto silentFrom = stopsAt + static_cast<std::size_t> (reverb1::Engine::latencySamplesFor (settings, sampleRate))
-                            + static_cast<std::size_t> (std::ceil (reverb1::Engine::tailSecondsFor (settings) * sampleRate));
+    const auto stopsAt = static_cast<std::size_t> (sampleRate / 4.0);
+    const auto silentFrom = stopsAt + static_cast<std::size_t> (std::ceil (Engine::tailSecondsFor (settings) * sampleRate));
     auto input = signal (stopsAt);
-    input.resize (silentFrom + static_cast<std::size_t> (sampleRate));
-    const auto output = play (engine, input);
-    for (std::size_t i = silentFrom; i < output.size(); ++i)
-        REQUIRE (output[i] == 0.0f);
+    for (auto& channel : input)
+        channel.resize (silentFrom + static_cast<std::size_t> (sampleRate / 2.0));
+    auto first = input, rest = input;
+    for (auto& channel : first)
+        channel.resize (stopsAt / 2);
+    for (auto& channel : rest)
+        channel.erase (channel.begin(), channel.begin() + static_cast<std::ptrdiff_t> (stopsAt / 2));
+    reverb1::test::play (*engine, first);
+    engine->setSettings (settings);
+    reverb1::test::play (*engine, rest);
+
+    // -60 dB of the loudest the input reaches (0.5), at the Output Gain the tail plays at (Global Bypass plays at unity).
+    const float floor = 0.5f * 1.0e-3f * (bypassed ? 1.0f : 2.0f);
+    float after = 0.0f;
+    for (std::size_t i = silentFrom - stopsAt / 2; i < rest[0].size(); ++i)
+        after = std::max ({ after, std::abs (rest[0][i]), std::abs (rest[1][i]) });
+    CHECK (after < floor);
 }
 
-TEST_CASE ("Output Gain alone has no tail and no latency")
+TEST_CASE ("The tail is Pre-delay plus 1.2 times the longest band's RT60, and infinite under Freeze or at Infinite")
+{
+    const auto infinity = std::numeric_limits<double>::infinity();
+    CHECK (std::abs (Engine::tailSecondsFor ({ .decaySeconds = 2.4, .preDelayMs = 20.0, .lowDecay = 1.0 }) - (0.02 + 1.2 * 2.4)) < 1.0e-12);
+    // Low Decay under x1 leaves Decay the longest band; over it, the bass rings longest.
+    CHECK (std::abs (Engine::tailSecondsFor ({ .decaySeconds = 2.0, .preDelayMs = 0.0, .lowDecay = 0.5 }) - 2.4) < 1.0e-12);
+    CHECK (std::abs (Engine::tailSecondsFor ({ .decaySeconds = 2.0, .preDelayMs = 0.0, .lowDecay = 1.5 }) - 3.6) < 1.0e-12);
+    // Synced at 120 BPM, 1/16 is 125 ms; at 60 BPM, 250 ms.
+    const Settings synced { .decaySeconds = 1.0, .preDelaySync = true, .lowDecay = 1.0 };
+    CHECK (std::abs (Engine::tailSecondsFor (synced, 120.0) - 1.325) < 1.0e-12);
+    CHECK (std::abs (Engine::tailSecondsFor (synced, 60.0) - 1.45) < 1.0e-12);
+    // A tail that never falls.
+    CHECK (Engine::tailSecondsFor ({ .decaySeconds = reverb1::infiniteDecay }) == infinity);
+    CHECK (Engine::tailSecondsFor ({ .decaySeconds = 0.3, .freeze = true }) == infinity);
+    CHECK (Engine::tailSecondsFor ({ .freeze = true, .globalBypass = true }) == infinity);
+}
+
+TEST_CASE ("The Engine has no latency at any setting or sample rate")
 {
     const double sampleRate = GENERATE (44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0);
     for (const bool bypassed : { false, true })
-        for (const double gainDb : { -24.0, 0.0, 12.0 })
-        {
-            const reverb1::Settings settings { .outputGainDb = gainDb, .globalBypass = bypassed };
-            CHECK (reverb1::Engine::tailSecondsFor (settings) == 0.0);
-            CHECK (reverb1::Engine::latencySamplesFor (settings, sampleRate) == 0);
-        }
+        for (const auto space : reverb1::spaces)
+            for (const double shimmer : { 0.0, 1.0 })
+                CHECK (Engine::latencySamplesFor ({ .space = space, .shimmer = shimmer, .globalBypass = bypassed }, sampleRate) == 0);
 }

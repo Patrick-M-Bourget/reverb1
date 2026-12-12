@@ -9,7 +9,7 @@
 
 using Editor = harness::OpenEditor<host::TemporaryProcessor>;
 
-TEST_CASE ("The editor opens with the product's header, on stereo and on mono")
+TEST_CASE ("The editor opens with the product's header, on a stereo and on a mono track")
 {
     Editor host;
     const auto channels = GENERATE (juce::AudioChannelSet::stereo(), juce::AudioChannelSet::mono());
@@ -17,7 +17,8 @@ TEST_CASE ("The editor opens with the product's header, on stereo and on mono")
     host.editor.reset();
     juce::AudioProcessor::BusesLayout layout;
     layout.inputBuses.add (channels);
-    layout.outputBuses.add (channels);
+    layout.inputBuses.add (juce::AudioChannelSet::disabled());
+    layout.outputBuses.add (juce::AudioChannelSet::stereo());
     REQUIRE (host.processor.setBusesLayout (layout));
     host.processor.prepareToPlay (48000.0, 512);
     host.editor.reset (host.processor.createEditor());

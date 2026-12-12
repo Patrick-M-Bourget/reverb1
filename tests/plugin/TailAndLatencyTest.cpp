@@ -7,6 +7,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 namespace
 {
 
@@ -19,7 +22,7 @@ void set (juce::AudioProcessor& processor, const juce::String& id, float plain)
 
 void playBlock (juce::AudioProcessor& processor, int blockSize)
 {
-    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::AudioBuffer<float> buffer (std::max (processor.getTotalNumInputChannels(), processor.getTotalNumOutputChannels()), blockSize);
     buffer.clear();
     juce::MidiBuffer midi;
     processor.processBlock (buffer, midi);
@@ -37,6 +40,19 @@ TEST_CASE ("The host is told the Engine's tail for the settings the host paramet
     CHECK (processor.getTailLengthSeconds() == reverb1::Engine::tailSecondsFor (processor.heldSettings()));
     set (processor, reverb1::parameters::globalBypassId, 1.0f);
     CHECK (processor.getTailLengthSeconds() == reverb1::Engine::tailSecondsFor (processor.heldSettings()));
+}
+
+TEST_CASE ("The host is told of an endless tail under Freeze and Infinite Decay")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    CHECK (std::isfinite (processor.getTailLengthSeconds()));
+    set (processor, reverb1::parameters::freezeId, 1.0f);
+    CHECK (std::isinf (processor.getTailLengthSeconds()));
+    set (processor, reverb1::parameters::freezeId, 0.0f);
+    CHECK (std::isfinite (processor.getTailLengthSeconds()));
+    set (processor, reverb1::parameters::decayId, 20.0f);
+    CHECK (std::isinf (processor.getTailLengthSeconds()));
 }
 
 TEST_CASE ("The host is told the Engine's latency at prepareToPlay, and again after a setting changes it")
@@ -60,4 +76,43 @@ TEST_CASE ("The host is told the Engine's latency at prepareToPlay, and again af
         CHECK (processor.getLatencySamples() == reverb1::Engine::latencySamplesFor (processor.heldSettings(), sampleRate));
         processor.releaseResources();
     }
+}
+
+namespace
+{
+
+// A play head at a steady tempo, as a host's is while it plays.
+struct SteadyPlayHead : juce::AudioPlayHead
+{
+    double bpm = 120.0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo position;
+        position.setBpm (bpm);
+        position.setIsPlaying (true);
+        return position;
+    }
+};
+
+} // namespace
+
+TEST_CASE ("The tail follows the host's tempo, once a block has played at it")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    SteadyPlayHead playHead;
+    playHead.bpm = 30.0;
+    processor.setPlayHead (&playHead);
+    processor.prepareToPlay (48000.0, 512);
+    // Pre-delay synced to a 1/4: 0.5 s at 120 BPM, 2 s at 30 BPM, so the tail grows by 1.5 s.
+    set (processor, reverb1::parameters::preDelaySyncId, 1.0f);
+    set (processor, reverb1::parameters::preDelayNoteId,
+         static_cast<float> (reverb1::noteValueIndex ({ plugkit::NoteLength::quarter, plugkit::NoteFeel::straight })));
+    const double at120 = processor.getTailLengthSeconds();
+    CHECK (std::abs (at120 - reverb1::Engine::tailSecondsFor (processor.heldSettings(), 120.0)) < 1.0e-12);
+    playBlock (processor, 512);
+    CHECK (processor.tempo() == 30.0);
+    CHECK (std::abs (processor.getTailLengthSeconds() - reverb1::Engine::tailSecondsFor (processor.heldSettings(), 30.0)) < 1.0e-12);
+    CHECK (std::abs (processor.getTailLengthSeconds() - at120 - 1.5) < 1.0e-9);
+    processor.setPlayHead (nullptr);
 }

@@ -8,3 +8,27 @@ reverb1's own terms. The terms it shares with every plugin on plugkit (Engine, P
 - **Global Bypass**: plays the input unchanged. It belongs to no Preset or A/B side, and Cmd-B toggles it.
 - **Factory Preset**: a Preset bundled with the plugin, from `presets/factory/`.
 - **User Preset**: a Preset the user saved, in Documents/reverb1/Presets.
+
+## The sound (`engine/`)
+
+The signal flow, in order: the input (each side, or a mono track on both) has the Freeze input share faded in, then Low Cut, then Pre-delay. Early Reflections play from what Pre-delay sends; the Diffuser smears it into the Reverb tank, whose Feedback stage is Shimmer's Pitch Shifter. Early Reflections and the tail sum, at their Distance levels, into the wet signal, which takes Width, then the Wet Gate and the Ducker, keyed by Key Source, before Mix sums it with the Dry signal and Output Gain sets the level.
+
+- **Space**: which kind of reverb plays: Room, Chamber, Hall (the default) or Plate. Each sets the Reverb tank's shortest and longest line, the Reflection Pattern (Plate has None), and how far the Diffuser and Modulation reach, so Decay, Size and the rest read the same in every Space. A change of Space resizes the tank, so a tail playing jumps.
+- **Decay**: plugkit's Decay, from 0.2 s to 20 s. Its top reads **Infinite**.
+- **Infinite**: Decay at its top: the Reverb tank is Lossless, so the tail never falls, and new input still goes in. What is heard is held near -6 dBFS: the input into the tank fades out while the tail is louder than that, and back in once it falls 1 dB under, so a held tail never grows without bound.
+- **Low Decay** / **High Decay**: plugkit's Decay multipliers below 250 Hz (x0.5 to x2) and above 4 kHz (x0.2 to x1).
+- **Size**: scales the Reverb tank's lines, the Diffuser and the Reflection Size together, from 50% to 200%. Decay stays the time it reads at any Size.
+- **Pre-delay**: how long the input waits before the reverb starts, 0 to 500 ms, or, **Synced**, a Note Value from 1/64 to 1/2 at the host's tempo (120 BPM when it gives none), up to 2 s. The Dry signal never waits.
+- **Distance**: how far away the space sounds, 0% to 100%: near, the Early Reflections play at their loudest and the tail at half; far, the reflections fade out and the tail plays at its full level.
+- **Tone**: a high cut on the tail, inside the Reverb tank, 1 kHz to 20 kHz; at 20 kHz it is off.
+- **Low Cut**: a one-pole high-pass (6 dB per octave) on what goes into the reverb, 20 Hz to 1 kHz; at 20 Hz it is off.
+- **Diffusion**: plugkit's Diffusion, 0% to 100%, on the Diffuser before the Reverb tank.
+- **Modulation**: how far the Reverb tank's lines wobble, 0% to 100%: up to 4 ms in the tank and 2 ms in the Diffuser at Hall, less in the smaller Spaces.
+- **Shimmer**: how much of the tail goes back round through the Pitch Shifter, 0% to 100%, so each pass rises (or falls) by Shimmer Pitch. At 0% the tail is bit for bit as with no Shimmer.
+- **Shimmer Pitch**: Shimmer's interval: -12, +7, +12 (the default), +19 or +24 semitones.
+- **Freeze**: plugkit's Freeze on the Reverb tank: the input fades out and the tank turns Lossless, so the tail holds as it is, while the Dry signal plays on. It is never saved: a saved session or a Preset loads with Freeze off.
+- **Width**: the wet signal's stereo width, 0% (mono) to 150%, on its Mid and Side.
+- **Mix**: plugkit's Dry and Wet balance, 0% to 100%: the Dry signal at 1 less Mix and the Wet at Mix. Lock Mix keeps it while a Preset loads.
+- **Duck**: plugkit's Duck Depth as a share, 0% to 100% of 24 dB, on the wet signal, keyed by Key Source.
+- **Gate**: plugkit's Wet Gate on the wet signal, keyed by Key Source, with Gate Threshold (-60 to 0 dB), Gate Hold and Gate Release (10 ms to 1 s each).
+- **Wet level**: the tail's level is set so that a Hall at its defaults, all wet, plays pink noise about 3 dB under the input, and stays near it across Size and Decay; Early Reflections play under it, and Distance sets the balance. Output Gain is the one control of the overall level.

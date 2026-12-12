@@ -1,40 +1,364 @@
 #include "reverb1/Engine.h"
 
 #include "plugkit/NonFinite.h"
+#include "plugkit/Placement.h"
 #include "plugkit/Units.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <limits>
 
 namespace reverb1
 {
 
-void Engine::prepare (double sampleRate, int, int)
+namespace
 {
-    // A glide of plugkit's time constant, settled once within a millionth of the gain.
-    gain.configure (plugkit::glideTimeConstantSeconds * sampleRate, 1.0e-6);
-    gain.reset (targetGain());
+
+// Pre-delay's reads are whole samples, so linear reads them exactly.
+constexpr auto preDelayInterpolation = plugkit::Interpolation::linear;
+// How long the tank's level is averaged over for Infinite's ceiling, in seconds, and how far under the ceiling it
+// falls before the input goes back in, in dB.
+constexpr double tankEnergySeconds = 0.05;
+constexpr double ceilingHysteresisDb = 1.0;
+
+double octavesOf (double hz) { return std::log2 (hz); }
+
+} // namespace
+
+void Engine::prepare (double newSampleRate, int, int numChannels)
+{
+    assert (newSampleRate > 0.0 && numChannels >= 1 && numChannels <= maxChannels);
+    sampleRate = newSampleRate;
+    channels = std::clamp (numChannels, 1, maxChannels);
+    tailPeak.store (0.0f, std::memory_order_relaxed);
+
+    // The reverb runs in stereo whatever the main channels: a mono input feeds both sides, and a mono output hears
+    // their mean.
+    freeze.prepare (sampleRate);
+    for (auto& state : lowCut)
+        state.reset();
+    preDelayLine.prepare (maxChannels, plugkit::delaySamplesFor (longestPreDelaySeconds, sampleRate) + 2);
+    preDelay.prepare (sampleRate, preDelayTarget());
+    preDelay.setMode (plugkit::DelayTimeMode::crossfade);
+    early.prepare (sampleRate);
+    early.reset();
+    diffuser.prepare (sampleRate, maxChannels, diffuserStages, plugkit::defaultMaxDiffuserSize);
+    // The longest line: Hall's at Size 200%, and the deepest modulation (which the tank adds itself).
+    tank.prepare (sampleRate, maxChannels, voicing (Space::hall).longestLineSeconds * parameterRanges::size.high + 0.01);
+    shifter.prepare (sampleRate, maxChannels);
+    shapedSize = 0.0;
+
+    // Every glide at plugkit's time constant, settled once within a millionth.
+    const double timeConstant = plugkit::glideTimeConstantSeconds * sampleRate;
+    for (auto* smoother : { &lowCutOctaves, &lateLevel, &tankInput, &width, &gain })
+        smoother->configure (timeConstant, 1.0e-6);
+    tankInput.reset (1.0);
+    tankEnergy = 0.0;
+    tankEnergyCoefficient = 1.0 - std::exp (-plugkit::runSamples / (tankEnergySeconds * sampleRate));
+    // Pieces of at most a run, so the Dry path never holds more.
+    dryWet.prepare (sampleRate, channels, plugkit::runSamples, 0);
+    ducker.prepare (sampleRate);
+    wetGate.prepare (sampleRate, channels);
+    runPosition = 0;
+    apply (true);
 }
 
 void Engine::setSettings (const Settings& settings)
 {
     current = settings;
-    gain.setTarget (targetGain());
+    apply (false);
 }
 
-double Engine::tailSecondsFor (const Settings&) { return 0.0; }
+void Engine::setTransport (const plugkit::Transport& newTransport)
+{
+    transport = newTransport;
+    preDelay.setTarget (preDelayTarget());
+}
+
+double Engine::tailSecondsFor (const Settings& settings, double bpm)
+{
+    if (settings.freeze || isInfinite (settings))
+        return std::numeric_limits<double>::infinity();
+    return preDelaySeconds (settings, bpm) + 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
+}
 
 int Engine::latencySamplesFor (const Settings&, double) { return 0; }
 
-double Engine::targetGain() const { return current.globalBypass ? 1.0 : plugkit::decibelsToGain (current.outputGainDb); }
-
-void Engine::process (float* const* channels, int numChannels, int numSamples)
+double Engine::lateLevelFor (const Settings& settings)
 {
-    // A NaN or infinite input sample plays as silence, before anything reads it: once inside a filter's state, a
-    // detector or a feedback loop, one would make every sample after it NaN.
-    plugkit::silenceNonFinite ({ channels, numChannels, numSamples });
-    for (int i = 0; i < numSamples; ++i)
+    const auto v = voicing (settings.space);
+    // The tank's lines' mean length, spread geometrically between the Space's shortest and longest, at Size.
+    double meanSeconds = 0.0;
+    for (int i = 0; i < plugkit::reverbTankLines; ++i)
+        meanSeconds += v.shortestLineSeconds
+                       * std::pow (v.longestLineSeconds / v.shortestLineSeconds, static_cast<double> (i) / (plugkit::reverbTankLines - 1));
+    meanSeconds *= std::clamp (settings.size, parameterRanges::size.low, parameterRanges::size.high) / plugkit::reverbTankLines;
+    const double decay = isInfinite (settings) ? parameterRanges::decaySeconds.high
+                                               : std::clamp (settings.decaySeconds, parameterRanges::decaySeconds.low,
+                                                             parameterRanges::decaySeconds.high);
+    // The mean line's gain a pass, squared: 10^(-6 L / RT60).
+    const double gainSquared = std::pow (10.0, -6.0 * meanSeconds / decay);
+    return lateLevelScale * std::sqrt (1.0 - gainSquared) * std::pow (decay / referenceDecaySeconds, 0.25);
+}
+
+double Engine::preDelayTarget() const
+{
+    // Written, then read: a read of 1 is the sample just written.
+    return std::round (preDelaySeconds (current, transport.tempo()) * sampleRate) + 1.0;
+}
+
+void Engine::apply (bool snap)
+{
+    const auto v = voicing (current.space);
+    const bool infinite = isInfinite (current);
+    const double size = std::clamp (current.size, parameterRanges::size.low, parameterRanges::size.high);
+
+    // The Space and Size: the tank works its lines' lengths out again only when either changes.
+    if (snap || current.space != shapedSpace || size != shapedSize)
+    {
+        tank.setLengths (v.shortestLineSeconds, v.longestLineSeconds);
+        tank.setSize (size);
+        shapedSpace = current.space;
+        shapedSize = size;
+    }
+    diffuser.setSize (v.diffuserScale * size);
+    early.setPattern (v.reflections);
+    early.setSize (size);
+
+    tank.setDecay (infinite ? parameterRanges::decaySeconds.high
+                            : std::clamp (current.decaySeconds, parameterRanges::decaySeconds.low, parameterRanges::decaySeconds.high));
+    tank.setDecayMultipliers (current.lowDecay, current.highDecay);
+    tank.setHighCut (current.toneHz);
+    tank.setLossless (current.freeze || infinite);
+    tank.setModulation (current.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
+    tank.setFeedbackShare (current.shimmer);
+    diffuser.setDiffusion (current.diffusion);
+    diffuser.setModulation (current.modulation * plugkit::maxDiffuserModulationMs * v.modulationScale);
+    shifter.setSemitones (current.shimmerSemitones);
+    early.setLevel (earlyLevelScale * (1.0 - std::clamp (current.distance, 0.0, 1.0)));
+    freeze.setFrozen (current.freeze);
+    freeze.setBypassed (current.globalBypass);
+    preDelay.setTarget (preDelayTarget());
+
+    const auto glideTo = [snap] (plugkit::Smoother& smoother, double value)
+    {
+        if (snap)
+            smoother.reset (value);
+        else
+            smoother.setTarget (value);
+    };
+    glideTo (lateLevel, lateLevelFor (current) * (0.5 + 0.5 * std::clamp (current.distance, 0.0, 1.0)));
+    glideTo (width, current.width);
+    glideTo (gain, current.globalBypass ? 1.0 : plugkit::decibelsToGain (current.outputGainDb));
+    // The ceiling only holds while the tank loses nothing and the input goes in.
+    if (! infinite || current.freeze)
+        glideTo (tankInput, 1.0);
+
+    // Low Cut switched on or off jumps, with its state cleared; one that moves while on glides, in octaves.
+    const bool lowCutWasOn = lowCutOn;
+    lowCutOn = current.lowCutHz > 0.0;
+    if (lowCutOn)
+        glideTo (lowCutOctaves, octavesOf (current.lowCutHz));
+    if (lowCutOn && (snap || ! lowCutWasOn))
+    {
+        lowCutOctaves.reset (octavesOf (current.lowCutHz));
+        lowCutCoefficients = plugkit::onePole (current.lowCutHz, sampleRate);
+        for (auto& state : lowCut)
+            state.reset();
+    }
+
+    // Mix: dry 1 - mix and wet mix. Under Global Bypass the dry signal plays whole and the tail rings out at the
+    // level it had.
+    const double dry = current.globalBypass ? 1.0 : 1.0 - current.mix;
+    const auto toDb = [] (double share)
+    { return share <= 0.0 ? -std::numeric_limits<double>::infinity() : plugkit::gainToDecibels (share); };
+    dryWet.setLevels (toDb (dry), toDb (current.mix), snap);
+
+    plugkit::dynamics::DuckerSettings duck;
+    duck.depthDb = current.duck * fullDuckDb;
+    ducker.setSettings (duck, snap);
+    wetGate.setSettings (plugkit::dynamics::wetGateSettings (current.gateOn, current.gateThresholdDb, current.gateReleaseMs, current.gateHoldMs),
+                         plugkit::dynamics::DetectionSource::External,
+                         {},
+                         snap);
+
+    if (snap)
+    {
+        tank.snap();
+        diffuser.snap();
+        early.snap();
+        shifter.snap();
+        freeze.snap();
+        preDelay.jumpTo (preDelayTarget());
+        ducker.reset();
+    }
+}
+
+void Engine::process (AudioBlock main, const ConstAudioBlock* sidechain)
+{
+    assert (main.numChannels == channels);
+    // A NaN or infinite input sample plays as silence, before anything reads it: once inside the tank, one would make
+    // every sample after it NaN.
+    plugkit::silenceNonFinite (main);
+    for (int start = 0; start < main.numSamples;)
+    {
+        const int length = std::min (main.numSamples - start, plugkit::runSamples - runPosition);
+        std::array<float*, maxChannels> pointers {};
+        for (int ch = 0; ch < main.numChannels; ++ch)
+            pointers[static_cast<std::size_t> (ch)] = main.channels[ch] + start;
+        std::array<const float*, 2> keyPointers {};
+        ConstAudioBlock keyPiece {};
+        if (sidechain != nullptr)
+        {
+            const int keyChannels = std::min (sidechain->numChannels, 2);
+            for (int ch = 0; ch < keyChannels; ++ch)
+                keyPointers[static_cast<std::size_t> (ch)] = sidechain->channels[ch] + start;
+            keyPiece = { keyPointers.data(), keyChannels, length };
+        }
+        processPiece ({ pointers.data(), main.numChannels, length }, sidechain != nullptr && keyPiece.numChannels > 0 ? &keyPiece : nullptr);
+        start += length;
+    }
+}
+
+void Engine::startRun()
+{
+    ducker.startRun();
+    wetGate.startRun();
+    if (lowCutOn && ! lowCutOctaves.isSettled())
+    {
+        lowCutOctaves.skip (plugkit::runSamples);
+        lowCutCoefficients = plugkit::onePole (std::exp2 (lowCutOctaves.value()), sampleRate);
+    }
+
+    // Infinite's ceiling: over it, the input into the tank fades out; once the tail falls back under it, it fades in.
+    if (isInfinite (current) && ! current.freeze)
+    {
+        const double heard = tankEnergy * lateLevel.value() * lateLevel.value();
+        const double ceiling = plugkit::decibelsToGain (infiniteCeilingDb);
+        if (heard > ceiling * ceiling)
+            tankInput.setTarget (0.0);
+        else if (heard < ceiling * ceiling * plugkit::decibelsToGain (-ceilingHysteresisDb))
+            tankInput.setTarget (1.0);
+    }
+}
+
+void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
+{
+    if (runPosition == 0)
+        startRun();
+    runPosition = (runPosition + main.numSamples) % plugkit::runSamples;
+    const int n = main.numSamples;
+
+    dryWet.split ({ main.channels, main.numChannels, n }, false);
+    // The dry input, kept as the Input key: main becomes the wet signal below.
+    std::array<const float*, maxChannels> keyPointers {};
+    for (int ch = 0; ch < main.numChannels; ++ch)
+    {
+        auto& copy = keyCopy[static_cast<std::size_t> (ch)];
+        std::copy (main.channels[ch], main.channels[ch] + n, copy.begin());
+        keyPointers[static_cast<std::size_t> (ch)] = copy.data();
+    }
+    const ConstAudioBlock input { keyPointers.data(), main.numChannels, n };
+    const auto source = current.keySource == KeySource::sidechain ? plugkit::dynamics::KeySource::Sidechain
+                                                                   : plugkit::dynamics::KeySource::Input;
+    const ConstAudioBlock* key = plugkit::dynamics::keyBlock (source, input, sidechain);
+
+    // Into the reverb: the input at Freeze's input share, through Low Cut and Pre-delay.
+    for (int i = 0; i < n; ++i)
+    {
+        const double share = freeze.next().input;
+        std::array<double, maxChannels> into { static_cast<double> (main.channels[0][i]),
+                                               static_cast<double> (main.channels[channels - 1][i]) };
+        for (std::size_t c = 0; c < into.size(); ++c)
+        {
+            if (share != 1.0)
+                into[c] *= share;
+            if (lowCutOn)
+                into[c] = lowCut[c].highPass (lowCutCoefficients, into[c]);
+            preDelayLine.write (static_cast<int> (c), static_cast<float> (into[c]));
+        }
+        preDelayLine.advance();
+        preDelay.next();
+        for (int ch = 0; ch < maxChannels; ++ch)
+            wet[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)] = preDelay.read (preDelayLine, ch, preDelayInterpolation);
+    }
+
+    std::array<float*, maxChannels> wetPointers { wet[0].data(), wet[1].data() };
+    std::array<float*, maxChannels> reflectionPointers { reflections[0].data(), reflections[1].data() };
+    std::array<float*, maxChannels> tailPointers { tail[0].data(), tail[1].data() };
+    const AudioBlock wetPiece { wetPointers.data(), maxChannels, n };
+
+    // The early reflections, from the pre-delayed input.
+    for (std::size_t c = 0; c < maxChannels; ++c)
+        std::copy (wet[c].begin(), wet[c].begin() + n, reflections[c].begin());
+    early.process ({ reflectionPointers.data(), maxChannels, n });
+
+    // The diffused input into the tank, at Infinite's ceiling's share, with Shimmer's pitch shifter in its feedback.
+    diffuser.process (wetPiece);
+    if (! (tankInput.isSettled() && tankInput.value() == 1.0))
+        for (int i = 0; i < n; ++i)
+        {
+            const auto share = static_cast<float> (tankInput.next());
+            wet[0][static_cast<std::size_t> (i)] *= share;
+            wet[1][static_cast<std::size_t> (i)] *= share;
+        }
+    tank.process (ConstAudioBlock { wetPointers.data(), maxChannels, n }, { tailPointers.data(), maxChannels, n },
+                  [this] (float& left, float& right)
+                  {
+                      float frame[maxChannels] { left, right };
+                      shifter.processFrame (frame);
+                      left = frame[0];
+                      right = frame[1];
+                  });
+
+    // Early and late, by Distance, then Width.
+    double energy = 0.0;
+    float piecePeak = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto s = static_cast<std::size_t> (i);
+        const double level = lateLevel.next();
+        std::array<double, maxChannels> sides {};
+        for (std::size_t c = 0; c < maxChannels; ++c)
+        {
+            const double late = static_cast<double> (tail[c][s]);
+            energy += late * late;
+            sides[c] = level * late + static_cast<double> (reflections[c][s]);
+            piecePeak = std::max (piecePeak, static_cast<float> (std::abs (sides[c])));
+        }
+        const double wide = width.next();
+        if (wide != 1.0)
+        {
+            const float mid = plugkit::encodeMid (static_cast<float> (sides[0]), static_cast<float> (sides[1]));
+            const float side = static_cast<float> (wide) * plugkit::encodeSide (static_cast<float> (sides[0]), static_cast<float> (sides[1]));
+            sides = { plugkit::decodeLeft (mid, side), plugkit::decodeRight (mid, side) };
+        }
+        if (channels == 1)
+            main.channels[0][i] = static_cast<float> (0.5 * (sides[0] + sides[1]));
+        else
+            for (int ch = 0; ch < channels; ++ch)
+                main.channels[ch][i] = static_cast<float> (sides[static_cast<std::size_t> (ch)]);
+    }
+    tankEnergy += tankEnergyCoefficient * (energy / (maxChannels * n) - tankEnergy);
+
+    // Duck and the Gate on the wet signal, one gain on both channels.
+    wetGate.process (main, key);
+    ducker.process (main, key);
+
+    dryWet.sum (main);
+
+    // The tail tap: raised to this piece's peak, unless a reader has yet to take a higher one.
+    float held = tailPeak.load (std::memory_order_relaxed);
+    while (piecePeak > held && ! tailPeak.compare_exchange_weak (held, piecePeak, std::memory_order_relaxed))
+    {
+    }
+
+    for (int i = 0; i < n; ++i)
     {
         const auto g = static_cast<float> (gain.next());
-        for (int channel = 0; channel < numChannels; ++channel)
-            channels[channel][i] *= g;
+        for (int ch = 0; ch < main.numChannels; ++ch)
+            main.channels[ch][i] *= g;
     }
 }
 

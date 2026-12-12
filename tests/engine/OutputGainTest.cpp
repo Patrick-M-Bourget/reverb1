@@ -1,3 +1,7 @@
+// Output Gain on the whole output, dry and wet: it starts at its level, glides to each new one without a jump, and
+// Global Bypass plays the input at unity whatever it is. Mix is 0%, so the output is the dry input alone and each
+// level reads exactly.
+
 #include "reverb1/Engine.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -31,11 +35,11 @@ float playOnes (reverb1::Engine& engine, int blocks, int blockSize = 512)
 TEST_CASE ("Output Gain starts at its level and settles at each new level")
 {
     reverb1::Engine engine;
-    engine.setSettings ({ .outputGainDb = -6.0 });
+    engine.setSettings ({ .mix = 0.0, .outputGainDb = -6.0 });
     engine.prepare (48000.0, 512, 2);
     CHECK_THAT (playOnes (engine, 1), WithinRel (std::pow (10.0f, -6.0f / 20.0f), 1.0e-5f));
 
-    engine.setSettings ({ .outputGainDb = 12.0 });
+    engine.setSettings ({ .mix = 0.0, .outputGainDb = 12.0 });
     // plugkit's glide time constant is 7 ms: 100 blocks of 512 at 48 kHz is over a second.
     CHECK_THAT (playOnes (engine, 100), WithinRel (std::pow (10.0f, 12.0f / 20.0f), 1.0e-5f));
 }
@@ -43,8 +47,9 @@ TEST_CASE ("Output Gain starts at its level and settles at each new level")
 TEST_CASE ("Output Gain glides to a new level, with no jump")
 {
     reverb1::Engine engine;
+    engine.setSettings ({ .mix = 0.0 });
     engine.prepare (48000.0, 512, 1);
-    engine.setSettings ({ .outputGainDb = 24.0 });
+    engine.setSettings ({ .mix = 0.0, .outputGainDb = 24.0 });
     std::vector<float> samples (512, 1.0f);
     float* channels[] = { samples.data() };
     engine.process (channels, 1, 512);

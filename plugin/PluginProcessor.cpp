@@ -4,7 +4,11 @@
 #include "PluginEditor.h"
 
 #include "plugkit/NoSubnormals.h"
+#include "plugkit/ui/HostTransport.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <utility>
 
 namespace reverb1
@@ -27,6 +31,11 @@ void migrate (juce::ValueTree& state)
         state.appendChild (plugkit::ui::ABCompare::initialState(), nullptr);
         state.setProperty (versionProperty, 2, nullptr);
     }
+    // Freeze never comes back on: a Preset always plays when it loads, and a restored session's tail is gone, so a
+    // Freeze held on would hold silence. Whatever a Preset file or a saved session holds, it loads with Freeze off.
+    for (auto setting : state)
+        if (setting.hasType ("PARAM") && setting.getProperty ("id").toString() == parameters::freezeId)
+            setting.setProperty ("value", 0.0, nullptr);
 }
 
 // The Factory Presets the plugin bundles (presets/factory), each named by its file's name without the extension.
@@ -51,6 +60,8 @@ plugkit::ui::Session::Config sessionConfig (juce::File userSettingsFile, juce::F
     // The root type is the saved state's, reverb1. The extension and the type are permanent once released: a Preset
     // file keeps both.
     config.presetFileExtension = ".reverb1preset";
+    // Lock Mix, in the preset bar, keeps Mix when a Preset loads.
+    config.mixParameterId = parameters::mixId;
     config.factoryPresets = factoryPresets (config.presetFileExtension);
     config.stateVersion = PluginProcessor::stateVersion;
     config.migrate = migrate;
@@ -67,6 +78,7 @@ PluginProcessor::PluginProcessor() : PluginProcessor (plugkit::ui::UserSettings:
 PluginProcessor::PluginProcessor (juce::File userSettingsFile, juce::File presetFolder)
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                          .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       parameters (*this, nullptr, "reverb1", parameters::createLayout()),
       sessionState (*this, parameters, sessionConfig (std::move (userSettingsFile), std::move (presetFolder)))
@@ -76,15 +88,20 @@ PluginProcessor::PluginProcessor (juce::File userSettingsFile, juce::File preset
 void PluginProcessor::prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock)
 {
     engine.prepare (sampleRate, maximumExpectedSamplesPerBlock, getMainBusNumOutputChannels());
+    sidechainCopy.setSize (2, std::max (maximumExpectedSamplesPerBlock, 1));
+    sidechainHeard.store (false);
     publishedSincePrepare = false;
     latency.reportNow (Engine::latencySamplesFor (reader.read(), sampleRate));
 }
 
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // Mono and stereo tracks, the same in and out.
-    const auto& main = layouts.getMainOutputChannelSet();
-    return layouts.getMainInputChannelSet() == main && (main == juce::AudioChannelSet::mono() || main == juce::AudioChannelSet::stereo());
+    // Stereo out, from a stereo or a mono track, with a stereo, mono or no Sidechain.
+    const auto& input = layouts.getMainInputChannelSet();
+    const auto sidechain = layouts.getChannelSet (true, 1);
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
+           && (input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo())
+           && (sidechain.isDisabled() || sidechain == juce::AudioChannelSet::mono() || sidechain == juce::AudioChannelSet::stereo());
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -113,8 +130,54 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
         latency.post (Engine::latencySamplesFor (settings, getSampleRate()));
     }
 
+    const auto transport = plugkit::ui::hostTransport (getPlayHead());
+    engine.setTransport (transport);
+    lastTempo.store (transport.tempo());
+
     auto main = getBusBuffer (buffer, false, 0);
-    engine.process (main.getArrayOfWritePointers(), main.getNumChannels(), main.getNumSamples());
+    const auto sidechainBuffer = getBusBuffer (buffer, true, 1);
+    const int samples = main.getNumSamples();
+    const int keyChannels = std::min (sidechainBuffer.getNumChannels(), 2);
+    if (keyChannels > 0 && ! sidechainHeard.load (std::memory_order_relaxed))
+    {
+        float level = 0.0f;
+        for (int ch = 0; ch < keyChannels; ++ch)
+            level = std::max (level, sidechainBuffer.getMagnitude (ch, 0, samples));
+        if (std::isfinite (level) && level > 0.0f)
+            sidechainHeard.store (true, std::memory_order_relaxed);
+    }
+
+    // A mono track feeds both sides: its input is copied to the second channel, which the host's buffer may share with
+    // the Sidechain's first, so the Sidechain is copied aside first, a piece at a time.
+    const bool monoInput = getMainBusNumInputChannels() == 1 && main.getNumChannels() == 2;
+    const int piece = monoInput && keyChannels > 0 ? sidechainCopy.getNumSamples() : std::max (samples, 1);
+    for (int start = 0; start < samples; start += piece)
+    {
+        const int length = std::min (piece, samples - start);
+        std::array<const float*, 2> keyPointers {};
+        for (int ch = 0; ch < keyChannels; ++ch)
+        {
+            const float* from = sidechainBuffer.getReadPointer (ch, start);
+            if (monoInput)
+            {
+                sidechainCopy.copyFrom (ch, 0, from, length);
+                from = sidechainCopy.getReadPointer (ch);
+            }
+            keyPointers[static_cast<std::size_t> (ch)] = from;
+        }
+        if (monoInput)
+            main.copyFrom (1, start, main, 0, start, length);
+        std::array<float*, 2> mainPointers {};
+        for (int ch = 0; ch < main.getNumChannels(); ++ch)
+            mainPointers[static_cast<std::size_t> (ch)] = main.getWritePointer (ch, start);
+        const ConstAudioBlock sidechain { keyPointers.data(), keyChannels, length };
+        engine.process ({ mainPointers.data(), main.getNumChannels(), length }, keyChannels > 0 ? &sidechain : nullptr);
+    }
+}
+
+bool PluginProcessor::sidechainConnected() const
+{
+    return getChannelCountOfBus (true, 1) > 0 && sidechainHeard.load (std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
