@@ -1,7 +1,8 @@
 #pragma once
 
-// reverb1's editor body, laid out as delay1's and gate1's are: the visualizer (Visualizer.h) fills the top, with the
-// Output Meter at its right, and the controls sit on one slab along the bottom (the spec's Layout and visualizer).
+// reverb1's editor body, laid out as delay1's and gate1's are: the visualizer (Visualizer.h) fills the top, with plugkit's
+// Key meter (Gate Threshold's red line on it while the Gate is on) and Output Meter at its right, sharing one dB scale,
+// and the controls sit on one slab along the bottom (the spec's Layout and visualizer).
 //
 // Up front, in three groups: Decay, Pre-delay (with its Sync button) and Mix as large knobs; Color, with Tone, Distance
 // and Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Freeze and Show
@@ -18,6 +19,7 @@
 #include "PluginProcessor.h"
 #include "Visualizer.h"
 #include "plugkit/ui/EditorTick.h"
+#include "plugkit/ui/KeyMeter.h"
 #include "plugkit/ui/MeterLabel.h"
 #include "plugkit/ui/OutputMeter.h"
 #include "plugkit/ui/staple/controls/IconButton.h"
@@ -51,6 +53,7 @@ public:
     juce::String stateText() const { return picture.stateText(); }
 
     Visualizer& visualizer() { return picture; }
+    plugkit::ui::KeyMeter& keyMeter() { return key; }
     plugkit::ui::OutputMeter& outputMeter() { return output; }
     ControlSlab& controlSlab() { return slab; }
     SegmentedSwitch& viewSwitch() { return picture.viewSwitch(); }
@@ -69,14 +72,14 @@ public:
     staple::IconButton& gateButton() { return gateOn; }
 
     static constexpr int gap = 12, groupGap = 30, column = 80, advancedColumn = 84, gateColumn = 92, sideColumn = 168, captionHeight = 18,
-                         advancedGap = 18, outputMeterWidth = 30, noteWidth = 100, shimmerPitchWidth = 160,
+                         advancedGap = 18, keyMeterWidth = 54, outputMeterWidth = 30, noteWidth = 100, shimmerPitchWidth = 160,
                          gateAdvancedColumn = 100;
 
 private:
-    // Follows the processor: the level feed into the visualizer, the Pre-delay knob's parameter, the readings and what
+    // Follows the processor: the level feed into the visualizer and the Key meter, the Pre-delay knob's parameter, the readings and what
     // is greyed, the view and the advanced row a restored session sets, and the state light.
     void tick (double seconds) override;
-    bool isActive() const override { return picture.isMoving(); }
+    bool isActive() const override { return picture.isMoving() || key.isMoving(); }
     LabelledKnob& addKnob (const juce::String& parameterId, const juce::String& label, const juce::String& hint);
     juce::RangedAudioParameter& parameter (const juce::String& id);
     // Attaches the Pre-delay knob to the parameter it sets now, if that changed.
@@ -84,6 +87,8 @@ private:
 
     PluginProcessor& processor;
     Visualizer picture;
+    plugkit::ui::KeyMeter key;
+    plugkit::ui::MeterLabel keyLabel { "Key" };
     plugkit::ui::OutputMeter output;
     plugkit::ui::MeterLabel outputLabel { "Out" };
     ControlSlab slab { ControlSlab::Shape::flat };

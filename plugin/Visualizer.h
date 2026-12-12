@@ -9,7 +9,7 @@
 // Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Three handles: the Pre-delay edge
 // sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, and the
 // tail's end sideways sets Decay. With the Gate on the view fits the short gated tail, a red line where the gate closes
-// after Gate Hold. Duck draws delay1's red band along the top and bottom edges, deeper where the key plays.
+// after Gate Hold. Duck draws plugkit's Duck band along the top and bottom edges, deeper where the key plays.
 //
 // Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
 // glowing dot for your sound, a listener's dot, the early reflections as rays off its walls and the tail as a haze; a
@@ -22,9 +22,10 @@
 // floor's edges set Width.
 //
 // In every view Shimmer shows as sparks rising off the tail, Duck dims the haze while it pulls the tail down, and a
-// closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, the state light reading Frozen. The
-// Space's name sits at the top right. With Key on Sidechain and no Sidechain connected, it says so in its centre. The
-// Tail and Field time span rescales in steps (1, 2, 5, 10 or 20 s), easing to the new one, never during a drag.
+// closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, the state light reading Frozen and its
+// caption at the bottom right. The Space's name sits at the top right. With Key on Sidechain and no Sidechain
+// connected, it says so in its centre. The Tail and Field time span rescales in steps (1, 2, 5, 10 or 20 s), easing to
+// the new one, never during a drag.
 //
 // It is drawn in plugkit's Time-effect View (plugkit/ui/TimeEffectView.h), as every time effect in the suite is: the
 // frame, the switch with the state light, Freeze's tint and caption, the message and the value pills are the kit's.
@@ -102,7 +103,6 @@ private:
     void paintRoom (juce::Graphics& g);
     void paintPlate (juce::Graphics& g);
     void paintField (juce::Graphics& g);
-    void paintDuckBand (juce::Graphics& g, juce::Rectangle<float> plot, const double* keyEnvelope, int bins);
     void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
 
     // The span the settings ask for, one of spanSteps.

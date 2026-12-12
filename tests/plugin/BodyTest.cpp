@@ -1,9 +1,10 @@
 // The editor's body: the controls up front and in the advanced row, each on its host parameter and titled for a screen
 // reader; the Pre-delay knob following Sync; the footer's chips; Show advanced and the visualizer's view, kept with the
 // session but in no Preset and no undo step, the view staying as a Preset loads; the Gate reading Off while off; the
-// preset bar's Lock Mix and its modified mark; the visualizer's drags (Pre-delay, Tone and Decay in Tail; Size and
-// Distance in Room; Pre-delay, Decay and Width in Field); Freeze's tint and state light; the Space's name; the
-// missing-Sidechain message; the level feed; Tab's order; and the snapshots.
+// preset bar's Lock Mix and its modified mark; the Key meter and its Gate Threshold line; the visualizer's drags
+// (Pre-delay, Tone and Decay in Tail; Size and Distance in Room; Pre-delay, Decay and Width in Field); Freeze's tint,
+// state light and caption; Duck's band; the Space's name; the missing-Sidechain message; the level feed; Tab's order;
+// and the snapshots.
 
 #include "Parameters.h"
 #include "PluginEditor.h"
@@ -141,7 +142,8 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze and S
         CAPTURE (title);
         host.showing<staple::Knob> (title);
     }
-    for (const auto* title : { "Sync", "Freeze", "Show advanced", "Gate", "Tail", "Room", "Field", "Space", "Key Source", "Lock Mix" })
+    for (const auto* title : { "Sync", "Freeze", "Show advanced", "Gate", "Tail", "Room", "Field", "Space", "Key Source", "Lock Mix",
+                               "Key Level" })
     {
         CAPTURE (title);
         host.showing<juce::Component> (title);
@@ -172,10 +174,14 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze and S
         CHECK_FALSE (body.labelledKnob (id).isShowing());
     }
     CHECK_FALSE (body.shimmerPitchSwitch().isShowing());
-    // The visualizer fills the top, the Output meter at its right, the slab under them; the view switch sits in the
-    // visualizer.
+    // The visualizer fills the top, the Key and Output meters at its right in that order, the slab under them; the view
+    // switch sits in the visualizer.
     CHECK (body.visualizer().getBottom() <= body.controlSlab().getY());
-    CHECK (body.outputMeter().getX() >= body.visualizer().getRight());
+    CHECK (body.keyMeter().getX() >= body.visualizer().getRight());
+    CHECK (body.outputMeter().getX() >= body.keyMeter().getRight());
+    CHECK (body.keyMeter().getY() == body.outputMeter().getY());
+    CHECK (body.keyMeter().getBottom() == body.outputMeter().getBottom());
+    CHECK (body.keyMeter().getBottom() <= body.visualizer().getBottom());
     CHECK (body.viewSwitch().getParentComponent() == &body.visualizer());
     CHECK (body.visualizer().getLocalBounds().contains (body.viewSwitch().getBounds()));
 }
@@ -433,6 +439,58 @@ TEST_CASE ("The Gate knob reads Off while the Gate is off, and Gate Threshold wh
     CHECK_FALSE (body.visualizer().gateClosesAt().has_value());
 }
 
+TEST_CASE ("The Key meter shows Gate Threshold as a red line only while the Gate is on, and dragging it moves it, one undo step")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    host.settle();
+    auto& meter = body.keyMeter();
+    CHECK_FALSE (meter.thresholdY().has_value());
+    host.set (ids::gateId, 1.0f);
+    host.settleUntil ([&] { return meter.thresholdY().has_value(); });
+    REQUIRE (meter.thresholdY().has_value());
+    // -40 dBFS, Gate Threshold's default, on the meter's 60 dB scale: a third of the way up.
+    const auto bar = meter.barArea();
+    CHECK_THAT (*meter.thresholdY(), WithinAbs (bar.getBottom() - bar.getHeight() / 3.0f, 0.01));
+
+    const juce::Point<float> from { bar.getCentreX(), *meter.thresholdY() };
+    CHECK (meter.hitTest (juce::roundToInt (from.x), juce::roundToInt (from.y)));
+    CHECK_FALSE (meter.hitTest (juce::roundToInt (from.x), juce::roundToInt (from.y) + 20));
+    const int steps = host.processor.session().editHistory().undoSteps();
+    drag (meter, from, from.translated (0.0f, -bar.getHeight() / 6.0f)); // 10 dB up
+    CHECK_THAT (host.value (ids::gateThresholdId), WithinAbs (-30.0, 0.5));
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+    host.settle();
+    CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == minus + "30 dB");
+
+    host.set (ids::gateId, 0.0f);
+    host.settleUntil ([&] { return ! meter.thresholdY().has_value(); });
+    CHECK_FALSE (meter.thresholdY().has_value());
+}
+
+TEST_CASE ("The Key meter shows the key's level: the input, or the Sidechain on Key Source Sidechain, and nothing with none connected")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    CHECK (body.keyMeter().getTitle() == "Key Level");
+    playHits (host, 0.6);
+    CHECK (body.keyMeter().shownDb() > -20.0);
+    CHECK (body.keyMeter().shownDb() < 0.0);
+
+    // On the Sidechain, a quieter key than the input.
+    host.set (ids::keySourceId, static_cast<float> (reverb1::KeySource::sidechain));
+    playHits (host, 1.5, 0.05);
+    CHECK (body.keyMeter().shownDb() < -20.0);
+    CHECK (body.keyMeter().shownDb() > -32.0);
+
+    // With no Sidechain bus at all, nothing.
+    host.editor.reset();
+    removeSidechain (host);
+    reopen (host);
+    playHits (host, 0.4);
+    CHECK (bodyOf (host).keyMeter().shownDb() < -59.0);
+}
+
 TEST_CASE ("In Tail, dragging the Pre-delay edge sideways sets Pre-delay (a Note Value while Sync is on), one undo step")
 {
     Editor host;
@@ -605,6 +663,40 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     CHECK_FALSE (picture.isFrozen());
 }
 
+TEST_CASE ("Freeze's caption sits at the bottom right of the view, the Space's name at the top right")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    host.settle();
+    CHECK (picture.captionPlace() == plugkit::ui::TimeEffectView::CaptionPlace::bottomRight);
+    const auto area = picture.captionArea();
+    CHECK (area.getBottom() > picture.plotArea().getCentreY());
+    CHECK (area.getRight() == static_cast<float> (picture.getWidth() - plugkit::ui::TimeEffectView::cornerRight));
+}
+
+TEST_CASE ("Duck draws a red band along the top and bottom of Tail, deeper while the key plays, and none at 0%")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    const auto redAlongTop = [&] {
+        const auto plot = picture.plotArea().toNearestInt();
+        const auto image = harness::paintImage (picture.getWidth(), picture.getHeight(), [&] (juce::Graphics& g) { picture.paintEntireComponent (g, true); });
+        int red = 0;
+        for (int x = plot.getX(); x < plot.getRight(); x += 2)
+            for (int y = plot.getY(); y < plot.getY() + 12; ++y)
+                if (const auto p = image.getPixelAt (x, y); p.getRed() > 40 && p.getRed() > 2 * p.getGreen() && p.getRed() > p.getBlue() + 20)
+                    ++red;
+        return red;
+    };
+    playHits (host, 1.0);
+    const int none = redAlongTop();
+    host.set (ids::duckId, 60.0f);
+    playHits (host, 1.0);
+    const int ducking = redAlongTop();
+    CHECK (none == 0);
+    CHECK (ducking > 100);
+}
+
 TEST_CASE ("With Key on Sidechain and no Sidechain connected, the visualizer says so")
 {
     Editor host;
@@ -769,6 +861,12 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     host.set (ids::gateThresholdId, -30.0f);
     playHits (host, 1.2);
     writeShot (host, "gate-on-tail");
+    // The Key and Output meters close up, at 2x, with Gate Threshold's line at -30 dB.
+    {
+        const auto& key = body.keyMeter();
+        const auto meters = key.getBounds().getUnion (body.outputMeter().getBounds()).expanded (12, 0).withBottom (body.visualizer().getBottom());
+        harness::writeSnapshot (*host.editor, "key-gate", host.editor->getLocalArea (&body, meters), 2.0f);
+    }
 
     // Duck on a Hall in Tail: Duck 60%, the Gate off.
     host.set (ids::gateId, 0.0f);

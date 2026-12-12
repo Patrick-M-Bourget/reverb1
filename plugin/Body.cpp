@@ -39,6 +39,8 @@ Body::Body (PluginProcessor& p)
     : plugkit::ui::EditorTick::Client (static_cast<juce::Component&> (*this)),
       processor (p),
       picture (p),
+      key (parameter (ids::gateThresholdId), [&p] { return p.heldSettings().gateOn; },
+           [&p] { return p.heldSettings().keySource == KeySource::sidechain; }),
       output (p),
       decayHero ("Decay", "How long it rings", staple::tokens::knob::gain),
       preDelayHero ("Pre-delay", preDelayHint, staple::tokens::knob::gain),
@@ -51,7 +53,8 @@ Body::Body (PluginProcessor& p)
       })
 {
     setName ("Body");
-    for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&output),
+    for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&key),
+                                static_cast<juce::Component*> (&keyLabel), static_cast<juce::Component*> (&output),
                                 static_cast<juce::Component*> (&outputLabel), static_cast<juce::Component*> (&slab),
                                 static_cast<juce::Component*> (&decayHero), static_cast<juce::Component*> (&preDelayHero),
                                 static_cast<juce::Component*> (&mixHero), static_cast<juce::Component*> (&sync),
@@ -207,7 +210,9 @@ void Body::tick (double seconds)
     if (picture.viewSwitch().chosen() != static_cast<int> (processor.view()))
         setView (processor.view());
 
-    picture.update (processor.readLevels(), seconds);
+    const auto levels = processor.readLevels();
+    picture.update (levels, seconds);
+    key.update (levels.keyDb, seconds);
 
     const auto settings = processor.heldSettings();
     attachPreDelay (settings);
@@ -264,11 +269,17 @@ void Body::resized()
     slab.setBounds (slabBounds);
     area.removeFromBottom (gap);
 
-    // The visualizer, and the Output Meter at its right.
-    auto meter = area.removeFromRight (outputMeterWidth);
+    // The visualizer, and the Key and Output meters at its right.
+    auto meters = area.removeFromRight (keyMeterWidth + gap + outputMeterWidth);
     area.removeFromRight (gap);
-    outputLabel.setBounds (meter.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
-    output.setBounds (meter);
+    const auto placeMeter = [&meters] (juce::Component& meter, juce::Component& label, int width) {
+        auto strip = meters.removeFromLeft (width);
+        label.setBounds (strip.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
+        meter.setBounds (strip);
+    };
+    placeMeter (key, keyLabel, keyMeterWidth);
+    meters.removeFromLeft (gap);
+    placeMeter (output, outputLabel, outputMeterWidth);
     picture.setBounds (area);
 
     auto content = slabBounds.withTrimmedTop (slabPaddingTop).withTrimmedBottom (slabPaddingBottom).reduced (slabPaddingSide, 0);

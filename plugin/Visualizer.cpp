@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "Parameters.h"
 #include "plugkit/EarlyReflections.h"
+#include "plugkit/ui/DuckBand.h"
 #include "plugkit/ui/staple/Fonts.h"
 #include "plugkit/ui/staple/Tokens.h"
 
@@ -41,8 +42,6 @@ constexpr double spanDepth = 8.0;
 constexpr double toneAt = 0.3;
 // The Gate: how long the picture's hit keeps the key over Gate Threshold before Gate Hold starts.
 constexpr double hitSeconds = 0.05;
-// Duck's band: how many bins it holds over a gap and ramps in and out over; the input picture's smoothing.
-constexpr int duckHold = 5, duckRamp = 4, envelopeReach = 4;
 
 // A level in dBFS as a share of the picture's 60 dB.
 double share60 (double db) { return std::clamp ((db + 60.0) / 60.0, 0.0, 1.0); }
@@ -60,25 +59,6 @@ float scatter (int i, int salt)
 
 juce::Point<float> lerp (juce::Point<float> a, juce::Point<float> b, float t) { return a + (b - a) * t; }
 
-// The input's level across a span, binned and smoothed: each bin a share of 60 dB.
-template <std::size_t count>
-std::array<double, count> envelopeOf (const std::array<double, count>& levels)
-{
-    std::array<double, count> shape {};
-    for (int b = 0; b < static_cast<int> (count); ++b)
-    {
-        double sum = 0.0, weights = 0.0;
-        for (int k = -envelopeReach; k <= envelopeReach; ++k)
-            if (const int at = b + k; at >= 0 && at < static_cast<int> (count))
-            {
-                const double weight = envelopeReach + 1 - std::abs (k);
-                sum += weight * share60 (levels[static_cast<std::size_t> (at)]);
-                weights += weight;
-            }
-        shape[static_cast<std::size_t> (b)] = sum / weights;
-    }
-    return shape;
-}
 } // namespace
 
 Visualizer::Visualizer (PluginProcessor& p)
@@ -168,6 +148,8 @@ Visualizer::Visualizer (PluginProcessor& p)
 {
     setStateWords ("Ringing", "Frozen");
     setFrozenCaption (frozenCaption);
+    // At the bottom right, as the mockups place it: the top row names the Space.
+    setCaptionPlace (CaptionPlace::bottomRight);
     // The left arrow is the right one's twin: one Width for a screen reader and for Tab.
     widthLeft.setAccessible (false);
     widthLeft.setWantsKeyboardFocus (false);
@@ -550,51 +532,6 @@ void Visualizer::paintSparks (juce::Graphics& g, juce::Rectangle<float> over, fl
     }
 }
 
-void Visualizer::paintDuckBand (juce::Graphics& g, juce::Rectangle<float> plot, const double* keyEnvelope, int bins)
-{
-    // Duck: delay1's red band along the top and bottom edges, deeper where the key plays: held over the gaps between
-    // notes and ramping in and out, as a ducker's release does.
-    std::vector<double> held (static_cast<std::size_t> (bins)), ramped (static_cast<std::size_t> (bins));
-    for (int b = 0; b < bins; ++b)
-        for (int k = -duckHold; k <= duckHold; ++k)
-            if (const int at = b + k; at >= 0 && at < bins)
-                held[static_cast<std::size_t> (b)] = std::max (held[static_cast<std::size_t> (b)], keyEnvelope[at] > 0.25 ? 1.0 : 0.0);
-    for (int b = 0; b < bins; ++b)
-    {
-        double sum = 0.0;
-        int n = 0;
-        for (int k = -duckRamp; k <= duckRamp; ++k)
-            if (const int at = b + k; at >= 0 && at < bins)
-            {
-                sum += held[static_cast<std::size_t> (at)];
-                ++n;
-            }
-        ramped[static_cast<std::size_t> (b)] = sum / n;
-    }
-    const float half = plot.getHeight() / 2.0f;
-    const auto binX = [&] (int b) { return plot.getX() + plot.getWidth() * static_cast<float> (b) / static_cast<float> (bins - 1); };
-    juce::Path top, bottom;
-    top.startNewSubPath (plot.getX(), plot.getY());
-    bottom.startNewSubPath (plot.getX(), plot.getBottom());
-    for (int b = 0; b < bins; ++b)
-    {
-        const auto depth = static_cast<float> (2.0 + settings.duck * 0.12 * half * ramped[static_cast<std::size_t> (b)]);
-        top.lineTo (binX (b), plot.getY() + depth);
-        bottom.lineTo (binX (b), plot.getBottom() - depth);
-    }
-    top.lineTo (plot.getRight(), plot.getY());
-    bottom.lineTo (plot.getRight(), plot.getBottom());
-    top.closeSubPath();
-    bottom.closeSubPath();
-    for (auto* band : { &top, &bottom })
-    {
-        g.setColour (palette::duckRed.withAlpha (0.22f));
-        g.fillPath (*band);
-        g.setColour (palette::duckRed.withAlpha (0.75f));
-        g.strokePath (*band, juce::PathStrokeType (1.2f));
-    }
-}
-
 void Visualizer::paintTail (juce::Graphics& g)
 {
     const auto plot = plotArea();
@@ -626,11 +563,9 @@ void Visualizer::paintTail (juce::Graphics& g)
     std::array<double, binCount> input {}, key {};
     history.bin (shownSpan, input, key);
     const auto binX = [&] (int bin) { return plot.getX() + plot.getWidth() * static_cast<float> (bin) / static_cast<float> (binCount - 1); };
+    // Duck: plugkit's Duck band along the top and bottom edges, deeper where the key plays.
     if (settings.duck > 0.0)
-    {
-        const auto keyEnvelope = envelopeOf (key);
-        paintDuckBand (g, plot, keyEnvelope.data(), binCount);
-    }
+        plugkit::ui::DuckBand::paint (g, plot, plugkit::ui::DuckBand::amounts (key), settings.duck);
 
     // The centre line and the channels' letters.
     g.setColour (colour::line2);
@@ -680,7 +615,8 @@ void Visualizer::paintTail (juce::Graphics& g)
 
     // The input, faint grey, travelling along the span from the left edge: mirrored about the centre line.
     {
-        const auto envelope = envelopeOf (input);
+        std::array<double, binCount> envelope {};
+        plugkit::ui::InputHistory::envelope (input, envelope);
         juce::Path picture;
         picture.startNewSubPath (binX (0), centreY);
         for (int b = 0; b < binCount; ++b)
