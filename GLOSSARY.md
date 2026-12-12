@@ -32,3 +32,15 @@ The signal flow, in order: the input (each side, or a mono track on both) has th
 - **Duck**: plugkit's Duck Depth as a share, 0% to 100% of 24 dB, on the wet signal, keyed by Key Source.
 - **Gate**: plugkit's Wet Gate on the wet signal, keyed by Key Source, with Gate Threshold (-60 to 0 dB), Gate Hold and Gate Release (10 ms to 1 s each).
 - **Wet level**: the tail's level is set so that a Hall at its defaults, all wet, plays pink noise about 3 dB under the input, and stays near it across Size and Decay; Early Reflections play under it, and Distance sets the balance. Output Gain is the one control of the overall level.
+
+## The editor (`plugin/`)
+
+The window, top to bottom: plugkit's header with the preset bar (and Lock Mix); the visualizer, with the Output Meter at its right; the control slab (Decay, Pre-delay and Mix, then Color, Duck & Gate, Freeze and Show advanced); and the footer (Space, Key, the Output readout and UI Scale).
+
+- **View**: what the visualizer draws, picked on plugkit's View Switch in its top-left corner: **Tail**, **Room** or **Field**. It is saved with the session, in no Preset or A/B side and no undo step, and loading a Preset never changes it.
+- **Tail**: the view of time after your input, left to right: your input as a faint grey picture, Pre-delay as the gap, the Early Reflections as ticks, and the tail as a warm band for the lows (Decay times Low Decay) with a paler band for the highs (Decay times High Decay) inside it, falling to -60 dB. Its handles set Pre-delay, Tone and Decay. With the Gate on it shows where the gate closes.
+- **Room**: the view of the Space as a room in perspective (or, for Plate, a hanging sheet), with your sound, the listener, the Early Reflections as rays off its walls and the tail as a haze. Its handles set Size (the back corner) and Distance (the listener).
+- **Field**: plugkit's stereo floor (Field), depth being time after your input: the Early Reflections land as pixel clusters, the tail as a haze. Its handles set Pre-delay (the first reflection), Decay (the haze's far edge) and Width (the arrows at its edges).
+- **Span**: how much time Tail and Field show: 1, 2, 5, 10 or 20 s, the shortest that fits the tail. It eases to a new one and holds while a handle is dragged.
+- **State Light**: plugkit's light beside the View Switch: RINGING, or FROZEN while Freeze holds, when the view turns ice blue.
+- **Show advanced**: opens the advanced row over the main row: Space (Size, Low Cut, Diffusion, Width), Tail (Low Decay, High Decay, Modulation, Shimmer Pitch) and the Gate's Hold and Release. Whether it is open is saved with the session, in no Preset and no undo step.

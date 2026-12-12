@@ -2,11 +2,16 @@
 
 #include "Parameters.h"
 #include "reverb1/Engine.h"
+#include "plugkit/OutputLevelTap.h"
+#include "plugkit/ui/ClipLights.h"
 #include "plugkit/ui/LatencyReporter.h"
+#include "plugkit/ui/OutputLevelSource.h"
 #include "plugkit/ui/Session.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 
 namespace reverb1
@@ -18,7 +23,11 @@ namespace reverb1
 // host the Engine's tail and latency for the settings it plays, and tells it again when a setting changes the latency.
 // It plays a stereo track, or a mono one into stereo, the mono input feeding both sides of the reverb. Not final: a
 // test's processor derives from it only to keep its per-user settings and User Presets in a folder of its own.
-class PluginProcessor : public juce::AudioProcessor
+//
+// The editor reads its level feed through it: the Output Meter the Output Level and Clip Lights, and the visualizer the
+// input's, the tail's and the key's peaks (readLevels). It also holds the editor's own view (Tail, Room or Field, and
+// whether the advanced row is open), saved with the session but in no Preset or A/B side, and no undo step.
+class PluginProcessor : public juce::AudioProcessor, public plugkit::ui::OutputLevelSource
 {
 public:
     // As it ships: the per-user settings in UserSettings::defaultFile ("reverb1"), and User Presets in
@@ -76,12 +85,40 @@ public:
     void reportLatency() { latency.report(); }
     // The host's tempo in the last block played, 120 BPM until one has played. Any thread.
     double tempo() const { return lastTempo.load(); }
-    // The tail's peak since the last read (Engine::readTailPeak), which this read resets. One reader thread (the
-    // editor's).
-    float readTailPeak() { return engine.readTailPeak(); }
+    // The level feed's peaks since the last readLevels(), each over every channel, in dBFS down to plugkit's
+    // levelFloorDb: the input, before the Engine; the tail, the wet signal before Width, Duck, the Gate and Mix
+    // (Engine::readTailPeak); and the key Duck and the Gate listen to: the input, or the Sidechain on Key Source
+    // Sidechain (silent while none is connected).
+    struct Levels
+    {
+        double inputDb = plugkit::levelFloorDb, tailDb = plugkit::levelFloorDb, keyDb = plugkit::levelFloorDb;
+    };
+    // Takes the peaks, which this read resets. One reader thread (the editor's).
+    Levels readLevels();
     // Whether a Sidechain is connected: the host gives the Sidechain bus channels, and something other than silence
     // has arrived on it since playback was prepared. Any thread.
     bool sidechainConnected() const;
+
+    // The Output Meter's source (plugkit::ui::OutputLevelSource), on the message thread: the main bus's channels.
+    int outputLevelChannels() const override { return std::clamp (getMainBusNumOutputChannels(), 1, plugkit::ui::ClipLights::numChannels); }
+    plugkit::OutputLevel readOutputLevel (int channel) override;
+    bool isClipLit (int channel) const override { return clipLights.isLit (channel); }
+    void clearClipLights() override { clipLights.clear(); }
+
+    // The visualizer's view, Tail by default.
+    enum class View
+    {
+        tail,
+        room,
+        field
+    };
+    // The view the editor shows, and whether it shows its advanced row (Show advanced). Held here so they stay while
+    // the editor closes and opens again, and saved with the session: in no Preset or A/B side, and no undo step. A
+    // restored session sets them, from any thread; the editor follows them on its tick.
+    View view() const { return heldView.load(); }
+    void setView (View v) { heldView.store (v); }
+    bool expandedView() const { return expanded.load(); }
+    void setExpandedView (bool on) { expanded.store (on); }
 
 private:
     void play (juce::AudioBuffer<float>& buffer, bool hostBypassed);
@@ -96,6 +133,13 @@ private:
     // The host's tempo in the last block played, for the tail.
     std::atomic<double> lastTempo { plugkit::fallbackBpm };
     std::atomic<bool> sidechainHeard { false };
+    // The level feed: peaks raised on the audio thread and taken by the editor, lock-free.
+    static void raise (std::atomic<float>& peak, float value);
+    std::atomic<float> inputPeak { 0.0f }, keyPeak { 0.0f };
+    std::array<plugkit::OutputLevelTap, plugkit::ui::ClipLights::numChannels> outputLevels;
+    plugkit::ui::ClipLights clipLights;
+    std::atomic<View> heldView { View::tail };
+    std::atomic<bool> expanded { false };
     // A copy of the Sidechain's samples, for a mono track, whose second output channel the host's buffer shares with
     // the Sidechain's first input channel.
     juce::AudioBuffer<float> sidechainCopy;
