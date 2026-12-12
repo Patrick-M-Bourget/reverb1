@@ -6,7 +6,7 @@ An audio effect plugin (VST3, AU, AAX, CLAP and Standalone) built on [plugkit](h
 
 - `engine/`: the DSP Engine, plain C++ with no JUCE (the `engine_has_no_juce` test checks it). It plays the reverb (Space, Decay, Pre-delay, Distance, Shimmer, Freeze and the rest, in GLOSSARY.md) on plugkit's Reverb tank, Diffuser and Early Reflections, with no latency; its tail is Pre-delay and 1.2 times the longest Decay, endless under Freeze and Infinite, and the Plugin Shell tells the host both for its settings.
 - `plugin/`: the Plugin Shell. The host parameters (`Parameters.*`), the processor with its Session (Presets, A/B Compare, undo and redo), and the editor on plugkit's Editor Shell: its body (`Body.*`) with the visualizer (`Visualizer.*`, on plugkit's Time-effect View) and the Output Meter over Staple's controls (`Controls.*` holds their readouts and colours), and a footer holding the Space and Key chips, the Output readout and the UI Scale menu.
-- `presets/factory/`: the Factory Presets, bundled into the plugin.
+- `presets/factory/`: the Factory Presets, bundled into the plugin, each but Default in a file named `Group – Name`. Their groups, order and Try lines are in `plugin/PluginProcessor.cpp`.
 - `tests/`: the Engine tests, the Plugin Shell tests on plugkit's editor harness, and the host check that plugkit's `validate` stage runs on the built VST3 and AU.
 
 ## What plugkit offers

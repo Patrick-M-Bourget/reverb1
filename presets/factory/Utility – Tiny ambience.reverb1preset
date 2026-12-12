@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<reverb1 version="2">
+  <PARAM id="space" value="0.0"/>
+  <PARAM id="decay" value="0.3"/>
+  <PARAM id="mix" value="15.0"/>
+  <PARAM id="distance" value="10.0"/>
+</reverb1>
