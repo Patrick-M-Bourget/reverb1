@@ -147,7 +147,7 @@ TEST_CASE ("The choices read as their names: Spaces, Note Values, Shimmer Pitch 
 
     const auto notes = reverb1::parameters::noteValueNames();
     REQUIRE (notes.size() == reverb1::noteValueCount);
-    CHECK (notes[reverb1::noteValueIndex (reverb1::Settings {}.preDelayNote)] == "1/16");
+    CHECK (notes[plugkit::noteValueIndex (reverb1::Settings {}.preDelayNote, reverb1::noteValueCount)] == "1/16");
 
     const auto intervals = reverb1::parameters::intervalNames();
     REQUIRE (intervals.size() == static_cast<int> (reverb1::shimmerIntervals.size()));

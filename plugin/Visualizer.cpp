@@ -4,6 +4,7 @@
 #include "Parameters.h"
 #include "plugkit/EarlyReflections.h"
 #include "plugkit/ui/DuckBand.h"
+#include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Fonts.h"
 #include "plugkit/ui/staple/Tokens.h"
 
@@ -20,6 +21,7 @@ namespace reverb1
 namespace colour = staple::tokens::colour;
 namespace size = staple::tokens::size;
 namespace ids = parameters;
+namespace valueText = plugkit::ui::valueText;
 using View = PluginProcessor::View;
 
 namespace
@@ -235,7 +237,7 @@ double Visualizer::preDelaySecondsAt (double value) const
 {
     auto at = settings;
     if (at.preDelaySync)
-        at.preDelayNote = noteValueAt (std::clamp (static_cast<int> (std::lround (value)), 0, noteValueCount - 1));
+        at.preDelayNote = plugkit::noteValueAt (static_cast<int> (std::lround (value)), noteValueCount);
     else
         at.preDelayMs = value;
     return reverb1::preDelaySeconds (at, bpm);
@@ -252,7 +254,7 @@ double Visualizer::preDelayValueFor (double seconds) const
         int nearest = 0;
         double best = 1.0e9;
         for (int i = 0; i < noteValueCount; ++i)
-            if (const double off = std::abs (std::log (plugkit::noteSeconds (noteValueAt (i), bpm) / std::max (1.0e-4, seconds))); off < best)
+            if (const double off = std::abs (std::log (plugkit::noteSeconds (plugkit::noteValueAt (i, noteValueCount), bpm) / std::max (1.0e-4, seconds))); off < best)
             {
                 best = off;
                 nearest = i;
@@ -464,7 +466,7 @@ juce::Point<float> Visualizer::widthArrow (bool right) const { return floor.widt
 juce::String Visualizer::preDelayReadout() const
 {
     return "Pre-delay" + middleDot
-           + (settings.preDelaySync ? parameters::noteValueText (settings.preDelayNote) : msText (settings.preDelayMs));
+           + (settings.preDelaySync ? valueText::noteValue (settings.preDelayNote) : valueText::time (settings.preDelayMs));
 }
 
 juce::String Visualizer::toneReadout() const
@@ -483,7 +485,7 @@ juce::String Visualizer::distanceReadout() const
 
 juce::String Visualizer::widthReadout() const { return "Width " + readoutText (ids::widthId, settings.width * parameters::percent); }
 
-juce::String Visualizer::gateReadout() const { return "Gate closes" + middleDot + "hold " + msText (settings.gateHoldMs); }
+juce::String Visualizer::gateReadout() const { return "Gate closes" + middleDot + "hold " + valueText::time (settings.gateHoldMs); }
 
 float Visualizer::hazeDim() const
 {

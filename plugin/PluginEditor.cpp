@@ -1,47 +1,34 @@
 #include "PluginEditor.h"
 
 #include "Parameters.h"
+#include "plugkit/ui/staple/Tokens.h"
 
 #include <algorithm>
-#include <array>
 
 namespace reverb1
 {
 
-namespace
-{
-// A chip reading "<prefix>: <choice>"; a pick writes the choice as one undo step.
-staple::ChoiceChip::Config chipConfig (const juce::String& prefix, juce::StringArray names)
-{
-    staple::ChoiceChip::Config config;
-    config.text = [prefix, names] (int choice) { return prefix + ": " + names[choice]; };
-    return config;
-}
-
-template <typename Choice, std::size_t count>
-juce::StringArray namesOf (const std::array<Choice, count>& choices, const char* (*nameOf) (Choice))
-{
-    juce::StringArray names;
-    for (const auto choice : choices)
-        names.add (nameOf (choice));
-    return names;
-}
-} // namespace
-
 Footer::Footer (PluginProcessor& p)
     : plugkit::ui::EditorTick::Client (static_cast<juce::Component&> (*this)),
       processor (p),
-      space (*p.parameterState().getParameter (parameters::spaceId), p.session().editHistory(), chipConfig ("Space", namesOf (spaces, spaceName))),
-      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), chipConfig ("Key", namesOf (keySources, keySourceName))),
+      bypass (p.parameterState(), parameters::globalBypassId),
+      space (*p.parameterState().getParameter (parameters::spaceId), p.session().editHistory(), "Space"),
+      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), "Key"),
       uiScale (p.session())
 {
     setName ("Footer");
+    // "Bypassed" fades in beside the power button, and the selectors move over to make room for it.
+    bypass.onChange = [this] (bool) {
+        tick (0.0);
+        resized();
+    };
     output.makeDraggable();
     outputGainAttachment = std::make_unique<juce::SliderParameterAttachment> (
         *p.parameterState().getParameter (parameters::outputGainId), output.outputGain());
     output.outputGain().onValueChange = [this] { tick (0.0); };
     int order = 0;
-    for (juce::Component* child : { static_cast<juce::Component*> (&space), static_cast<juce::Component*> (&key),
+    for (juce::Component* child : { static_cast<juce::Component*> (&bypass), static_cast<juce::Component*> (&space),
+                                    static_cast<juce::Component*> (&key), static_cast<juce::Component*> (&advanced),
                                     static_cast<juce::Component*> (&output), static_cast<juce::Component*> (&uiScale) })
     {
         addAndMakeVisible (*child);
@@ -64,16 +51,21 @@ void Footer::tick (double)
 
 void Footer::resized()
 {
-    auto row = getLocalBounds().reduced (inset, 0);
-    row = row.withSizeKeepingCentre (row.getWidth(), buttonSize);
-    uiScale.setBounds (row.removeFromRight (buttonSize));
-    row.removeFromRight (gap);
-    output.setBounds (row.removeFromRight (std::max (outputWidth, output.getIdealWidth())));
-    row.removeFromLeft (gap);
-    for (auto* chip : { &space, &key })
+    namespace footer = staple::tokens::footer;
+    auto row = getLocalBounds().reduced (footer::inset, 0);
+    row = row.withSizeKeepingCentre (row.getWidth(), footer::itemHeight);
+    bypass.setBounds (row.removeFromLeft (bypass.getIdealWidth()));
+    row.removeFromLeft (footer::gap);
+    uiScale.setBounds (row.removeFromRight (footer::itemHeight));
+    row.removeFromRight (footer::gap);
+    output.setBounds (row.removeFromRight (std::max (footer::outputWidth, output.getIdealWidth())));
+    row.removeFromRight (footer::gap);
+    advanced.setBounds (row.removeFromRight (advanced.getIdealWidth()));
+    row.removeFromRight (footer::gap);
+    for (auto* selector : { &space, &key })
     {
-        chip->setBounds (row.removeFromLeft (std::min (row.getWidth(), chip->widestIdealWidth())));
-        row.removeFromLeft (chipGap);
+        selector->setBounds (row.removeFromLeft (std::min (row.getWidth(), selector->getIdealWidth())));
+        row.removeFromLeft (footer::gap);
     }
 }
 
@@ -83,6 +75,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     content().addAndMakeVisible (bodyComponent);
     bodyComponent.setExplicitFocusOrder (firstFocusOrder);
     footerComponent.uiScaleMenu().onPicked = [this] (int) { applyUiScale(); };
+    // The footer's Advanced opens and closes the body's advanced row, and shows it open or closed as the body does,
+    // a restored session included.
+    footerComponent.advancedToggle().onToggle = [this] (bool open) { bodyComponent.setExpanded (open); };
+    bodyComponent.onExpandedChange = [this] (bool expanded) { footerComponent.advancedToggle().setOpen (expanded); };
+    footerComponent.advancedToggle().setOpen (bodyComponent.isExpanded());
     open (footerComponent);
 }
 

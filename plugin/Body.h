@@ -4,16 +4,18 @@
 // Key meter (Gate Threshold's red line on it while the Gate is on) and Output Meter at its right, sharing one dB scale,
 // and the controls sit on one slab along the bottom (the spec's Layout and visualizer).
 //
-// Up front, in three groups: Decay, Pre-delay (with its Sync button) and Mix as large knobs; Color, with Tone, Distance
-// and Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Freeze and Show
-// advanced sit at the right. Every knob has a short plain hint under it. The Pre-delay knob sets its Note Value while
-// Sync is on, else the time in ms. Space and Key (Key Source) are the footer's chips.
+// Up front, in three groups, spread evenly across the slab (staple::spreadEvenly), each keeping its knobs' columns:
+// Decay, Pre-delay (with its Sync button right of its name) and Mix as large knobs; Color, with Tone, Distance and
+// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has a short
+// plain hint under it. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
+// compact pill on the visualizer's top bar, after the View Switch and the State Light (Ringing or Frozen). Space and
+// Key (Key Source) are the footer's selectors.
 //
-// "Show advanced" opens the advanced row above the main row: Space (Size, Low Cut, Diffusion, Width); Tail (Low Decay,
-// High Decay, Modulation, Shimmer Pitch); the Gate's Hold and Release; and a note on what Duck and the Gate listen to.
-// Whether it is open, and which view the visualizer shows (the Tail, Room and Field switch in its top-left corner, which
-// the visualizer's frame draws with the state light: Ringing or Frozen), the processor holds and saves with the
-// session, in no Preset or A/B side and no undo step.
+// The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size, Low Cut,
+// Diffusion, Width); Tail (Low Decay, High Decay, Modulation, Shimmer Pitch); the Gate's Hold and Release; and a note
+// on what Duck and the Gate listen to. Whether it is open, and which view the visualizer shows (the Tail, Room and
+// Field switch in its top-left corner), the processor holds and saves with the session, in no Preset or A/B side and
+// no undo step.
 
 #include "Controls.h"
 #include "PluginProcessor.h"
@@ -27,6 +29,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -46,6 +49,8 @@ public:
     // Whether the advanced row shows, and which view the visualizer shows: the processor's (PluginProcessor.h).
     bool isExpanded() const;
     void setExpanded (bool expanded);
+    // After the advanced row opens or closes, by setExpanded or a restored session: the footer's Advanced shows it.
+    std::function<void (bool expanded)> onExpandedChange;
     PluginProcessor::View view() const;
     void setView (PluginProcessor::View view);
 
@@ -68,12 +73,17 @@ public:
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
     PillButton& syncButton() { return sync; }
     PillButton& freezeButton() { return freeze; }
-    PillButton& expandButton() { return expand; }
     staple::IconButton& gateButton() { return gateOn; }
 
-    static constexpr int gap = 12, groupGap = 30, column = 80, advancedColumn = 84, gateColumn = 92, sideColumn = 168, captionHeight = 18,
-                         advancedGap = 18, keyMeterWidth = 54, outputMeterWidth = 30, noteWidth = 100, shimmerPitchWidth = 160,
-                         gateAdvancedColumn = 100;
+    // The layout's shared numbers are plugkit's (staple::tokens::layout: the gap, a small knob's column, the gap
+    // between groups, the advanced row's gap above the main row and the caption line). These are reverb1's own, as
+    // plugkit has no token for them: the advanced row's knob column, Duck & Gate's wider columns (room for the Gate's
+    // on switch), the Key meter (which carries the shared dB scale) and the Output meter beside it, the Key note's
+    // and Shimmer Pitch's columns, the Gate's columns in the advanced row, and Sync's
+    // small pill on Pre-delay's caption line.
+    static constexpr int advancedColumn = 84, gateColumn = 104, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth, noteWidth = 100,
+                         shimmerPitchWidth = 160, gateAdvancedColumn = 100, syncWidth = 52,
+                         syncHeight = 22;
 
 private:
     // Follows the processor: the level feed into the visualizer and the Key meter, the Pre-delay knob's parameter, the readings and what
@@ -99,7 +109,6 @@ private:
     juce::SliderParameterAttachment decayAttachment, mixAttachment;
     PillButton sync { "Sync" };
     PillButton freeze { "Freeze", palette::ice };
-    PillButton expand { "Show advanced" };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
     // Shimmer Pitch's switch reads the intervals as the mockups do ("+12"), its parameter's names carrying "st".
@@ -126,6 +135,8 @@ private:
     };
     std::vector<Words> words;
     Settings shown;
+    // The advanced row as last laid out, to tell when a restored session opens or closes it.
+    bool expandedShown = false;
 };
 
 } // namespace reverb1
