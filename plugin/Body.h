@@ -79,11 +79,12 @@ public:
     // between groups, the advanced row's gap above the main row and the caption line). These are reverb1's own, as
     // plugkit has no token for them: the advanced row's knob column, Duck & Gate's wider columns (room for the Gate's
     // on switch), the Key meter (which carries the shared dB scale) and the Output meter beside it, the Key note's
-    // and Shimmer Pitch's columns, the Gate's columns in the advanced row, and Sync's
-    // small pill on Pre-delay's caption line.
+    // and Shimmer Pitch's columns, the Gate's columns in the advanced row, Sync's small pill on Pre-delay's caption
+    // line, and the Gate's on switch beside its name: an icon button in a panel (plugkit's Buttons README), as gate1's
+    // and delay1's, and how far right of the Gate knob's centre it sits.
     static constexpr int advancedColumn = 84, gateColumn = 104, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth, noteWidth = 100,
                          shimmerPitchWidth = 160, gateAdvancedColumn = 100, syncWidth = 52,
-                         syncHeight = 22;
+                         syncHeight = 22, gateButtonSize = 24, gateButtonOffset = 32;
 
 private:
     // Follows the processor: the level feed into the visualizer and the Key meter, the Pre-delay knob's parameter, the readings and what
@@ -108,7 +109,7 @@ private:
     juce::String preDelayAttachedTo;
     juce::SliderParameterAttachment decayAttachment, mixAttachment;
     PillButton sync { "Sync" };
-    PillButton freeze { "Freeze", palette::ice };
+    PillButton freeze { "Freeze", staple::tokens::colour::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
     // Shimmer Pitch's switch reads the intervals as the mockups do ("+12"), its parameter's names carrying "st".

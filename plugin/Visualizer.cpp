@@ -29,8 +29,8 @@ namespace
 // The picture of the input keeps as long as the longest span; how many readings it keeps.
 constexpr double longestSpan = 21.0;
 constexpr std::size_t mostReadings = 3200;
-// Across the top while Freeze holds.
-const juce::String frozenCaption = juce::String::fromUTF8 ("FROZEN \xc2\xb7 HOLDING THE TAIL");
+// At the bottom right while Freeze holds, kept short so it stays clear of the time axis's labels.
+const juce::String frozenCaption = juce::String::fromUTF8 ("FROZEN \xc2\xb7 THE TAIL HOLDS");
 const juce::String middleDot = juce::String::fromUTF8 (" \xc2\xb7 ");
 const juce::String leftArrow = juce::String::fromUTF8 ("\xe2\x86\x90"), rightArrow = juce::String::fromUTF8 ("\xe2\x86\x92"),
                    upDownArrow = juce::String::fromUTF8 ("\xe2\x86\x95");
@@ -483,7 +483,7 @@ juce::String Visualizer::distanceReadout() const
     return "Distance" + middleDot + readoutText (ids::distanceId, settings.distance * parameters::percent);
 }
 
-juce::String Visualizer::widthReadout() const { return "Width " + readoutText (ids::widthId, settings.width * parameters::percent); }
+juce::String Visualizer::widthReadout() const { return "Width" + middleDot + readoutText (ids::widthId, settings.width * parameters::percent); }
 
 juce::String Visualizer::gateReadout() const { return "Gate closes" + middleDot + "hold " + valueText::time (settings.gateHoldMs); }
 
@@ -602,14 +602,14 @@ void Visualizer::paintTail (juce::Graphics& g)
     const float alpha = static_cast<float> (0.55 + 0.45 * ringing);
     const auto lowsEnd = tailX (pre + decaySeconds * settings.lowDecay);
     {
-        const auto warm = settings.freeze ? palette::ice : colour::curveMain;
-        const auto deep = settings.freeze ? palette::ice.withMultipliedAlpha (0.45f) : colour::curveMainDeep;
+        const auto warm = settings.freeze ? colour::freeze : colour::curveMain;
+        const auto deep = settings.freeze ? colour::freeze.withMultipliedAlpha (0.45f) : colour::curveMainDeep;
         g.setGradientFill (juce::ColourGradient (warm.withMultipliedAlpha (0.9f * alpha), start, centreY, deep.withMultipliedAlpha (0.8f * alpha),
                                                  std::max (start + 1.0f, lowsEnd), centreY, false));
         g.fillPath (band (decaySeconds * settings.lowDecay, 1.0f, 1));
     }
     {
-        const auto pale = (settings.freeze ? palette::ice : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
+        const auto pale = (settings.freeze ? colour::freeze : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
         g.setGradientFill (juce::ColourGradient (pale.withAlpha (0.85f * alpha), start, centreY, pale.withAlpha (0.15f * alpha),
                                                  std::max (start + 1.0f, tailX (pre + decaySeconds * settings.highDecay)), centreY, false));
         g.fillPath (band (decaySeconds * settings.highDecay, 0.82f, 2));
@@ -666,14 +666,14 @@ void Visualizer::paintTail (juce::Graphics& g)
     {
         gateX = tailX (*closes);
         const float dashes[] { 4.0f, 4.0f };
-        g.setColour (palette::duckRed.withAlpha (0.85f));
+        g.setColour (colour::dynRange.withAlpha (0.85f));
         g.drawDashedLine (juce::Line<float> (*gateX, plot.getY(), *gateX, plot.getBottom()), dashes, 2, 1.2f);
         const auto text = gateReadout();
         const float w = static_cast<float> (staple::textWidth (staple::font (size::fs3, staple::Weight::semiBold), text)) + pillPadding;
         const auto pill = juce::Rectangle<float> (*gateX + 16.0f, plot.getY() + 12.0f - pillHeight / 2.0f, w, pillHeight);
         g.setColour (colour::menu);
         g.fillRoundedRectangle (pill, pill.getHeight() / 2.0f);
-        g.setColour (palette::duckRed);
+        g.setColour (colour::dynRange);
         g.drawRoundedRectangle (pill.reduced (0.5f), pill.getHeight() / 2.0f, 1.0f);
         g.setFont (staple::font (size::fs3, staple::Weight::semiBold));
         g.drawText (text, pill, juce::Justification::centred, false);
@@ -730,7 +730,7 @@ void Visualizer::paintTail (juce::Graphics& g)
         {
             g.setColour (colour::text3);
             g.setFont (staple::font (size::fs2));
-            g.drawText (juce::String::fromUTF8 ("\xe2\x88\x92") + "60 dB", juce::Rectangle<float> (handle.x + 16.0f, handle.y + 10.0f, 60.0f, 16.0f),
+            g.drawText (valueText::signedDb (-60.0, { .decimals = 0 }), juce::Rectangle<float> (handle.x + 16.0f, handle.y + 10.0f, 60.0f, 16.0f),
                         juce::Justification::centredLeft, false);
         }
     }
@@ -975,7 +975,7 @@ void Visualizer::paintField (juce::Graphics& g)
         g.setColour (c);
         g.fillRect (juce::Rectangle<float> (cell, cell).withCentre (at));
     };
-    const auto heldColour = settings.freeze ? palette::ice : colour::curveMain;
+    const auto heldColour = settings.freeze ? colour::freeze : colour::curveMain;
 
     // The tail's haze, farthest first: pixels spread wider as the tail widens and fewer as it fades, lifted into a mound.
     {
