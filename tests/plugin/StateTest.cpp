@@ -42,7 +42,7 @@ TEST_CASE ("A saved session restores every parameter in a new instance, with Fre
         { ids::preDelaySyncId, 1.0f },   { ids::preDelayNoteId, 9.0f },   { ids::mixId, 62.5f },
         { ids::toneId, 2500.0f },        { ids::distanceId, 70.0f },      { ids::shimmerId, 40.0f },
         { ids::duckId, 35.0f },          { ids::gateId, 1.0f },           { ids::gateThresholdId, -22.5f },
-        { ids::freezeId, 1.0f },         { ids::sizeId, 150.0f },         { ids::lowCutId, 300.0f },
+        { ids::sizeId, 150.0f },         { ids::lowCutId, 300.0f },
         { ids::lowDecayId, 1.8f },       { ids::highDecayId, 0.3f },      { ids::modulationId, 55.0f },
         { ids::diffusionId, 45.0f },     { ids::widthId, 120.0f },        { ids::shimmerPitchId, 4.0f },
         { ids::gateHoldId, 500.0f },     { ids::gateReleaseId, 400.0f },  { ids::keySourceId, 1.0f },
@@ -50,6 +50,7 @@ TEST_CASE ("A saved session restores every parameter in a new instance, with Fre
     };
     for (const auto& [id, plain] : values)
         set (saved, id, plain);
+    saved.setFreeze (true);
     juce::MemoryBlock state;
     saved.getStateInformation (state);
 
@@ -58,10 +59,43 @@ TEST_CASE ("A saved session restores every parameter in a new instance, with Fre
     for (const auto& [id, plain] : values)
     {
         CAPTURE (id);
-        // Freeze restores off: the tail it held is not saved, so held on it would hold silence.
-        const float expected = juce::String (id) == ids::freezeId ? 0.0f : plain;
-        CHECK (std::abs (value (restored, id) - expected) <= 1.0e-3f * std::max (1.0f, std::abs (expected)));
+        CHECK (std::abs (value (restored, id) - plain) <= 1.0e-3f * std::max (1.0f, std::abs (plain)));
     }
+    // Freeze restores off: the tail it held is not saved, so held on it would hold silence.
+    CHECK_FALSE (restored.freezeOn());
+}
+
+TEST_CASE ("Freeze is no host parameter, so a host's saved state reloads exactly, frozen or not")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    namespace ids = reverb1::parameters;
+    for (const auto* parameter : processor.getParameters())
+        if (const auto* withId = dynamic_cast<const juce::AudioProcessorParameterWithID*> (parameter))
+            CHECK (withId->getParameterID() != juce::String (ids::formerFreezeId));
+
+    // clap-validator's reload check: save, load, save again, and the two match, with Freeze on when saved.
+    processor.setFreeze (true);
+    juce::MemoryBlock first, second;
+    processor.getStateInformation (first);
+    processor.setStateInformation (first.getData(), static_cast<int> (first.getSize()));
+    processor.getStateInformation (second);
+    CHECK (first == second);
+
+    // A session saved while Freeze was a host parameter, held on, loads with it gone and Freeze off.
+    auto xml = juce::AudioProcessor::getXmlFromBinary (first.getData(), static_cast<int> (first.getSize()));
+    REQUIRE (xml != nullptr);
+    auto* former = xml->createNewChildElement ("PARAM");
+    former->setAttribute ("id", ids::formerFreezeId);
+    former->setAttribute ("value", 1.0);
+    juce::MemoryBlock older;
+    juce::AudioProcessor::copyXmlToBinary (*xml, older);
+    processor.setFreeze (true);
+    processor.setStateInformation (older.getData(), static_cast<int> (older.getSize()));
+    CHECK_FALSE (processor.freezeOn());
+    juce::MemoryBlock resaved;
+    processor.getStateInformation (resaved);
+    CHECK_FALSE (resaved.toString().contains (ids::formerFreezeId));
 }
 
 TEST_CASE ("A state of another plugin's type changes nothing")

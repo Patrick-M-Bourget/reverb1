@@ -101,7 +101,7 @@ private:
     PillButton freeze { "Freeze", palette::ice };
     PillButton expand { "Show advanced" };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
-    std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, freezeAttachment, gateAttachment;
+    std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
     // Shimmer Pitch's switch reads the intervals as the mockups do ("+12"), its parameter's names carrying "st".
     SegmentedSwitch shimmerPitch;
     std::unique_ptr<juce::ParameterAttachment> shimmerPitchAttachment;

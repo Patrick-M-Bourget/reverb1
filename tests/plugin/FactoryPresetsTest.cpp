@@ -309,7 +309,7 @@ TEST_CASE ("Every Factory Preset loads each parameter it holds exactly, and the 
             const auto* p = parameter (processor, id);
             REQUIRE (p != nullptr);
             CHECK (id != juce::String (ids::globalBypassId));
-            CHECK (id != juce::String (ids::freezeId));
+            CHECK (id != juce::String (ids::formerFreezeId));
             const auto range = p->getNormalisableRange();
             CHECK (value >= range.start);
             CHECK (value <= range.end);
@@ -426,18 +426,18 @@ TEST_CASE ("Freeze never comes back on from a Preset: not from a Factory Preset,
     for (const auto& preset : session.presetLibrary().factoryPresets())
     {
         CAPTURE (preset.name);
-        set (processor, ids::freezeId, 1.0f);
+        processor.setFreeze (true);
         REQUIRE (session.loadPreset (preset.preset, preset.name));
-        CHECK (plainValue (*parameter (processor, ids::freezeId)) < 0.5f);
+        CHECK_FALSE (processor.freezeOn());
     }
 
     // A User Preset saved while frozen, loaded again, plays.
     set (processor, ids::decayId, 7.5f);
-    set (processor, ids::freezeId, 1.0f);
+    processor.setFreeze (true);
     const auto saved = session.presetState();
     set (processor, ids::decayId, 1.0f);
     REQUIRE (session.loadPreset (saved, "Frozen"));
-    CHECK (plainValue (*parameter (processor, ids::freezeId)) < 0.5f);
+    CHECK_FALSE (processor.freezeOn());
     CHECK_THAT (plainValue (*parameter (processor, ids::decayId)), WithinRel (7.5f, 1.0e-4f));
 }
 
