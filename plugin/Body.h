@@ -81,7 +81,7 @@ public:
     // on switch), the Key meter (which carries the shared dB scale) and the Output meter beside it, the Key note's
     // and Shimmer Pitch's columns, the Gate's columns in the advanced row, and Sync's
     // small pill on Pre-delay's caption line.
-    static constexpr int advancedColumn = 84, gateColumn = 92, keyMeterWidth = 54, outputMeterWidth = 30, noteWidth = 100,
+    static constexpr int advancedColumn = 84, gateColumn = 104, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth, noteWidth = 100,
                          shimmerPitchWidth = 160, gateAdvancedColumn = 100, syncWidth = 52,
                          syncHeight = 22;
 
