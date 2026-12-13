@@ -103,7 +103,10 @@ Body::Body (PluginProcessor& p)
     syncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::preDelaySyncId), sync);
     freeze.setClickingTogglesState (true);
     freeze.setTooltip ("Freeze: hold what rings");
-    freezeAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::freezeId), freeze);
+    // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
+    // load.
+    freeze.setToggleState (processor.freezeOn(), juce::dontSendNotification);
+    freeze.onClick = [this] { processor.setFreeze (freeze.getToggleState()); };
     gateOn.setClickingTogglesState (true);
     gateOn.setTitle ("Gate");
     gateOn.setTooltip ("Gate on or off");
@@ -215,6 +218,8 @@ void Body::tick (double seconds)
     key.update (levels.keyDb, seconds);
 
     const auto settings = processor.heldSettings();
+    if (freeze.getToggleState() != settings.freeze)
+        freeze.setToggleState (settings.freeze, juce::dontSendNotification);
     attachPreDelay (settings);
     decayHero.setValueText (decayReadout (settings.decaySeconds));
     preDelayHero.setValueText (settings.preDelaySync ? parameters::noteValueText (settings.preDelayNote) : msText (settings.preDelayMs));

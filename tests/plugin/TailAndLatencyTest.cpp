@@ -47,9 +47,9 @@ TEST_CASE ("The host is told of an endless tail under Freeze and Infinite Decay"
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
     CHECK (std::isfinite (processor.getTailLengthSeconds()));
-    set (processor, reverb1::parameters::freezeId, 1.0f);
+    processor.setFreeze (true);
     CHECK (std::isinf (processor.getTailLengthSeconds()));
-    set (processor, reverb1::parameters::freezeId, 0.0f);
+    processor.setFreeze (false);
     CHECK (std::isfinite (processor.getTailLengthSeconds()));
     set (processor, reverb1::parameters::decayId, 20.0f);
     CHECK (std::isinf (processor.getTailLengthSeconds()));

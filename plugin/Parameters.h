@@ -24,7 +24,6 @@ inline constexpr const char* shimmerId = "shimmer";
 inline constexpr const char* duckId = "duck";
 inline constexpr const char* gateId = "gate";
 inline constexpr const char* gateThresholdId = "gate_threshold";
-inline constexpr const char* freezeId = "freeze";
 inline constexpr const char* sizeId = "size";
 inline constexpr const char* lowCutId = "low_cut";
 inline constexpr const char* lowDecayId = "low_decay";
@@ -39,6 +38,9 @@ inline constexpr const char* keySourceId = "key_source";
 inline constexpr const char* outputGainId = "output_gain";
 // plugkit's: in no Preset or A/B side, and toggled by Cmd-B (plugkit/ui/PresetSettings.h).
 inline constexpr const char* globalBypassId = "global_bypass";
+// Freeze's ID while it was a host parameter, which a session or a Preset saved then still holds. Freeze is no longer one:
+// it plays now and is never saved (SettingsReader::setFreeze), so clap-validator's reload checks hold.
+inline constexpr const char* formerFreezeId = "freeze";
 
 // Mix, Distance, Shimmer, Duck, Size, Modulation, Diffusion and Width read in percent: the host parameter holds the
 // percent, Settings the share.
@@ -62,6 +64,11 @@ public:
     explicit SettingsReader (juce::AudioProcessorValueTreeState& parameters);
     Settings read() const;
 
+    // Freeze, which no host parameter holds: the Freeze button sets it, and loading a Preset or restoring a session turns
+    // it off, so it is never saved and never comes back on. Any thread.
+    void setFreeze (bool on) { freeze.store (on); }
+    bool freezeOn() const { return freeze.load(); }
+
 private:
     std::atomic<float>* space;
     std::atomic<float>* decay;
@@ -75,7 +82,6 @@ private:
     std::atomic<float>* duck;
     std::atomic<float>* gate;
     std::atomic<float>* gateThreshold;
-    std::atomic<float>* freeze;
     std::atomic<float>* size;
     std::atomic<float>* lowCut;
     std::atomic<float>* lowDecay;
@@ -89,6 +95,7 @@ private:
     std::atomic<float>* keySource;
     std::atomic<float>* outputGain;
     std::atomic<float>* globalBypass;
+    std::atomic<bool> freeze { false };
 };
 
 } // namespace reverb1::parameters

@@ -36,7 +36,7 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
     host::TemporaryProcessor processor;
     const std::set<juce::String> expected { "space",      "decay",      "pre_delay",     "pre_delay_sync", "pre_delay_note",
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
-                                            "gate",       "gate_threshold", "freeze",    "size",           "low_cut",
+                                            "gate",       "gate_threshold", "size",           "low_cut",
                                             "low_decay",  "high_decay", "modulation",    "diffusion",      "width",
                                             "shimmer_pitch", "gate_hold", "gate_release", "key_source",    "output_gain",
                                             "global_bypass" };

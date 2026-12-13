@@ -222,7 +222,7 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
     click (body.gateButton());
     CHECK (host.value (ids::gateId) > 0.5f);
     click (body.freezeButton());
-    CHECK (host.value (ids::freezeId) > 0.5f);
+    CHECK (host.processor.freezeOn());
 
     // Shimmer Pitch: the intervals as the mockups read them, a pick one undo step.
     auto& pitch = body.shimmerPitchSwitch();
@@ -652,13 +652,13 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     host.settle();
     CHECK_FALSE (picture.isFrozen());
     CHECK (picture.accent() == reverb1::palette::amber);
-    host.set (ids::freezeId, 1.0f);
+    host.processor.setFreeze (true);
     host.settleUntil ([&] { return body.stateText() == "Frozen"; });
     CHECK (body.stateText() == "Frozen");
     CHECK (picture.isFrozen());
     CHECK (picture.accent() == reverb1::palette::ice);
     CHECK (body.freezeButton().getToggleState());
-    host.set (ids::freezeId, 0.0f);
+    host.processor.setFreeze (false);
     host.settleUntil ([&] { return body.stateText() == "Ringing"; });
     CHECK_FALSE (picture.isFrozen());
 }
@@ -822,12 +822,12 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     host.set (ids::highDecayId, 0.6f);
     playHits (host, 1.2);
     writeShot (host, "room-hall");
-    host.set (ids::freezeId, 1.0f);
+    host.processor.setFreeze (true);
     playHits (host, 0.6);
     writeShot (host, "frozen-room");
 
     // A drum room in Field: a Room, Decay 1.2 s, Pre-delay 10 ms, Size 80%, Width 120%, no Shimmer.
-    host.set (ids::freezeId, 0.0f);
+    host.processor.setFreeze (false);
     footer.spaceChip().pick (static_cast<int> (reverb1::Space::room));
     host.set (ids::preDelaySyncId, 0.0f);
     host.set (ids::decayId, 1.2f);
@@ -841,13 +841,13 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     writeShot (host, "field");
     footer.spaceChip().pick (static_cast<int> (reverb1::Space::hall));
     host.set (ids::decayId, static_cast<float> (reverb1::parameterRanges::decaySeconds.high));
-    host.set (ids::freezeId, 1.0f);
+    host.processor.setFreeze (true);
     playHits (host, 0.6);
     writeShot (host, "frozen-field");
 
     // A gated snare on a Plate in Tail: Decay 2 s, Pre-delay 8 ms, Mix 30%, Tone 8 kHz, Distance 20%, the Gate on at
     // -30 dB with Hold 250 ms.
-    host.set (ids::freezeId, 0.0f);
+    host.processor.setFreeze (false);
     body.setView (View::tail);
     footer.spaceChip().pick (static_cast<int> (reverb1::Space::plate));
     host.set (ids::decayId, 2.0f);
