@@ -23,7 +23,9 @@
 // - Duck and the Gate: plugkit's Ducker and wet Gate on the wet signal, after the tank so the tail can't hold them
 //   open, keyed by Key Source: the dry input, or the Sidechain (with none connected Duck doesn't duck and the Gate
 //   stays open). At Duck 0 and Gate Off the wet passes bit for bit.
-// - Out: Mix (plugkit's DryWet, dry 1 - Mix and wet Mix), then Output Gain.
+// - Out: Mix (plugkit's DryWet, dry 1 - Mix and wet Mix), then the Output section (plugkit's OutputStage): Output
+//   Gain plus Auto Gain, Output Pan in its Pan Mode and Phase Invert. Auto Gain is plugkit's MeasuredAutoGain, the
+//   input's loudness against what Mix gives, measured while Global Bypass is off.
 //
 // The wet level. The tank's tail grows with Decay (its energy, an impulse's, is about Decay over 13.8 times the mean
 // line's length, 1 / (1 - g^2) for its gain g a pass) and shrinks with Size, so the tail is scaled by
@@ -50,7 +52,9 @@
 #include "plugkit/EarlyReflections.h"
 #include "plugkit/Freeze.h"
 #include "plugkit/KeySource.h"
+#include "plugkit/MeasuredAutoGain.h"
 #include "plugkit/OnePole.h"
+#include "plugkit/OutputStage.h"
 #include "plugkit/PitchShifter.h"
 #include "plugkit/ReverbTank.h"
 #include "plugkit/RunGrid.h"
@@ -119,12 +123,18 @@ public:
     // editor's) takes it. Lock-free, allocating nothing.
     float readTailPeak() { return tailPeak.exchange (0.0f, std::memory_order_relaxed); }
 
+    // Auto Gain's correction now, in dB: what the Output stage adds to Output Gain while Auto Gain is on (and Global
+    // Bypass off). Any thread.
+    double autoGainDb() const { return autoGainNow.load (std::memory_order_relaxed); }
+
     // The tail's level for these settings (see the wet level, above), before Distance, as a gain. Any thread.
     static double lateLevelFor (const Settings& settings);
 
 private:
     // Hands the current settings and transport to every stage, at once with snap.
     void apply (bool snap);
+    // Hands the Output stage its settings and Auto Gain's correction: where it changes nothing under Global Bypass.
+    void applyOutput (bool snap);
     // A piece of at most a run, from the run grid's runPosition.
     void processPiece (AudioBlock main, const ConstAudioBlock* sidechain);
     // Once a run: the glides that move a run at a time, and the Infinite ceiling.
@@ -155,7 +165,9 @@ private:
     double tankEnergyCoefficient = 0.0;
     plugkit::Smoother width;
     plugkit::DryWet dryWet;
-    plugkit::Smoother gain;
+    plugkit::OutputStage output;
+    plugkit::MeasuredAutoGain autoGain;
+    std::atomic<double> autoGainNow { 0.0 };
     plugkit::dynamics::Ducker ducker;
     plugkit::dynamics::GateStage wetGate;
     // The Space and Size last handed to the tank, which works its lines' lengths out again only when either changes.

@@ -192,8 +192,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 floatParameter (gateHoldId, "Gate Hold", logRange (ranges::gateHoldMs), defaults.gateHoldMs, withText (0, "ms")),
                 floatParameter (gateReleaseId, "Gate Release", logRange (ranges::gateReleaseMs), defaults.gateReleaseMs, withText (0, "ms")),
                 choiceParameter (keySourceId, "Key Source", keySources, keySourceName, defaults.keySource));
-    layout.add (floatParameter (outputGainId, "Output Gain", linearRange (ranges::outputGain), defaults.outputGainDb, withText (2, "dB")),
-                onOff (globalBypassId, "Global Bypass", false));
+    plugkit::ui::addOutputParameters (layout);
+    layout.add (onOff (globalBypassId, "Global Bypass", false));
     return layout;
 }
 
@@ -221,7 +221,7 @@ SettingsReader::SettingsReader (juce::AudioProcessorValueTreeState& parameters)
       gateHold (parameters.getRawParameterValue (gateHoldId)),
       gateRelease (parameters.getRawParameterValue (gateReleaseId)),
       keySource (parameters.getRawParameterValue (keySourceId)),
-      outputGain (parameters.getRawParameterValue (outputGainId)),
+      output (parameters),
       globalBypass (parameters.getRawParameterValue (globalBypassId))
 {
 }
@@ -259,7 +259,8 @@ Settings SettingsReader::read() const
              .gateHoldMs = plainOf (gateHold),
              .gateReleaseMs = plainOf (gateRelease),
              .keySource = choiceOf (keySource, keySources),
-             .outputGainDb = plainOf (outputGain),
+             .output = output.read(),
+             .autoGain = output.autoGain(),
              .globalBypass = isOn (globalBypass) };
 }
 

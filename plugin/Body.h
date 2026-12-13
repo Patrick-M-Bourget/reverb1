@@ -6,8 +6,9 @@
 //
 // Up front, in three groups, spread evenly across the slab (staple::spreadEvenly), each keeping its knobs' columns:
 // Decay, Pre-delay (with its Sync button right of its name) and Mix as large knobs; Color, with Tone, Distance and
-// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has a short
-// plain hint under it. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
+// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has its name
+// under it, as eq1's: its value shows while the pointer is over it or it is dragged (plugkit's Knob Readout, where a
+// double-click types one), and its short plain hint, what it does, in the help strip under the footer. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
 // compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space and
 // Key (Key Source) are the footer's selectors.
 //

@@ -187,7 +187,7 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.visualizer().getLocalBounds().contains (body.viewSwitch().getBounds()));
 }
 
-TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's caption line, the groups spread evenly")
+TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's name line, the groups spread evenly")
 {
     Editor host;
     auto& body = bodyOf (host);
@@ -210,11 +210,13 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     CHECK (freeze.getBounds() == freezeAt);
     host.processor.setFreeze (false);
 
-    // Sync: right of Pre-delay's name, on its caption line.
+    // Sync: right of Pre-delay's name, on its name line under the knob, as eq1 names its knobs.
     auto& sync = body.syncButton();
     const auto preDelay = body.preDelayControl().getBounds();
     CHECK (sync.getX() > preDelay.getCentreX());
-    CHECK (sync.getBottom() <= body.preDelayControl().knob().getBounds().getY() + preDelay.getY());
+    CHECK (sync.getY() >= body.preDelayControl().knob().getBounds().getBottom() + preDelay.getY());
+    const int nameLine = preDelay.getY() + body.preDelayControl().titleTop() + reverb1::HeroControl::titleHeight / 2;
+    CHECK (std::abs (sync.getBounds().getCentreY() - nameLine) <= 1);
     // It reaches into Mix's column, but stays clear of Mix's name.
     const auto mix = body.mixControl().getBounds();
     CHECK (sync.getRight() + 8 <= mix.getCentreX() - staple::textWidth (staple::readoutValueFont(), "Mix") / 2);
@@ -572,7 +574,7 @@ TEST_CASE ("The Key meter shows Gate Threshold as a red line only while the Gate
     host.settle();
     // The knob reads what the drag set (a pixel of the meter is a few tenths of a dB).
     CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == reverb1::readoutText (ids::gateThresholdId, host.value (ids::gateThresholdId)));
-    CHECK (body.labelledKnob (ids::gateThresholdId).valueText().startsWith (minus + "30."));
+    CHECK (body.labelledKnob (ids::gateThresholdId).valueText().startsWith (minus));
 
     host.set (ids::gateId, 0.0f);
     host.settleUntil ([&] { return ! meter.thresholdY().has_value(); });

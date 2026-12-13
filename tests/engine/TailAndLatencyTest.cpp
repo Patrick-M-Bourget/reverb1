@@ -39,7 +39,7 @@ reverb1::test::Channels signal (std::size_t length)
 TEST_CASE ("Global Bypass passes the input delayed by exactly the Engine's latency")
 {
     const double sampleRate = GENERATE (44100.0, 48000.0, 96000.0, 192000.0);
-    const Settings settings { .decaySeconds = 8.0, .mix = 0.5, .outputGainDb = -12.0, .globalBypass = true };
+    const Settings settings { .decaySeconds = 8.0, .mix = 0.5, .output = { .gainDb = -12.0 }, .globalBypass = true };
     auto engine = reverb1::test::prepared (settings, sampleRate);
 
     const auto latency = static_cast<std::size_t> (Engine::latencySamplesFor (settings, sampleRate));
@@ -57,7 +57,7 @@ TEST_CASE ("The tail falls below -60 dB within the Engine's tail once the input 
     const auto space = GENERATE (reverb1::Space::room, reverb1::Space::chamber, reverb1::Space::hall, reverb1::Space::plate);
     // The longest band rings longest: Low Decay x2 on a 1 s Decay is 2 s in the bass.
     const Settings settings { .space = space, .decaySeconds = 1.0, .preDelayMs = 120.0, .mix = 1.0, .lowCutHz = 0.0,
-                              .lowDecay = 2.0, .outputGainDb = 6.0, .globalBypass = bypassed };
+                              .lowDecay = 2.0, .output = { .gainDb = 6.0 }, .globalBypass = bypassed };
     // Into the tail first, then Global Bypass halfway through the input: what is already in it rings out.
     auto playing = settings;
     playing.globalBypass = false;

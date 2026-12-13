@@ -43,7 +43,11 @@ TEST_CASE ("Engine does not allocate while processing or taking new settings and
         settings.gateHoldMs = 10.0 + 15.0 * block;
         settings.gateReleaseMs = 10.0 + 15.0 * block;
         settings.keySource = reverb1::keySources[static_cast<std::size_t> (block % 2)];
-        settings.outputGainDb = 3.0 * (block % 17) - 24.0;
+        settings.output.gainDb = 3.0 * (block % 17) - 24.0;
+        settings.output.pan = (block % 5) / 2.0 - 1.0;
+        settings.output.panMode = block % 2 == 0 ? plugkit::PanMode::LeftRight : plugkit::PanMode::MidSide;
+        settings.output.phaseInvert = block % 3 == 0;
+        settings.autoGain = block % 4 != 0;
         settings.globalBypass = block % 5 == 4;
         engine.setSettings (settings);
         plugkit::Transport transport;

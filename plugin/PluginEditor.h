@@ -7,6 +7,7 @@
 #include "plugkit/ui/FooterAdvanced.h"
 #include "plugkit/ui/FooterBypass.h"
 #include "plugkit/ui/FooterSelector.h"
+#include "plugkit/ui/OutputPopover.h"
 #include "plugkit/ui/OutputReadout.h"
 #include "plugkit/ui/UiScaleMenu.h"
 
@@ -21,7 +22,8 @@ namespace reverb1
 // Bypass at the far left (plugkit-ui's FooterBypass), then the selectors in eq1's look (FooterSelector): Space ("Hall";
 // a pick sets the Space alone, moving no knob) and Key (Key Source, "Input"). At the right, Advanced (plugkit-ui's
 // FooterAdvanced), which opens and closes the body's advanced row, then the Output readout, draggable as Output Gain,
-// and the UI Scale menu. It reads the processor on the editor's tick.
+// which opens eq1's output popover (plugkit-ui's OutputPopover: Output Gain, Pan Mode, Output Pan, Phase Invert and
+// Auto Gain), and the UI Scale menu. It reads the processor on the editor's tick.
 class Footer final : public juce::Component, private plugkit::ui::EditorTick::Client
 {
 public:
@@ -34,6 +36,7 @@ public:
     plugkit::ui::FooterSelector& keySelector() { return key; }
     plugkit::ui::FooterAdvanced& advancedToggle() { return advanced; }
     plugkit::ui::OutputReadout& outputReadout() { return output; }
+    plugkit::ui::OutputPopover& outputPopover() { return popover; }
     plugkit::ui::UiScaleMenu& uiScaleMenu() { return uiScale; }
 
 private:
@@ -45,6 +48,7 @@ private:
     plugkit::ui::FooterAdvanced advanced;
     plugkit::ui::OutputReadout output;
     std::unique_ptr<juce::SliderParameterAttachment> outputGainAttachment;
+    plugkit::ui::OutputPopover popover;
     plugkit::ui::UiScaleMenu uiScale;
 };
 

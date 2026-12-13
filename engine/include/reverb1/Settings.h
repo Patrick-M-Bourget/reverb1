@@ -5,6 +5,7 @@
 
 #include "plugkit/EarlyReflections.h"
 #include "plugkit/NoteValue.h"
+#include "plugkit/OutputStage.h"
 
 #include <array>
 #include <limits>
@@ -21,8 +22,6 @@ struct ParameterRange
 
 namespace parameterRanges
 {
-// Output Gain, in dB.
-inline constexpr ParameterRange outputGain { -24.0, 24.0 };
 // Decay, the mid band's RT60, in seconds: its top end is Infinite.
 inline constexpr ParameterRange decaySeconds { 0.2, 20.0 };
 // Pre-delay while Sync is off, in ms.
@@ -121,9 +120,14 @@ struct Settings
     double gateHoldMs = 250.0;
     double gateReleaseMs = 60.0;
     KeySource keySource = KeySource::input;
-    // The level the output is moved by, in dB (parameterRanges::outputGain).
-    double outputGainDb = 0.0;
-    // Global Bypass, or the host's bypass: the dry signal plays as it is, Output Gain gliding back to 0 dB, and the tail
+    // The Output section, plugkit's and eq1's: Output Gain (-infinity to +36 dB), Output Pan, Pan Mode and Phase
+    // Invert, last of all (plugkit's OutputStage).
+    plugkit::OutputSettings output;
+    // Auto Gain: the output brought back to the input's loudness, as plugkit's MeasuredAutoGain measures it, with
+    // Output Gain a trim on top.
+    bool autoGain = false;
+    // Global Bypass, or the host's bypass: the dry signal plays as it is, the Output section gliding back to where it
+    // changes nothing (0 dB, centred, not inverted, no Auto Gain), and the tail
     // rings out over it, the input into the reverb faded out (plugkit's docs/adr/0005).
     bool globalBypass = false;
 

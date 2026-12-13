@@ -3,6 +3,7 @@
 #include "Parameters.h"
 #include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Fonts.h"
+#include "plugkit/ui/staple/Help.h"
 #include "plugkit/ui/staple/Layout.h"
 #include "plugkit/ui/staple/Tokens.h"
 
@@ -72,7 +73,6 @@ Body::Body (PluginProcessor& p)
         const auto name = parameter (id).getName (64);
         hero->knob().setName (name);
         hero->knob().setTitle (name);
-        hero->knob().setTooltip (hero->hintText());
     }
 
     toneKnob = &addKnob (ids::toneId, "Tone", "Dark to bright");
@@ -98,14 +98,15 @@ Body::Body (PluginProcessor& p)
         shimmerPitch.setChosen (juce::roundToInt (value));
     });
     shimmerPitchAttachment->sendInitialUpdate();
-    for (int i = 0; i < static_cast<int> (shimmerIntervals.size()); ++i)
-        shimmerPitch.segment (i).setTooltip ("Shimmer Pitch: " + readoutText (ids::shimmerPitchId, i));
+    // What each control does shows in the help strip under the footer, as every knob's hint does (staple::setHelp), so
+    // nothing in the body pops up a tooltip of its own.
+    staple::setHelp (shimmerPitch, "Interval the tail climbs", "Shimmer Pitch");
 
     sync.setClickingTogglesState (true);
-    sync.setTooltip ("Sync: Pre-delay in Note Values at the host's tempo");
+    staple::setHelp (sync, "Pre-delay in Note Values at the host's tempo", "Sync");
     syncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::preDelaySyncId), sync);
     freeze.setClickingTogglesState (true);
-    freeze.setTooltip ("Freeze: hold what rings");
+    staple::setHelp (freeze, "Hold what rings", "Freeze");
     // A compact pill on the visualizer's top bar, as delay1's.
     freeze.setCompact (staple::Icon::freeze);
     // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
@@ -114,7 +115,7 @@ Body::Body (PluginProcessor& p)
     freeze.onClick = [this] { processor.setFreeze (freeze.getToggleState()); };
     gateOn.setClickingTogglesState (true);
     gateOn.setTitle ("Gate");
-    gateOn.setTooltip ("Gate on or off");
+    staple::setHelp (gateOn, "Turns the Gate on or off", "Gate");
     gateOn.setLitColour (colour::dynRange);
     gateAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateId), gateOn);
 
@@ -179,7 +180,6 @@ void Body::attachPreDelay (const Settings& settings)
     auto& dial = preDelayHero.knob();
     dial.setName (p.getName (64));
     dial.setTitle (p.getName (64));
-    dial.setTooltip (p.getName (64));
     preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, dial);
     preDelayAttachedTo = id;
 }
@@ -344,14 +344,12 @@ void Body::resized()
         for (auto* k : { lowDecayKnob, highDecayKnob, modulationKnob })
             place (k);
         {
-            // Shimmer Pitch: its name over it, the switch level with the knobs' faces, and its hint under it.
+            // Shimmer Pitch: the switch level with the knobs' faces, and its name under it on their names' line.
             const juce::Rectangle<int> slot (x, y + captionHeight, w (shimmerPitchWidth), smallRow);
-            const int face = slot.getY() + LabelledKnob::labelHeight + LabelledKnob::gap + lowCutKnob->knob().getIdealSize() / 2;
+            const int face = slot.getY() + lowCutKnob->knob().getIdealSize() / 2;
             const int switchWidth = std::min (slot.getWidth() - 8, shimmerPitch.idealWidth());
             shimmerPitch.setBounds (juce::Rectangle<int> (switchWidth, SegmentedSwitch::height).withCentre ({ slot.getCentreX(), face }));
-            words.push_back ({ "Shimmer Pitch", slot.withHeight (LabelledKnob::labelHeight), Words::Kind::label });
-            words.push_back ({ "Interval the tail climbs", slot.withTop (slot.getBottom() - LabelledKnob::hintHeight - LabelledKnob::valueHeight)
-                                                                .withHeight (LabelledKnob::valueHeight + LabelledKnob::hintHeight), Words::Kind::hint });
+            words.push_back ({ "Shimmer Pitch", slot.withTrimmedTop (lowCutKnob->labelTop()).withHeight (LabelledKnob::labelHeight), Words::Kind::label });
         }
         caption ("Gate", x = lefts[2]);
         place (holdKnob, gateAdvancedColumn);
@@ -377,11 +375,11 @@ void Body::resized()
         x += w (heroWidth);
     }
     {
-        // Sync, a small pill on Pre-delay's caption line, right of its name.
+        // Sync, a small pill on Pre-delay's name line, under its knob, right of its name.
         const auto hero = preDelayHero.getBounds();
         const int nameWidth = staple::textWidth (staple::readoutValueFont(), "Pre-delay");
-        sync.setBounds (juce::Rectangle<int> (syncWidth, syncHeight)
-                            .withPosition (hero.getCentreX() + nameWidth / 2 + 8, hero.getY() + HeroControl::titleHeight / 2 - syncHeight / 2));
+        const int nameLine = hero.getY() + preDelayHero.titleTop() + HeroControl::titleHeight / 2;
+        sync.setBounds (juce::Rectangle<int> (syncWidth, syncHeight).withPosition (hero.getCentreX() + nameWidth / 2 + 8, nameLine - syncHeight / 2));
     }
     caption ("Color", x = lefts[1]);
     for (auto* k : { toneKnob, distanceKnob, shimmerKnob })
@@ -395,9 +393,9 @@ void Body::resized()
         k->setBounds (x, knobTop, w (gateColumn), smallRow);
         x += w (gateColumn);
     }
-    // The Gate's on switch beside its name.
+    // The Gate's on switch beside its name, under its knob.
     gateOn.setBounds (juce::Rectangle<int> (gateButtonSize, gateButtonSize)
-                          .withCentre ({ gateKnob->getBounds().getCentreX() + gateButtonOffset, knobTop + LabelledKnob::labelHeight / 2 }));
+                          .withCentre ({ gateKnob->getBounds().getCentreX() + gateButtonOffset, knobTop + gateKnob->labelTop() + LabelledKnob::labelHeight / 2 }));
 
     slab.setDividers (std::move (dividers));
 }

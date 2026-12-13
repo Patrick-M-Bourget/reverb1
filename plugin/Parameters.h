@@ -5,6 +5,8 @@
 
 #include "reverb1/Settings.h"
 
+#include "plugkit/ui/OutputParameters.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
@@ -35,7 +37,13 @@ inline constexpr const char* shimmerPitchId = "shimmer_pitch";
 inline constexpr const char* gateHoldId = "gate_hold";
 inline constexpr const char* gateReleaseId = "gate_release";
 inline constexpr const char* keySourceId = "key_source";
+// The Output section's, plugkit's and eq1's (plugkit/ui/OutputParameters.h): Auto Gain, Output Gain, Output Pan, Pan
+// Mode and Phase Invert.
+inline constexpr const char* autoGainId = "auto_gain";
 inline constexpr const char* outputGainId = "output_gain";
+inline constexpr const char* outputPanId = "output_pan";
+inline constexpr const char* panModeId = "pan_mode";
+inline constexpr const char* phaseInvertId = "phase_invert";
 // plugkit's: in no Preset or A/B side, and toggled by Cmd-B (plugkit/ui/PresetSettings.h).
 inline constexpr const char* globalBypassId = "global_bypass";
 // Freeze's ID while it was a host parameter, which a session or a Preset saved then still holds. Freeze is no longer one:
@@ -90,7 +98,7 @@ private:
     std::atomic<float>* gateHold;
     std::atomic<float>* gateRelease;
     std::atomic<float>* keySource;
-    std::atomic<float>* outputGain;
+    plugkit::ui::OutputParameterReader output;
     std::atomic<float>* globalBypass;
     std::atomic<bool> freeze { false };
 };
