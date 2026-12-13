@@ -3,7 +3,7 @@
 reverb1's own terms. The terms it shares with every plugin on plugkit (Engine, Plugin Shell, Global Bypass, Output Gain, Preset, A/B Compare, the dynamics kit's Threshold, Ratio, Transfer Curve, Gate and the rest) are defined in plugkit's GLOSSARY.md, at the `PLUGKIT_TAG` in `plugkit.conf` (`.deps/plugkit-src/GLOSSARY.md` once built). Define a term here only where reverb1 narrows or adds to one.
 
 - **Output Gain**: plugkit's Output Gain, from -24 dB to +24 dB.
-- **Global Bypass**: plugkit's Global Bypass, under which the tail rings out (plugkit's ADR 0005). The input into the reverb fades out, the Dry signal plays whole with Output Gain gliding back to 0 dB, and the tail already in the Reverb tank plays on over it at the Mix it had. A Freeze that holds stays held. The host's bypass plays the same way. Cmd-B and the host's bypass switch it: the footer has no Global Bypass button.
+- **Global Bypass**: plugkit's Global Bypass, under which the tail rings out (plugkit's ADR 0005). The input into the reverb fades out, the Dry signal plays whole with Output Gain gliding back to 0 dB, and the tail already in the Reverb tank plays on over it at the Mix it had. A Freeze that holds stays held. The host's bypass plays the same way. Cmd-B, the host's bypass and the power button at the footer's far left (plugkit's FooterBypass, with "Bypassed" beside it while on) switch it.
 - **Factory Preset**: a Preset bundled with the plugin, from `presets/factory/`: Default, and eleven more in five Preset Groups by job (Vocals, Drums, Instruments, Ambient, Utility), each with a "Try:" line as its Preset Hint. None holds Freeze, so each loads ringing.
 
 ## The sound (`engine/`)
@@ -28,12 +28,12 @@ The signal flow, in order: the input (each side, or a mono track on both) has th
 - **Mix**: plugkit's Dry and Wet balance, 0% to 100%: the Dry signal at 1 less Mix and the Wet at Mix. Lock Mix keeps it while a Preset loads.
 - **Duck**: plugkit's Duck Depth as a share, 0% to 100% of 24 dB, on the wet signal, keyed by Key Source.
 - **Gate**: plugkit's Wet Gate on the wet signal, keyed by Key Source, with its on switch, Gate Threshold (-60 to 0 dB), Gate Hold and Gate Release (10 ms to 1 s each).
-- **Key Source**: plugkit's Key Source for Duck and the Gate, shown in the footer as the Key chip: Input (the default) or Sidechain.
+- **Key Source**: plugkit's Key Source for Duck and the Gate, shown in the footer as the Key selector: Input (the default) or Sidechain.
 - **Wet level**: the tail's level is set so that a Hall at its defaults, all wet, plays pink noise about 3 dB under the input, and stays near it across Size and Decay; Early Reflections play under it, and Distance sets the balance. Output Gain is the one control of the overall level.
 
 ## The editor (`plugin/`)
 
-The window, top to bottom: plugkit's header with the preset bar (and Lock Mix); the visualizer, with the Key Meter and the Output Meter at its right; the control slab (Decay, Pre-delay and Mix, then Color, Duck & Gate, Freeze and Show advanced); and the footer (Space, Key, the Output readout and UI Scale).
+The window, top to bottom: plugkit's header with the preset bar (and Lock Mix); the visualizer, with the Key Meter and the Output Meter at its right; with Freeze on its top bar; the control slab (Decay, Pre-delay with its Sync button and Mix, then Color and Duck & Gate, spread evenly across it); and the footer (Global Bypass, the Space and Key selectors, Advanced, the Output readout and UI Scale).
 
 - **View**: what the visualizer draws, picked on plugkit's View Switch in its top-left corner: **Tail**, **Room** or **Field**. It is saved with the session, in no Preset or A/B side and no undo step, and loading a Preset never changes it.
 - **Tail**: the view of time after your input, left to right: your input as a faint grey picture, Pre-delay as the gap, the Early Reflections as ticks, and the tail as a warm band for the lows (Decay times Low Decay) with a paler band for the highs (Decay times High Decay) inside it, falling to -60 dB. Its handles set Pre-delay, Tone and Decay. With the Gate on it shows where the gate closes.
@@ -41,4 +41,5 @@ The window, top to bottom: plugkit's header with the preset bar (and Lock Mix); 
 - **Field**: plugkit's stereo floor (Field), depth being time after your input: the Early Reflections land as pixel clusters, the tail as a haze. Its handles set Pre-delay (the first reflection), Decay (the haze's far edge) and Width (the arrows at its edges).
 - **Span**: how much time Tail and Field show: 1, 2, 5, 10 or 20 s, the shortest that fits the tail. It eases to a new one and holds while a handle is dragged.
 - **State Light**: plugkit's light beside the View Switch: RINGING, or FROZEN while Freeze holds, when the view turns ice blue.
-- **Show advanced**: opens the advanced row over the main row: Space (Size, Low Cut, Diffusion, Width), Tail (Low Decay, High Decay, Modulation, Shimmer Pitch) and the Gate's Hold and Release. Whether it is open is saved with the session, in no Preset and no undo step.
+- **Freeze button**: a compact pill with the freeze icon on the visualizer's top bar, after the View Switch and the State Light, lit ice blue while Freeze holds. It stays put as the State Light's word changes.
+- **Advanced**: plugkit's footer toggle (FooterAdvanced), the first piece of the footer's right-hand side. It opens the advanced row over the main row: Space (Size, Low Cut, Diffusion, Width), Tail (Low Decay, High Decay, Modulation, Shimmer Pitch) and the Gate's Hold and Release. Whether it is open is saved with the session, in no Preset and no undo step.
