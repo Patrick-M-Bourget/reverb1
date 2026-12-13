@@ -1,0 +1,76 @@
+// The editor at its default size, at 2x, with a hall ringing, for a design review: the advanced row closed, opened by
+// the footer's Advanced, and Freeze on. Hidden; run it alone with REVERB1_SCREENS set.
+
+#include "PluginEditor.h"
+#include "TemporaryProcessor.h"
+#include "plugkit/test/EditorHarness.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <numbers>
+
+using Editor = harness::OpenEditor<host::TemporaryProcessor>;
+
+namespace
+{
+
+// Hits into the main input, every 0.5 s a 440 Hz tone dying over a tenth of a second, block by block, the editor's
+// tick taking the level feed as it comes.
+void playHits (Editor& host, double seconds)
+{
+    constexpr int block = 960;
+    host.processor.prepareToPlay (48000.0, block);
+    const int mainChannels = host.processor.getMainBusNumInputChannels();
+    juce::AudioBuffer<float> buffer (std::max (host.processor.getTotalNumInputChannels(), host.processor.getTotalNumOutputChannels()), block);
+    juce::MidiBuffer midi;
+    for (int b = 0, n = 0; b < static_cast<int> (seconds * 50.0); ++b)
+    {
+        buffer.clear();
+        for (int i = 0; i < block; ++i, ++n)
+        {
+            const double t = n / 48000.0;
+            const double hit = 0.5 * std::exp (-std::fmod (t, 0.5) / 0.1) * std::sin (2.0 * std::numbers::pi * 440.0 * t);
+            for (int ch = 0; ch < mainChannels; ++ch)
+                buffer.setSample (ch, i, static_cast<float> (hit));
+        }
+        host.processor.processBlock (buffer, midi);
+        host.settle (20);
+    }
+}
+
+// A press and a release at the centre of target, as the mouse makes them.
+void click (juce::Component& target)
+{
+    const auto at = target.getLocalBounds().toFloat().getCentre();
+    target.mouseDown (harness::mouseEvent (target, at, juce::ModifierKeys::leftButtonModifier, at));
+    target.mouseUp (harness::mouseEvent (target, at, {}, at));
+}
+
+void shot (Editor& host, const juce::String& name)
+{
+    host.settle (200);
+    host.settleAnimations();
+    harness::writeSnapshot (*host.editor, name, {}, 2.0f);
+}
+
+} // namespace
+
+TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    host.settle();
+
+    playHits (host, 1.6);
+    shot (host, "closed");
+
+    click (dynamic_cast<reverb1::PluginEditor&> (*host.editor).footer().advancedToggle());
+    playHits (host, 1.2);
+    shot (host, "advanced-open");
+
+    body.setExpanded (false);
+    click (body.freezeButton());
+    playHits (host, 0.8);
+    shot (host, "frozen");
+}

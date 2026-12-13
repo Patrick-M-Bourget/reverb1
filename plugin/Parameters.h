@@ -48,14 +48,11 @@ inline constexpr double percent = 100.0;
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-// The text a Note Value reads as, "1/16 dotted"; the Note Value choices in their order.
-juce::String noteValueText (plugkit::NoteValue value);
+// The Note Value choices in their order, each as plugkit's ValueText writes it ("1/16 dotted").
 juce::StringArray noteValueNames();
 // The text a Shimmer Pitch interval reads as, "+12 st"; the choices in their order.
 juce::String intervalText (int semitones);
 juce::StringArray intervalNames();
-// Decay's text: its seconds, or "Infinite" at the top of its range.
-juce::String decayText (double seconds);
 
 // Reads the Engine's Settings from the host parameters: lock-free, so the audio thread reads it once per block.
 class SettingsReader

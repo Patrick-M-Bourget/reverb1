@@ -23,7 +23,7 @@ TEST_CASE ("Engine does not allocate while processing or taking new settings and
         settings.decaySeconds = block % 8 == 7 ? reverb1::infiniteDecay : 0.2 + 0.3 * block;
         settings.preDelayMs = 7.0 * block;
         settings.preDelaySync = block % 2 == 0;
-        settings.preDelayNote = reverb1::noteValueAt (block % reverb1::noteValueCount);
+        settings.preDelayNote = plugkit::noteValueAt (block % reverb1::noteValueCount, reverb1::noteValueCount);
         settings.mix = (block % 11) / 10.0;
         settings.toneHz = block % 4 == 0 ? 0.0 : 1000.0 + 250.0 * block;
         settings.distance = (block % 6) / 5.0;

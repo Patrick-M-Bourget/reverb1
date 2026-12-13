@@ -77,10 +77,9 @@ inline constexpr std::array<int, 5> shimmerIntervals { -12, 7, 12, 19, 24 };
 int shimmerIntervalIndex (int semitones);
 
 // The Note Values a synced Pre-delay can take, 1/64 to 1/2, each straight, dotted or triplet: length by length, the
-// three feels of each in turn, so a choice parameter stores the index (noteValueIndex).
+// three feels of each in turn, so a choice parameter stores the index (plugkit::noteValueAt and noteValueIndex, with
+// this count).
 inline constexpr int noteValueCount = 6 * 3;
-plugkit::NoteValue noteValueAt (int index);
-int noteValueIndex (plugkit::NoteValue value);
 
 // Decay's Infinite, the top of its range: held in Settings as an infinite RT60.
 inline constexpr double infiniteDecay = std::numeric_limits<double>::infinity();

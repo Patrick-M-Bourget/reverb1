@@ -107,7 +107,7 @@ TEST_CASE ("The tail follows the host's tempo, once a block has played at it")
     // Pre-delay synced to a 1/4: 0.5 s at 120 BPM, 2 s at 30 BPM, so the tail grows by 1.5 s.
     set (processor, reverb1::parameters::preDelaySyncId, 1.0f);
     set (processor, reverb1::parameters::preDelayNoteId,
-         static_cast<float> (reverb1::noteValueIndex ({ plugkit::NoteLength::quarter, plugkit::NoteFeel::straight })));
+         static_cast<float> (plugkit::noteValueIndex ({ plugkit::NoteLength::quarter, plugkit::NoteFeel::straight }, reverb1::noteValueCount)));
     const double at120 = processor.getTailLengthSeconds();
     CHECK (std::abs (at120 - reverb1::Engine::tailSecondsFor (processor.heldSettings(), 120.0)) < 1.0e-12);
     playBlock (processor, 512);

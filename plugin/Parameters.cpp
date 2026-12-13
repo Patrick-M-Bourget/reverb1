@@ -1,5 +1,7 @@
 #include "Parameters.h"
 
+#include "plugkit/ui/ValueText.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -81,9 +83,7 @@ juce::AudioParameterFloatAttributes decayAttributes()
     const auto top = static_cast<float> (parameterRanges::decaySeconds.high);
     return juce::AudioParameterFloatAttributes()
         .withLabel ("s")
-        .withStringFromValueFunction ([top] (float value, int) {
-            return decayText (juce::exactlyEqual (value, top) ? infiniteDecay : static_cast<double> (value));
-        })
+        .withStringFromValueFunction ([top] (float value, int) { return juce::exactlyEqual (value, top) ? juce::String ("Infinite") : juce::String (value, 2); })
         .withValueFromStringFunction ([top] (const juce::String& text) {
             return text.trim().startsWithIgnoreCase ("inf") ? top : text.getFloatValue();
         });
@@ -141,19 +141,12 @@ double plainOf (const std::atomic<float>* value) { return static_cast<double> (v
 
 } // namespace
 
-juce::String noteValueText (plugkit::NoteValue value)
-{
-    juce::String text (plugkit::noteLengthName (value.length));
-    if (value.feel != plugkit::NoteFeel::straight)
-        text << " " << plugkit::noteFeelName (value.feel);
-    return text;
-}
 
 juce::StringArray noteValueNames()
 {
     juce::StringArray names;
     for (int index = 0; index < noteValueCount; ++index)
-        names.add (noteValueText (noteValueAt (index)));
+        names.add (plugkit::ui::valueText::noteValue (plugkit::noteValueAt (index, noteValueCount)));
     return names;
 }
 
@@ -167,8 +160,6 @@ juce::StringArray intervalNames()
     return names;
 }
 
-juce::String decayText (double seconds) { return std::isinf (seconds) ? juce::String ("Infinite") : juce::String (seconds, 2); }
-
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     namespace ranges = parameterRanges;
@@ -181,7 +172,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 floatParameter (preDelayId, "Pre-delay", squareRootRange (ranges::preDelayMs), defaults.preDelayMs, withText (1, "ms")),
                 onOff (preDelaySyncId, "Pre-delay Sync", defaults.preDelaySync),
                 std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { preDelayNoteId, 1 }, "Pre-delay Note Value", noteValueNames(),
-                                                              noteValueIndex (defaults.preDelayNote)),
+                                                              plugkit::noteValueIndex (defaults.preDelayNote, noteValueCount)),
                 floatParameter (mixId, "Mix", percentRange (ranges::share), defaults.mix * percent, withText (1, "%")),
                 floatParameter (toneId, "Tone", logRange (ranges::toneHz), defaults.toneHz, cutText (static_cast<float> (ranges::toneHz.high))),
                 floatParameter (distanceId, "Distance", percentRange (ranges::share), defaults.distance * percent, withText (1, "%")),
@@ -247,7 +238,7 @@ Settings SettingsReader::read() const
              .decaySeconds = decaySeconds >= ranges::decaySeconds.high ? infiniteDecay : decaySeconds,
              .preDelayMs = plainOf (preDelay),
              .preDelaySync = isOn (preDelaySync),
-             .preDelayNote = noteValueAt (indexOf (preDelayNote)),
+             .preDelayNote = plugkit::noteValueAt (indexOf (preDelayNote), noteValueCount),
              .mix = shareOf (mix),
              .toneHz = toneHz >= ranges::toneHz.high ? 0.0 : toneHz,
              .distance = shareOf (distance),

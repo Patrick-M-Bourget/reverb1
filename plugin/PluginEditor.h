@@ -4,9 +4,11 @@
 #include "PluginProcessor.h"
 #include "plugkit/ui/EditorShell.h"
 #include "plugkit/ui/EditorTick.h"
+#include "plugkit/ui/FooterAdvanced.h"
+#include "plugkit/ui/FooterBypass.h"
+#include "plugkit/ui/FooterSelector.h"
 #include "plugkit/ui/OutputReadout.h"
 #include "plugkit/ui/UiScaleMenu.h"
-#include "plugkit/ui/staple/controls/ChoiceChip.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -15,9 +17,11 @@
 namespace reverb1
 {
 
-// The footer along the editor's bottom: at its left the dropdown chips, as delay1's, gate1's, comp1's and eq1's:
-// "Space: Hall" (a pick sets the Space alone, moving no knob) and "Key: Input" (Key Source); at its right the Output
-// readout, draggable as Output Gain, and the UI Scale menu. It reads the processor on the editor's tick.
+// The footer along the editor's bottom, as every plugin's in the suite, laid out with staple::tokens::footer: Global
+// Bypass at the far left (plugkit-ui's FooterBypass), then the selectors in eq1's look (FooterSelector): Space ("Hall";
+// a pick sets the Space alone, moving no knob) and Key (Key Source, "Input"). At the right, Advanced (plugkit-ui's
+// FooterAdvanced), which opens and closes the body's advanced row, then the Output readout, draggable as Output Gain,
+// and the UI Scale menu. It reads the processor on the editor's tick.
 class Footer final : public juce::Component, private plugkit::ui::EditorTick::Client
 {
 public:
@@ -25,18 +29,20 @@ public:
 
     void resized() override;
 
+    plugkit::ui::FooterBypass& globalBypass() { return bypass; }
+    plugkit::ui::FooterSelector& spaceSelector() { return space; }
+    plugkit::ui::FooterSelector& keySelector() { return key; }
+    plugkit::ui::FooterAdvanced& advancedToggle() { return advanced; }
     plugkit::ui::OutputReadout& outputReadout() { return output; }
     plugkit::ui::UiScaleMenu& uiScaleMenu() { return uiScale; }
-    staple::ChoiceChip& spaceChip() { return space; }
-    staple::ChoiceChip& keyChip() { return key; }
-
-    static constexpr int buttonSize = 28, inset = 6, gap = 8, chipGap = 20, outputWidth = 70;
 
 private:
     void tick (double seconds) override;
 
     PluginProcessor& processor;
-    staple::ChoiceChip space, key;
+    plugkit::ui::FooterBypass bypass;
+    plugkit::ui::FooterSelector space, key;
+    plugkit::ui::FooterAdvanced advanced;
     plugkit::ui::OutputReadout output;
     std::unique_ptr<juce::SliderParameterAttachment> outputGainAttachment;
     plugkit::ui::UiScaleMenu uiScale;

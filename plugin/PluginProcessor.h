@@ -116,7 +116,7 @@ public:
         room,
         field
     };
-    // The view the editor shows, and whether it shows its advanced row (Show advanced). Held here so they stay while
+    // The view the editor shows, and whether it shows its advanced row (the footer's Advanced). Held here so they stay while
     // the editor closes and opens again, and saved with the session: in no Preset or A/B side, and no undo step. A
     // restored session sets them, from any thread; the editor follows them on its tick.
     View view() const { return heldView.load(); }
