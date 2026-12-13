@@ -77,7 +77,7 @@ public:
     juce::Point<float> listenerPoint() const;
     juce::Point<float> widthArrow (bool right) const;
     // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
-    // "Distance · 40%", "Width 100%", and with the Gate on "Gate closes · hold 250 ms".
+    // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
     juce::String preDelayReadout() const;
     juce::String toneReadout() const;
     juce::String decayReadout() const;

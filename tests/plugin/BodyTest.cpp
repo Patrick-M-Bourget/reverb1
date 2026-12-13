@@ -200,9 +200,9 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     const auto views = inBody (body.viewSwitch());
     CHECK (freeze.isCompact());
     CHECK (freeze.getHeight() == reverb1::PillButton::compactHeight);
-    const int frozenWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + 15
+    const int frozenWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
                               + staple::textWidth (staple::capsLabelFont(), "FROZEN");
-    const int ringingWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + 15
+    const int ringingWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
                                + staple::textWidth (staple::capsLabelFont(), "RINGING");
     CHECK (freeze.getX() >= std::max (frozenWordEnd, ringingWordEnd) + 8);
     CHECK (freeze.getX() <= std::max (frozenWordEnd, ringingWordEnd) + 24);
@@ -233,8 +233,8 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     const int duckLeft = body.labelledKnob (ids::duckId).getX(), duckRight = body.labelledKnob (ids::gateThresholdId).getRight();
     CHECK (body.decayControl().getWidth() == reverb1::heroWidth);
     CHECK (body.labelledKnob (ids::toneId).getWidth() == staple::tokens::layout::controlColumn);
-    const int edgeLeft = left - (slab.getX() + reverb1::slabPaddingSide);
-    const int edgeRight = slab.getRight() - reverb1::slabPaddingSide - duckRight;
+    const int edgeLeft = left - (slab.getX() + staple::ControlSlab::paddingSide);
+    const int edgeRight = slab.getRight() - staple::ControlSlab::paddingSide - duckRight;
     const int between1 = colorLeft - heroesRight, between2 = duckLeft - colorRight;
     CHECK (std::abs (between1 - between2) <= 1);
     CHECK (between1 > staple::tokens::layout::groupGap);
@@ -459,6 +459,12 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     click (editorOf (host).footer().advancedToggle());
     host.settle();
     CHECK (bodyOf (host).isExpanded());
+
+    // Opened or closed by the body, the footer's Advanced shows it at once, with no tick in between.
+    bodyOf (host).setExpanded (false);
+    CHECK_FALSE (editorOf (host).footer().advancedToggle().isOpen());
+    bodyOf (host).setExpanded (true);
+    CHECK (editorOf (host).footer().advancedToggle().isOpen());
 }
 
 TEST_CASE ("The Tail, Room and Field switch picks the view, saved with the session in no undo step; a Preset's load never changes it")
@@ -573,7 +579,9 @@ TEST_CASE ("The Key meter shows Gate Threshold as a red line only while the Gate
     CHECK_THAT (host.value (ids::gateThresholdId), WithinAbs (-30.0, 0.5));
     CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
     host.settle();
-    CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == minus + "30.0 dB");
+    // The knob reads what the drag set (a pixel of the meter is a few tenths of a dB).
+    CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == reverb1::readoutText (ids::gateThresholdId, host.value (ids::gateThresholdId)));
+    CHECK (body.labelledKnob (ids::gateThresholdId).valueText().startsWith (minus + "30."));
 
     host.set (ids::gateId, 0.0f);
     host.settleUntil ([&] { return ! meter.thresholdY().has_value(); });
@@ -744,7 +752,7 @@ TEST_CASE ("In Field, dragging the first reflection farther lengthens Pre-delay,
     // Width, at its 100% default: the right arrow dragged a third of its throw inwards narrows it by half the range's
     // third (1.5 / 3), and the left a sixth outwards widens it back.
     settleSpan (host);
-    CHECK (picture.widthReadout() == "Width 100%");
+    CHECK (picture.widthReadout() == juce::String::fromUTF8 ("Width \xc2\xb7 100%"));
     const float throw_ = picture.plotArea().getWidth() * 0.35f;
     const auto right = picture.widthArrow (true);
     CHECK (picture.hitTest (juce::roundToInt (right.x), juce::roundToInt (right.y)));
@@ -763,12 +771,12 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     auto& picture = body.visualizer();
     host.settle();
     CHECK_FALSE (picture.isFrozen());
-    CHECK (picture.accent() == reverb1::palette::amber);
+    CHECK (picture.accent() == staple::tokens::colour::curveMain);
     host.processor.setFreeze (true);
     host.settleUntil ([&] { return body.stateText() == "Frozen"; });
     CHECK (body.stateText() == "Frozen");
     CHECK (picture.isFrozen());
-    CHECK (picture.accent() == reverb1::palette::ice);
+    CHECK (picture.accent() == staple::tokens::colour::freeze);
     CHECK (body.freezeButton().getToggleState());
     host.processor.setFreeze (false);
     host.settleUntil ([&] { return body.stateText() == "Ringing"; });

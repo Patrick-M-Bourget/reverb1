@@ -23,18 +23,16 @@ using View = PluginProcessor::View;
 namespace
 {
 constexpr float smallKnob = 44.0f;
-// Where the State Light's word starts after its dot (staple::paintStateLight).
-constexpr int stateLightWordInset = 15;
 
 const char* preDelayHint = "Gap before the space";
-const char* keyNote = "Duck and Gate listen to the Key at the bottom: your input or a sidechain.";
+const char* keyNote = "Duck and Gate listen to the Key you pick at the bottom: your input, or a sidechain from your DAW.";
 
 // Shimmer Pitch's segments, one an interval of shimmerIntervals.
 juce::StringArray intervalNames()
 {
     juce::StringArray names;
     for (const int semitones : shimmerIntervals)
-        names.add (semitones < 0 ? juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (-semitones) : "+" + juce::String (semitones));
+        names.add (valueText::semitones (semitones, false));
     return names;
 }
 
@@ -91,9 +89,9 @@ Body::Body (PluginProcessor& p)
     modulationKnob = &addKnob (ids::modulationId, "Modulation", "Movement");
     holdKnob = &addKnob (ids::gateHoldId, "Hold", "Stays open");
     releaseKnob = &addKnob (ids::gateReleaseId, "Release", "How fast it closes");
-    duckKnob->setAccent (palette::duckRed);
+    duckKnob->setAccent (colour::dynRange);
     for (auto* k : { gateKnob, holdKnob, releaseKnob })
-        k->setAccent (palette::duckRed);
+        k->setAccent (colour::dynRange);
     gateKnob->off = [this] { return ! processor.heldSettings().gateOn; };
 
     shimmerPitchAttachment = std::make_unique<juce::ParameterAttachment> (parameter (ids::shimmerPitchId), [this] (float value) {
@@ -117,7 +115,7 @@ Body::Body (PluginProcessor& p)
     gateOn.setClickingTogglesState (true);
     gateOn.setTitle ("Gate");
     gateOn.setTooltip ("Gate on or off");
-    gateOn.setLitColour (palette::duckRed);
+    gateOn.setLitColour (colour::dynRange);
     gateAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateId), gateOn);
 
     // Tab goes as the eye does: the view and Freeze on its top bar, the main row left to right, then the advanced row.
@@ -231,7 +229,7 @@ void Body::tick (double seconds)
 
     // What does nothing now is greyed: the Gate's knob, Hold and Release while it is off.
     for (auto* k : { gateKnob, holdKnob, releaseKnob })
-        k->setAccent (settings.gateOn ? palette::duckRed : colour::text3.withMultipliedAlpha (0.6f));
+        k->setAccent (settings.gateOn ? colour::dynRange : colour::text3.withMultipliedAlpha (staple::tokens::readout::offAlpha));
     if (! (settings == shown))
     {
         for (auto& k : knobs)
@@ -247,7 +245,7 @@ void Body::paintOverChildren (juce::Graphics& g)
         if (w.kind == Words::Kind::caption)
         {
             g.setFont (staple::captionFont());
-            g.setColour (palette::amber.withAlpha (0.85f));
+            g.setColour (colour::curveMain);
             g.drawText (w.text.toUpperCase(), w.area, juce::Justification::centredLeft, false);
         }
         else if (w.kind == Words::Kind::label)
@@ -260,7 +258,7 @@ void Body::paintOverChildren (juce::Graphics& g)
         {
             g.setFont (staple::readoutLabelFont());
             g.setColour (staple::tokens::readout::hint);
-            g.drawFittedText (w.text, w.area, juce::Justification::centred, 5, 1.0f);
+            g.drawFittedText (w.text, w.area, juce::Justification::centred, 7, 1.0f);
         }
     }
 }
@@ -274,7 +272,8 @@ void Body::resized()
     const int smallRow = toneKnob->idealHeight();
     const int mainRow = std::max (heroRow, captionHeight + smallRow);
     const int advancedRow = expanded ? captionHeight + smallRow + advancedGap : 0;
-    const int slabHeight = slabPaddingTop + advancedRow + mainRow + slabPaddingBottom;
+    constexpr int padTop = ControlSlab::paddingTop, padSide = ControlSlab::paddingSide, padBottom = ControlSlab::paddingBottom;
+    const int slabHeight = padTop + advancedRow + mainRow + padBottom;
     const auto slabBounds = area.removeFromBottom (slabHeight);
     slab.setBounds (slabBounds);
     area.removeFromBottom (layout::gap);
@@ -292,19 +291,17 @@ void Body::resized()
     placeMeter (output, outputLabel, outputMeterWidth);
     picture.setBounds (area);
 
-    // Freeze, compact, on the visualizer's top bar: after the View Switch and the State Light, the light's gap after
-    // the longer of its two words (its dot and word start 15 px apart, staple::paintStateLight), so Freeze stays put
-    // as the word changes from Ringing to Frozen.
+    // Freeze, compact, on the visualizer's top bar: after the View Switch and the State Light, a light gap after the
+    // longer of its two words (TimeEffectView::afterStateLight), so Freeze stays put as the word changes from Ringing
+    // to Frozen. delay1 places its Freeze the same way.
     {
-        using plugkit::ui::TimeEffectView;
         const auto views = picture.viewSwitch().getBounds() + picture.getPosition();
-        const int words = std::max (staple::textWidth (staple::capsLabelFont(), "RINGING"), staple::textWidth (staple::capsLabelFont(), "FROZEN"));
-        const int x = views.getRight() + TimeEffectView::lightGap + std::min (stateLightWordInset + words, TimeEffectView::lightWidth)
-                      + TimeEffectView::lightGap;
+        const int longestWord = std::max (staple::textWidth (staple::capsLabelFont(), "RINGING"), staple::textWidth (staple::capsLabelFont(), "FROZEN"));
+        const int x = plugkit::ui::TimeEffectView::afterStateLight (views.getRight(), longestWord);
         freeze.setBounds (juce::Rectangle<int> (freeze.idealWidth(), PillButton::compactHeight).withPosition (x, views.getCentreY() - PillButton::compactHeight / 2));
     }
 
-    auto content = slabBounds.withTrimmedTop (slabPaddingTop).withTrimmedBottom (slabPaddingBottom).reduced (slabPaddingSide, 0);
+    auto content = slabBounds.withTrimmedTop (padTop).withTrimmedBottom (padBottom).reduced (padSide, 0);
     std::vector<juce::Rectangle<int>> dividers;
     const auto toSlab = [&slabBounds] (juce::Rectangle<int> r) { return r - slabBounds.getPosition(); };
     words.clear();
@@ -401,7 +398,8 @@ void Body::resized()
         x += w (gateColumn);
     }
     // The Gate's on switch beside its name.
-    gateOn.setBounds (juce::Rectangle<int> (22, 22).withCentre ({ gateKnob->getBounds().getCentreX() + 32, knobTop + LabelledKnob::labelHeight / 2 - 6 }));
+    gateOn.setBounds (juce::Rectangle<int> (gateButtonSize, gateButtonSize)
+                          .withCentre ({ gateKnob->getBounds().getCentreX() + gateButtonOffset, knobTop + LabelledKnob::labelHeight / 2 }));
 
     slab.setDividers (std::move (dividers));
 }
