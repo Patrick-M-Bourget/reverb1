@@ -29,8 +29,8 @@ namespace
 // The picture of the input keeps as long as the longest span; how many readings it keeps.
 constexpr double longestSpan = 21.0;
 constexpr std::size_t mostReadings = 3200;
-// Across the top while Freeze holds.
-const juce::String frozenCaption = juce::String::fromUTF8 ("FROZEN \xc2\xb7 THE TAIL HOLDS UNTIL YOU LET GO");
+// At the bottom right while Freeze holds, kept short so it stays clear of the time axis's labels.
+const juce::String frozenCaption = juce::String::fromUTF8 ("FROZEN \xc2\xb7 THE TAIL HOLDS");
 const juce::String middleDot = juce::String::fromUTF8 (" \xc2\xb7 ");
 const juce::String leftArrow = juce::String::fromUTF8 ("\xe2\x86\x90"), rightArrow = juce::String::fromUTF8 ("\xe2\x86\x92"),
                    upDownArrow = juce::String::fromUTF8 ("\xe2\x86\x95");
