@@ -22,8 +22,8 @@
 // floor's edges set Width.
 //
 // In every view Shimmer shows as sparks rising off the tail, Duck dims the haze while it pulls the tail down, and a
-// closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, the state light reading Frozen and its
-// caption at the bottom right. The Space's name sits at the top right. With Key on Sidechain and no Sidechain
+// closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, its caption at the bottom right; there is
+// no State Light and no Space name in the corner (the Freeze button and the footer's Space selector show both). With Key on Sidechain and no Sidechain
 // connected, it says so in its centre. The Tail and Field time span rescales in steps (1, 2, 5, 10 or 20 s), easing to
 // the new one, never during a drag.
 //

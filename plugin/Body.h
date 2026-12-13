@@ -8,7 +8,7 @@
 // Decay, Pre-delay (with its Sync button right of its name) and Mix as large knobs; Color, with Tone, Distance and
 // Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has a short
 // plain hint under it. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
-// compact pill on the visualizer's top bar, after the View Switch and the State Light (Ringing or Frozen). Space and
+// compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space and
 // Key (Key Source) are the footer's selectors.
 //
 // The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size, Low Cut,
@@ -53,9 +53,6 @@ public:
     std::function<void (bool expanded)> onExpandedChange;
     PluginProcessor::View view() const;
     void setView (PluginProcessor::View view);
-
-    // The state light's word: "Ringing", or "Frozen" while Freeze holds.
-    juce::String stateText() const { return picture.stateText(); }
 
     Visualizer& visualizer() { return picture; }
     plugkit::ui::KeyMeter& keyMeter() { return key; }

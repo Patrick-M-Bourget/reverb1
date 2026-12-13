@@ -1,5 +1,5 @@
 // reverb1's host parameters as a host and the Engine see them: the IDs sessions are saved by, the Settings read from
-// them (percent to share, Decay's Infinite top, Low Cut and Tone's Off ends), and the choices' names.
+// them (percent to share, Decay's Infinite top, Low Cut's Off end, Tone's 20 kHz top), and the choices' names.
 
 #include "Parameters.h"
 #include "TemporaryProcessor.h"
@@ -108,7 +108,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     CHECK (near (settings.size, 0.5));
 }
 
-TEST_CASE ("Decay reads Infinite at its top, and Low Cut and Tone switch off at their ends")
+TEST_CASE ("Decay reads Infinite at its top, Low Cut switches off at its bottom, and Tone stays on at its top")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
@@ -120,10 +120,10 @@ TEST_CASE ("Decay reads Infinite at its top, and Low Cut and Tone switch off at 
     CHECK (reverb1::isInfinite (settings));
     CHECK (std::isinf (settings.decaySeconds));
     CHECK (settings.lowCutHz == 0.0);
-    CHECK (settings.toneHz == 0.0);
+    CHECK (settings.toneHz == 20000.0);
     CHECK (parameter (processor, ids::decayId).getCurrentValueAsText() == "Infinite");
     CHECK (parameter (processor, ids::lowCutId).getCurrentValueAsText() == "Off");
-    CHECK (parameter (processor, ids::toneId).getCurrentValueAsText() == "Off");
+    CHECK (parameter (processor, ids::toneId).getCurrentValueAsText() != "Off");
 
     set (processor, ids::decayId, 8.0f);
     set (processor, ids::lowCutId, 150.0f);

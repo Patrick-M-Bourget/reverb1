@@ -61,6 +61,32 @@ float scatter (int i, int salt)
 
 juce::Point<float> lerp (juce::Point<float> a, juce::Point<float> b, float t) { return a + (b - a) * t; }
 
+// A smooth scatter along x: scatter's values at every cell px, eased between, so the tail's grain reads as a fine,
+// continuous texture at any scale rather than as a column of spikes.
+float smoothScatter (float x, float cell, int salt)
+{
+    const float at = x / cell;
+    const auto i = static_cast<int> (std::floor (at));
+    const float t = at - static_cast<float> (i);
+    const float eased = t * t * (3.0f - 2.0f * t);
+    return scatter (i, salt) + (scatter (i + 1, salt) - scatter (i, salt)) * eased;
+}
+
+// A word drawn on the picture with a thin ring of the well's ground around each letter, so it stays legible over the
+// tail's glow, amber or ice blue (Pat's note of Dec 13: the labels lost contrast against the ringing and frozen tail).
+void drawLegible (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification justification,
+                  const juce::Font& font, juce::Colour ink)
+{
+    juce::GlyphArrangement glyphs;
+    glyphs.addFittedText (font, text, area.getX(), area.getY(), area.getWidth(), area.getHeight(), justification, 1, 1.0f);
+    juce::Path shape;
+    glyphs.createPath (shape);
+    g.setColour (colour::bg0.withAlpha (0.78f));
+    g.strokePath (shape, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (ink);
+    g.fillPath (shape);
+}
+
 } // namespace
 
 Visualizer::Visualizer (PluginProcessor& p)
@@ -148,7 +174,7 @@ Visualizer::Visualizer (PluginProcessor& p)
           return plugkit::ui::FieldFloor::widthDraggedBy (from, pixels, fine, true, { range.start, range.end }, plotArea().getWidth() * 0.35f);
       }))
 {
-    setStateWords ("Ringing", "Frozen");
+    // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
     // At the bottom right, as the mockups place it: the top row names the Space.
     setCaptionPlace (CaptionPlace::bottomRight);
@@ -388,7 +414,6 @@ void Visualizer::layOut()
     bpm = processor.tempo();
     floor.setTimeScale (shownSpan, spanDepth);
     setFrozen (settings.freeze);
-    setCornerName (spaceName (settings.space));
     setMessage (settings.keySource == KeySource::sidechain && ! processor.sidechainConnected() ? juce::String (missingSidechainText) : juce::String());
     placeHandles();
 }
@@ -471,7 +496,7 @@ juce::String Visualizer::preDelayReadout() const
 
 juce::String Visualizer::toneReadout() const
 {
-    return "Tone" + middleDot + readoutText (ids::toneId, settings.toneHz > 0.0 ? settings.toneHz : parameterRanges::toneHz.high);
+    return "Tone" + middleDot + readoutText (ids::toneId, settings.toneHz);
 }
 
 juce::String Visualizer::decayReadout() const { return "Decay" + middleDot + reverb1::decayReadout (settings.decaySeconds); }
@@ -586,10 +611,12 @@ void Visualizer::paintTail (juce::Graphics& g)
         juce::Path path;
         path.startNewSubPath (start, centreY);
         std::vector<juce::Point<float>> tops;
-        for (float x = start; x <= plot.getRight(); x += 2.0f)
+        for (float x = start; x <= plot.getRight(); x += 1.0f)
         {
             const double t = timeAtX (x) - pre;
-            const float grain = settings.freeze ? 0.92f + 0.08f * scatter (static_cast<int> (x), salt) : 0.8f + 0.2f * scatter (static_cast<int> (x), salt);
+            // A fine grain: a slow swell and a finer shimmer on it, smooth at every pixel.
+            const float swell = smoothScatter (x, 11.0f, salt), fine = smoothScatter (x, 3.0f, salt + 7);
+            const float grain = settings.freeze ? 0.93f + 0.05f * swell + 0.02f * fine : 0.84f + 0.11f * swell + 0.05f * fine;
             const float h = height * scale * static_cast<float> (share60 (tailDb (t, rt60))) * grain;
             tops.push_back ({ x, h });
             path.lineTo (x, centreY - h);
@@ -599,18 +626,19 @@ void Visualizer::paintTail (juce::Graphics& g)
         path.closeSubPath();
         return path;
     };
-    const float alpha = static_cast<float> (0.55 + 0.45 * ringing);
+    // Lighter while Freeze holds, where the tail fills the whole span: the labels and handles stay clear over it.
+    const float alpha = static_cast<float> (0.5 + 0.35 * ringing) * (settings.freeze ? 0.72f : 1.0f);
     const auto lowsEnd = tailX (pre + decaySeconds * settings.lowDecay);
     {
         const auto warm = settings.freeze ? colour::freeze : colour::curveMain;
         const auto deep = settings.freeze ? colour::freeze.withMultipliedAlpha (0.45f) : colour::curveMainDeep;
-        g.setGradientFill (juce::ColourGradient (warm.withMultipliedAlpha (0.9f * alpha), start, centreY, deep.withMultipliedAlpha (0.8f * alpha),
+        g.setGradientFill (juce::ColourGradient (warm.withMultipliedAlpha (0.8f * alpha), start, centreY, deep.withMultipliedAlpha (0.75f * alpha),
                                                  std::max (start + 1.0f, lowsEnd), centreY, false));
         g.fillPath (band (decaySeconds * settings.lowDecay, 1.0f, 1));
     }
     {
         const auto pale = (settings.freeze ? colour::freeze : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
-        g.setGradientFill (juce::ColourGradient (pale.withAlpha (0.85f * alpha), start, centreY, pale.withAlpha (0.15f * alpha),
+        g.setGradientFill (juce::ColourGradient (pale.withAlpha (0.7f * alpha), start, centreY, pale.withAlpha (0.12f * alpha),
                                                  std::max (start + 1.0f, tailX (pre + decaySeconds * settings.highDecay)), centreY, false));
         g.fillPath (band (decaySeconds * settings.highDecay, 0.82f, 2));
     }
@@ -647,15 +675,13 @@ void Visualizer::paintTail (juce::Graphics& g)
     // Labels on the bands: HIGHS inside, LOWS on the warm band near its end; none on a tail the Gate cuts short.
     if (! gateClosesAt() || settings.freeze)
     {
-        g.setFont (staple::capsLabelFont());
+        const auto font = staple::capsLabelFont();
         const float highsX = tailX (pre + decaySeconds * settings.highDecay * 0.55);
-        g.setColour (colour::text2);
-        g.drawText ("HIGHS", juce::Rectangle<float> (highsX - 40.0f, centreY - tallestTail() * 0.42f - 8.0f, 80.0f, 16.0f),
-                    juce::Justification::centred, false);
+        drawLegible (g, "HIGHS", juce::Rectangle<float> (highsX - 40.0f, centreY - tallestTail() * 0.42f - 8.0f, 80.0f, 16.0f),
+                     juce::Justification::centred, font, colour::text1);
         const float lowsX = std::min (tailX (pre + decaySeconds * settings.lowDecay * 0.7), plot.getRight() - 50.0f);
-        g.setColour (tint.withAlpha (0.9f));
-        g.drawText ("LOWS", juce::Rectangle<float> (lowsX - 40.0f, centreY + tallestTail() * 0.3f - 8.0f, 80.0f, 16.0f),
-                    juce::Justification::centred, false);
+        drawLegible (g, "LOWS", juce::Rectangle<float> (lowsX - 40.0f, centreY + tallestTail() * 0.3f - 8.0f, 80.0f, 16.0f),
+                     juce::Justification::centred, font, colour::text1);
     }
 
     paintSparks (g, juce::Rectangle<float> (start, plot.getY() + 20.0f, std::max (1.0f, lowsEnd - start) * 0.6f, centreY - plot.getY() - 30.0f), 1.0f);
@@ -728,10 +754,8 @@ void Visualizer::paintTail (juce::Graphics& g)
         paintPill (g, { handle.x - w / 2.0f - pillGap, handle.y - 64.0f }, text, decayHandle.isLit());
         if (! settings.freeze && ! std::isinf (settings.decaySeconds))
         {
-            g.setColour (colour::text3);
-            g.setFont (staple::font (size::fs2));
-            g.drawText (valueText::signedDb (-60.0, { .decimals = 0 }), juce::Rectangle<float> (handle.x + 16.0f, handle.y + 10.0f, 60.0f, 16.0f),
-                        juce::Justification::centredLeft, false);
+            drawLegible (g, valueText::signedDb (-60.0, { .decimals = 0 }), juce::Rectangle<float> (handle.x + 16.0f, handle.y + 10.0f, 60.0f, 16.0f),
+                         juce::Justification::centredLeft, staple::font (size::fs2), colour::text2);
         }
     }
 }
@@ -971,15 +995,22 @@ void Visualizer::paintField (juce::Graphics& g)
     g.setFont (staple::font (size::fs3));
     g.drawText ("your input", juce::Rectangle<float> (front.x - 60.0f, front.y + 50.0f, 120.0f, 18.0f), juce::Justification::centred, false);
 
+    // Each grain of the haze and the reflections: a round dot, anti-aliased at any scale, with a soft glow round the
+    // larger ones (Pat's note of Dec 13: square pixels read as low resolution).
     const auto pixel = [&g] (juce::Point<float> at, float cell, juce::Colour c) {
+        if (cell > 3.0f)
+        {
+            g.setColour (c.withMultipliedAlpha (0.18f));
+            g.fillEllipse (juce::Rectangle<float> (cell * 2.2f, cell * 2.2f).withCentre (at));
+        }
         g.setColour (c);
-        g.fillRect (juce::Rectangle<float> (cell, cell).withCentre (at));
+        g.fillEllipse (juce::Rectangle<float> (cell, cell).withCentre (at));
     };
     const auto heldColour = settings.freeze ? colour::freeze : colour::curveMain;
 
     // The tail's haze, farthest first: pixels spread wider as the tail widens and fewer as it fades, lifted into a mound.
     {
-        constexpr int count = 1400;
+        constexpr int count = 2600;
         std::vector<int> order (count);
         for (int i = 0; i < count; ++i)
             order[static_cast<std::size_t> (i)] = i;
@@ -998,7 +1029,7 @@ void Visualizer::paintField (juce::Graphics& g)
                 continue;
             const auto onFloor = fieldPoint (t, pan);
             const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level);
-            const float cell = std::max (2.0f, 7.0f * static_cast<float> (scale) * (0.6f + 0.4f * scatter (i, 45)));
+            const float cell = std::max (1.2f, 4.6f * static_cast<float> (scale) * (0.45f + 0.55f * scatter (i, 45)));
             const auto c = (scatter (i, 46) < 0.25f ? heldColour.interpolatedWith (colour::text1, 0.5f) : heldColour)
                                .withAlpha (static_cast<float> ((0.25 + 0.6 * level) * (0.4 + 0.6 * ringing)) * dim);
             pixel (onFloor.translated (0.0f, -lift), cell, c);
@@ -1018,7 +1049,7 @@ void Visualizer::paintField (juce::Graphics& g)
             const auto at = fieldPoint (t, pan);
             const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t)));
             const float radius = (6.0f + 9.0f * static_cast<float> (r.gain)) * scale;
-            const float cell = std::max (2.5f, 5.0f * scale);
+            const float cell = std::max (1.6f, 3.2f * scale);
             juce::Path dashed;
             juce::Path line;
             line.startNewSubPath (front);
@@ -1027,8 +1058,8 @@ void Visualizer::paintField (juce::Graphics& g)
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, line, dashes, 2);
             g.setColour (tint.withAlpha (0.35f * early));
             g.fillPath (dashed);
-            for (float y = -radius; y <= radius; y += cell + 1.0f)
-                for (float x = -radius; x <= radius; x += cell + 1.0f)
+            for (float y = -radius; y <= radius; y += cell * 1.6f)
+                for (float x = -radius; x <= radius; x += cell * 1.6f)
                     if (x * x + y * y <= radius * radius)
                         pixel (at.translated (x, y - radius * 0.5f), cell,
                                heldColour.withAlpha ((0.5f + 0.5f * scatter (i * 97 + juce::roundToInt (x * 7.0f + y), 52)) * early * dim));

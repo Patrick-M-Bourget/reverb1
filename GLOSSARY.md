@@ -17,7 +17,7 @@ The signal flow, in order: the input (each side, or a mono track on both) has th
 - **Size**: scales the Reverb tank's lines, the Diffuser and the Reflection Size together, from 50% to 200%. Decay stays the time it reads at any Size.
 - **Pre-delay**: how long the input waits before the reverb starts, 0 to 500 ms, or, with **Sync** on, a Note Value from 1/64 to 1/2 at the host's tempo (120 BPM when it gives none), up to 2 s. The Dry signal never waits.
 - **Distance**: how far away the space sounds, 0% to 100%: near, the Early Reflections play at their loudest and the tail at half; far, the reflections fade out and the tail plays at its full level.
-- **Tone**: a high cut on the tail, inside the Reverb tank, 1 kHz to 20 kHz; at 20 kHz it is off.
+- **Tone**: a high cut on the tail, inside the Reverb tank, 1 kHz to 20 kHz; it never turns off, 20 kHz being its brightest.
 - **Low Cut**: a one-pole high-pass (6 dB per octave) on what goes into the reverb, 20 Hz to 1 kHz; at 20 Hz it is off.
 - **Diffusion**: plugkit's Diffusion, 0% to 100%, on the Diffuser before the Reverb tank.
 - **Modulation**: how far the Reverb tank's lines wobble, 0% to 100%: up to 4 ms in the tank and 2 ms in the Diffuser at Hall, less in the smaller Spaces.

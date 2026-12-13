@@ -174,7 +174,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { preDelayNoteId, 1 }, "Pre-delay Note Value", noteValueNames(),
                                                               plugkit::noteValueIndex (defaults.preDelayNote, noteValueCount)),
                 floatParameter (mixId, "Mix", percentRange (ranges::share), defaults.mix * percent, withText (1, "%")),
-                floatParameter (toneId, "Tone", logRange (ranges::toneHz), defaults.toneHz, cutText (static_cast<float> (ranges::toneHz.high))),
+                floatParameter (toneId, "Tone", logRange (ranges::toneHz), defaults.toneHz, withText (0, "Hz")),
                 floatParameter (distanceId, "Distance", percentRange (ranges::share), defaults.distance * percent, withText (1, "%")),
                 floatParameter (shimmerId, "Shimmer", percentRange (ranges::share), defaults.shimmer * percent, withText (1, "%")),
                 floatParameter (duckId, "Duck", percentRange (ranges::share), defaults.duck * percent, withText (1, "%")),
@@ -234,13 +234,14 @@ Settings SettingsReader::read() const
     const double toneHz = plainOf (tone);
     const auto interval = std::clamp (indexOf (shimmerPitch), 0, static_cast<int> (shimmerIntervals.size()) - 1);
     return { .space = choiceOf (space, spaces),
-             // Infinite at the top of Decay's range, Off at the bottom of Low Cut's and the top of Tone's.
+             // Infinite at the top of Decay's range, Off at the bottom of Low Cut's. Tone never turns off: its top is its
+             // brightest, 20 kHz.
              .decaySeconds = decaySeconds >= ranges::decaySeconds.high ? infiniteDecay : decaySeconds,
              .preDelayMs = plainOf (preDelay),
              .preDelaySync = isOn (preDelaySync),
              .preDelayNote = plugkit::noteValueAt (indexOf (preDelayNote), noteValueCount),
              .mix = shareOf (mix),
-             .toneHz = toneHz >= ranges::toneHz.high ? 0.0 : toneHz,
+             .toneHz = toneHz,
              .distance = shareOf (distance),
              .shimmer = shareOf (shimmer),
              .duck = shareOf (duck),

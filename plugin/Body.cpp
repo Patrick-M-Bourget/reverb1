@@ -291,13 +291,11 @@ void Body::resized()
     placeMeter (output, outputLabel, outputMeterWidth);
     picture.setBounds (area);
 
-    // Freeze, compact, on the visualizer's top bar: after the View Switch and the State Light, a light gap after the
-    // longer of its two words (TimeEffectView::afterStateLight), so Freeze stays put as the word changes from Ringing
-    // to Frozen. delay1 places its Freeze the same way.
+    // Freeze, compact, on the visualizer's top bar: a light gap after the View Switch (TimeEffectView::afterSwitch).
+    // The view draws no State Light: Freeze, lit while it holds, already says whether the tail rings or holds.
     {
         const auto views = picture.viewSwitch().getBounds() + picture.getPosition();
-        const int longestWord = std::max (staple::textWidth (staple::capsLabelFont(), "RINGING"), staple::textWidth (staple::capsLabelFont(), "FROZEN"));
-        const int x = plugkit::ui::TimeEffectView::afterStateLight (views.getRight(), longestWord);
+        const int x = plugkit::ui::TimeEffectView::afterSwitch (views.getRight());
         freeze.setBounds (juce::Rectangle<int> (freeze.idealWidth(), PillButton::compactHeight).withPosition (x, views.getCentreY() - PillButton::compactHeight / 2));
     }
 

@@ -29,7 +29,7 @@ inline constexpr ParameterRange decaySeconds { 0.2, 20.0 };
 inline constexpr ParameterRange preDelayMs { 0.0, 500.0 };
 // Mix, Distance, Shimmer, Duck, Modulation and Diffusion, each a share from 0 to 1 (0 to 100%).
 inline constexpr ParameterRange share { 0.0, 1.0 };
-// Tone, the tank's high cut, in Hz: its top end is Off.
+// Tone, the tank's high cut, in Hz. The plugin never turns it off: its top is its brightest.
 inline constexpr ParameterRange toneHz { 1000.0, 20000.0 };
 // Size, as a scale of the Space (1 is 100%).
 inline constexpr ParameterRange size { 0.5, 2.0 };

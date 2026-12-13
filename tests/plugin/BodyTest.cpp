@@ -3,7 +3,7 @@
 // session but in no Preset and no undo step, the view staying as a Preset loads; the Gate reading Off while off; the
 // preset bar's Lock Mix and its modified mark; the Key meter and its Gate Threshold line; the visualizer's drags
 // (Pre-delay, Tone and Decay in Tail; Size and Distance in Room; Pre-delay, Decay and Width in Field); Freeze's tint,
-// state light and caption; Duck's band; the Space's name; the missing-Sidechain message; the level feed; Tab's order;
+// caption, with no state light; Duck's band; no Space name in the corner; the missing-Sidechain message; the level feed; Tab's order;
 // and the snapshots.
 
 #include "Parameters.h"
@@ -166,7 +166,7 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.labelledKnob (ids::shimmerId).valueText() == "0%");
     CHECK (body.labelledKnob (ids::duckId).valueText() == "0%");
     CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == "Off");
-    CHECK (body.stateText() == "Ringing");
+    CHECK_FALSE (body.visualizer().hasStateLight());
     // The advanced row waits for the footer's Advanced.
     for (const auto* id : { ids::sizeId, ids::lowCutId, ids::diffusionId, ids::widthId, ids::lowDecayId, ids::highDecayId,
                             ids::modulationId, ids::gateHoldId, ids::gateReleaseId })
@@ -194,24 +194,19 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     host.settle();
     const auto inBody = [&body] (juce::Component& c) { return body.getLocalArea (c.getParentComponent(), c.getBounds()); };
 
-    // Freeze: a compact pill with the freeze icon on the visualizer's top bar, after the View Switch and the State
-    // Light, inside the visualizer; it stays put as the light's word changes.
+    // Freeze: a compact pill with the freeze icon on the visualizer's top bar, a light gap after the View Switch (no
+    // State Light: Freeze itself says whether the tail rings or holds), inside the visualizer; it stays put as it lights.
     auto& freeze = body.freezeButton();
     const auto views = inBody (body.viewSwitch());
     CHECK (freeze.isCompact());
     CHECK (freeze.getHeight() == reverb1::PillButton::compactHeight);
-    const int frozenWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
-                              + staple::textWidth (staple::capsLabelFont(), "FROZEN");
-    const int ringingWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
-                               + staple::textWidth (staple::capsLabelFont(), "RINGING");
-    CHECK (freeze.getX() >= std::max (frozenWordEnd, ringingWordEnd) + 8);
-    CHECK (freeze.getX() <= std::max (frozenWordEnd, ringingWordEnd) + 24);
+    CHECK (freeze.getX() == views.getRight() + plugkit::ui::TimeEffectView::lightGap);
     CHECK (std::abs (freeze.getBounds().getCentreY() - views.getCentreY()) <= 1);
     CHECK (body.visualizer().getBounds().contains (freeze.getBounds()));
     const auto freezeAt = freeze.getBounds();
     host.processor.setFreeze (true);
-    host.settleUntil ([&] { return body.stateText() == "Frozen"; });
-    CHECK (body.stateText() == "Frozen");
+    host.settleUntil ([&] { return body.visualizer().isFrozen(); });
+    CHECK (body.visualizer().isFrozen());
     CHECK (freeze.getBounds() == freezeAt);
     host.processor.setFreeze (false);
 
@@ -377,19 +372,15 @@ TEST_CASE ("The footer's Space and Key selectors pick theirs, one undo step each
     CHECK (host.processor.heldSettings().keySource == reverb1::KeySource::sidechain);
 }
 
-TEST_CASE ("The visualizer names the Space at its top right, as the Space changes")
+TEST_CASE ("The visualizer names no Space in its corner: the footer's Space selector already shows it")
 {
     Editor host;
     auto& picture = bodyOf (host).visualizer();
     host.settle();
-    CHECK (picture.cornerName() == "Hall");
-    for (const auto space : reverb1::spaces)
-    {
-        CAPTURE (reverb1::spaceName (space));
-        host.set (ids::spaceId, static_cast<float> (space));
-        host.settleUntil ([&] { return picture.cornerName() == reverb1::spaceName (space); });
-        CHECK (picture.cornerName() == reverb1::spaceName (space));
-    }
+    CHECK (picture.cornerName().isEmpty());
+    host.set (ids::spaceId, static_cast<float> (reverb1::spaces.back()));
+    host.settle();
+    CHECK (picture.cornerName().isEmpty());
 }
 
 TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it stays as the editor reopens, is saved with the session, and is in no Preset or undo step")
@@ -773,17 +764,16 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     CHECK_FALSE (picture.isFrozen());
     CHECK (picture.accent() == staple::tokens::colour::curveMain);
     host.processor.setFreeze (true);
-    host.settleUntil ([&] { return body.stateText() == "Frozen"; });
-    CHECK (body.stateText() == "Frozen");
+    host.settleUntil ([&] { return picture.isFrozen(); });
     CHECK (picture.isFrozen());
     CHECK (picture.accent() == staple::tokens::colour::freeze);
     CHECK (body.freezeButton().getToggleState());
     host.processor.setFreeze (false);
-    host.settleUntil ([&] { return body.stateText() == "Ringing"; });
+    host.settleUntil ([&] { return ! picture.isFrozen(); });
     CHECK_FALSE (picture.isFrozen());
 }
 
-TEST_CASE ("Freeze's caption sits at the bottom right of the view, the Space's name at the top right")
+TEST_CASE ("Freeze's caption sits at the bottom right of the view")
 {
     Editor host;
     auto& picture = bodyOf (host).visualizer();
