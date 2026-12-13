@@ -175,9 +175,17 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
         CHECK_FALSE (body.labelledKnob (id).isShowing());
     }
     CHECK_FALSE (body.shimmerPitchSwitch().isShowing());
-    // The visualizer fills the top, the Key and Output meters at its right in that order, the slab under them; the view
-    // switch sits in the visualizer.
-    CHECK (body.visualizer().getBottom() <= body.controlSlab().getY());
+    // eq1's floating shape: the slab is a bell slab on the body's bottom, centred and as wide as its row, well short of
+    // the body's width. The visualizer runs down behind its bell and keeps its picture above it; the Key and Output
+    // meters sit at its right in that order, ending above the slab; the view switch sits in the visualizer.
+    const auto slab = body.controlSlab().getBounds();
+    CHECK (body.controlSlab().bellHeight() == staple::ControlSlab::bell);
+    CHECK (slab.getBottom() == body.getHeight());
+    CHECK (std::abs (slab.getCentreX() - body.getLocalBounds().getCentreX()) <= 1);
+    CHECK (slab.getWidth() < body.getWidth() - 200);
+    CHECK (body.visualizer().getBottom() == staple::ControlSlab::displayBottom (slab));
+    CHECK (body.visualizer().getBottom() - body.visualizer().coveredBottom() == slab.getY());
+    CHECK (body.keyMeter().getBottom() <= slab.getY());
     CHECK (body.keyMeter().getX() >= body.visualizer().getRight());
     CHECK (body.outputMeter().getX() >= body.keyMeter().getRight());
     CHECK (body.keyMeter().getY() == body.outputMeter().getY());
@@ -187,7 +195,7 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.visualizer().getLocalBounds().contains (body.viewSwitch().getBounds()));
 }
 
-TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's name line, the groups spread evenly")
+TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's name line, the groups at their own widths on the floating slab")
 {
     Editor host;
     auto& body = bodyOf (host);
@@ -221,8 +229,8 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     const auto mix = body.mixControl().getBounds();
     CHECK (sync.getRight() + 8 <= mix.getCentreX() - staple::textWidth (staple::readoutValueFont(), "Mix") / 2);
 
-    // The main row's three groups keep their columns, spread evenly: the space at the slab's left and right is the
-    // same as between groups (to a pixel), and nothing sits past Duck & Gate on the right but that space.
+    // The main row's three groups keep their columns, the group gap apart, and fill the floating slab's inside, which is
+    // as wide as they are.
     const auto& slab = body.controlSlab().getBounds();
     const int left = body.decayControl().getX();
     const int heroesRight = body.mixControl().getRight();
@@ -232,11 +240,10 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     CHECK (body.labelledKnob (ids::toneId).getWidth() == staple::tokens::layout::controlColumn);
     const int edgeLeft = left - (slab.getX() + staple::ControlSlab::paddingSide);
     const int edgeRight = slab.getRight() - staple::ControlSlab::paddingSide - duckRight;
-    const int between1 = colorLeft - heroesRight, between2 = duckLeft - colorRight;
-    CHECK (std::abs (between1 - between2) <= 1);
-    CHECK (between1 > staple::tokens::layout::groupGap);
-    CHECK (std::abs ((between1 - staple::tokens::layout::groupGap) - edgeLeft) <= 2);
-    CHECK (std::abs (edgeLeft - edgeRight) <= 2);
+    CHECK (std::abs (colorLeft - heroesRight - staple::tokens::layout::groupGap) <= 1);
+    CHECK (std::abs (duckLeft - colorRight - staple::tokens::layout::groupGap) <= 1);
+    CHECK (std::abs (edgeLeft) <= 1);
+    CHECK (std::abs (edgeRight) <= 1);
     // The Gate's on switch has room: inside the slab, clear of the slab's edge and of every other control.
     auto& gateOn = body.gateButton();
     CHECK (gateOn.getRight() + 8 <= slab.getRight());
@@ -395,7 +402,8 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     const auto advancedAt = advanced.getScreenBounds();
     const auto mainRowTop = [&] { return bodyOf (host).getLocalArea (&bodyOf (host).decayControl(), bodyOf (host).decayControl().getLocalBounds()).getY(); };
     const int topBefore = mainRowTop();
-    const int pictureHeight = body.visualizer().getHeight();
+    const auto slabBefore = body.controlSlab().getBounds();
+    const int visualizerBottomBefore = body.visualizer().getBottom();
     const int steps = host.processor.session().editHistory().undoSteps();
     click (advanced);
     host.settle();
@@ -414,8 +422,17 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
         CHECK (k.getBottom() <= mainRowTop());
     }
     CHECK (body.shimmerPitchSwitch().isShowing());
-    // The slab grows up into the visualizer; the main row stays where it was.
-    CHECK (body.visualizer().getHeight() < pictureHeight);
+    // The slab grows up, the visualizer's bottom rising with it so the display still runs just behind the bell, and stays floating: on the bottom,
+    // centred, no wider than the advanced row needs and short of the body's width; the main row stays where it was.
+    const auto slabOpen = body.controlSlab().getBounds();
+    CHECK (slabOpen.getY() < slabBefore.getY());
+    CHECK (slabOpen.getBottom() == slabBefore.getBottom());
+    CHECK (std::abs (slabOpen.getCentreX() - body.getLocalBounds().getCentreX()) <= 1);
+    CHECK (slabOpen.getWidth() >= slabBefore.getWidth());
+    CHECK (slabOpen.getWidth() < body.getWidth() - 100);
+    CHECK (body.visualizer().getBottom() < visualizerBottomBefore);
+    CHECK (body.visualizer().getBottom() == staple::ControlSlab::displayBottom (slabOpen));
+    CHECK (body.visualizer().getBottom() - body.visualizer().coveredBottom() == slabOpen.getY());
     CHECK (std::abs (mainRowTop() - topBefore) <= 1);
 
     reopen (host);

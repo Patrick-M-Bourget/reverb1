@@ -26,7 +26,6 @@ namespace
 constexpr float smallKnob = 44.0f;
 
 const char* preDelayHint = "Gap before the space";
-const char* keyNote = "Duck and Gate listen to the Key you pick at the bottom: your input, or a sidechain from your DAW.";
 
 // Shimmer Pitch's segments, one an interval of shimmerIntervals.
 juce::StringArray intervalNames()
@@ -272,15 +271,24 @@ void Body::resized()
     const int smallRow = toneKnob->idealHeight();
     const int mainRow = std::max (heroRow, captionHeight + smallRow);
     const int advancedRow = expanded ? captionHeight + smallRow + advancedGap : 0;
-    constexpr int padTop = ControlSlab::paddingTop, padSide = ControlSlab::paddingSide, padBottom = ControlSlab::paddingBottom;
-    const int slabHeight = padTop + advancedRow + mainRow + padBottom;
-    const auto slabBounds = area.removeFromBottom (slabHeight);
+    // The rows' groups at their natural widths: the main row's Decay, Pre-delay and Mix, Color, and Duck & Gate; the
+    // advanced row's Space, Tail and Gate.
+    const std::vector<int> mainGroups { 3 * heroWidth, 3 * layout::controlColumn, 2 * gateColumn };
+    const std::vector<int> advancedGroups { 4 * layout::controlColumn, 3 * layout::controlColumn + shimmerPitchWidth, 2 * layout::controlColumn };
+    const auto rowWidth = [] (const std::vector<int>& groups) {
+        return std::accumulate (groups.begin(), groups.end(), 0) + groupGap * static_cast<int> (groups.size() - 1);
+    };
+    // eq1's floating shape: the bell slab centred on the bottom, as wide as its rows, the visualizer running on behind
+    // its bell (ControlSlab::floatingBounds and displayBottom). Open, it grows up over the visualizer, and only as much
+    // wider as the advanced row needs.
+    const int contentWidth = expanded ? std::max (rowWidth (mainGroups), rowWidth (advancedGroups)) : rowWidth (mainGroups);
+    const auto slabBounds = ControlSlab::floatingBounds (area, contentWidth, advancedRow + mainRow);
     slab.setBounds (slabBounds);
-    area.removeFromBottom (layout::gap);
 
-    // The visualizer, and the Key and Output meters at its right.
-    auto meters = area.removeFromRight (keyMeterWidth + layout::gap + outputMeterWidth);
-    area.removeFromRight (layout::gap);
+    // The visualizer, down behind the bell, and the Key and Output meters at its right, ending above the slab.
+    auto top = area.withBottom (ControlSlab::displayBottom (slabBounds));
+    auto meters = top.removeFromRight (keyMeterWidth + layout::gap + outputMeterWidth).withBottom (slabBounds.getY());
+    top.removeFromRight (layout::gap);
     const auto placeMeter = [&meters] (juce::Component& meter, juce::Component& label, int width) {
         auto strip = meters.removeFromLeft (width);
         label.setBounds (strip.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
@@ -289,7 +297,9 @@ void Body::resized()
     placeMeter (key, keyLabel, keyMeterWidth);
     meters.removeFromLeft (layout::gap);
     placeMeter (output, outputLabel, outputMeterWidth);
-    picture.setBounds (area);
+    picture.setBounds (top);
+    // The part of the visualizer the slab covers, which it keeps its picture above.
+    picture.setCoveredBottom (top.getBottom() - slabBounds.getY());
 
     // Freeze, compact, on the visualizer's top bar: a light gap after the View Switch (TimeEffectView::afterSwitch).
     // The view draws no State Light: Freeze, lit while it holds, already says whether the tail rings or holds.
@@ -299,7 +309,7 @@ void Body::resized()
         freeze.setBounds (juce::Rectangle<int> (freeze.idealWidth(), PillButton::compactHeight).withPosition (x, views.getCentreY() - PillButton::compactHeight / 2));
     }
 
-    auto content = slabBounds.withTrimmedTop (padTop).withTrimmedBottom (padBottom).reduced (padSide, 0);
+    auto content = ControlSlab::contentArea (slabBounds);
     std::vector<juce::Rectangle<int>> dividers;
     const auto toSlab = [&slabBounds] (juce::Rectangle<int> r) { return r - slabBounds.getPosition(); };
     words.clear();
@@ -328,12 +338,11 @@ void Body::resized()
     {
         const auto row = content.removeFromTop (advancedRow).withTrimmedBottom (advancedGap);
         const int y = row.getY();
-        const auto [lefts, fit] = spread ({ 4 * advancedColumn, 3 * advancedColumn + shimmerPitchWidth, 2 * gateAdvancedColumn, noteWidth },
-                                          y, row.getHeight(), 4);
+        const auto [lefts, fit] = spread (advancedGroups, y, row.getHeight(), 4);
         const auto w = [fit] (int natural) { return static_cast<int> (std::floor (natural * fit)); };
         const auto caption = [&] (const juce::String& name, int x) { words.push_back ({ name, { x, y, 160, captionHeight }, Words::Kind::caption }); };
         int x = 0;
-        const auto place = [&] (LabelledKnob* k, int width = advancedColumn) {
+        const auto place = [&] (LabelledKnob* k, int width = layout::controlColumn) {
             k->setBounds (x, y + captionHeight, w (width), smallRow);
             x += w (width);
         };
@@ -352,17 +361,14 @@ void Body::resized()
             words.push_back ({ "Shimmer Pitch", slot.withTrimmedTop (lowCutKnob->labelTop()).withHeight (LabelledKnob::labelHeight), Words::Kind::label });
         }
         caption ("Gate", x = lefts[2]);
-        place (holdKnob, gateAdvancedColumn);
-        place (releaseKnob, gateAdvancedColumn);
-        // The note on the Key takes the row's last group and what is left at its right end.
-        words.push_back ({ keyNote, juce::Rectangle<int> (lefts[3], y + captionHeight, content.getRight() - lefts[3], smallRow).reduced (2, 0),
-                           Words::Kind::hint });
+        place (holdKnob);
+        place (releaseKnob);
         // A hairline between the advanced row and the main row.
         dividers.push_back (toSlab ({ content.getX(), content.getY() - advancedGap / 2, content.getWidth(), 1 }));
     }
 
     const int y = content.getY();
-    const auto [lefts, fit] = spread ({ 3 * heroWidth, 3 * layout::controlColumn, 2 * gateColumn }, y, mainRow, 6);
+    const auto [lefts, fit] = spread (mainGroups, y, mainRow, 6);
     const auto w = [fit] (int natural) { return static_cast<int> (std::floor (natural * fit)); };
     const auto caption = [&] (const juce::String& name, int x) { words.push_back ({ name, { x + 6, y, 200, captionHeight }, Words::Kind::caption }); };
     const int knobTop = y + (mainRow - smallRow);

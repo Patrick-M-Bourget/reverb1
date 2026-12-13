@@ -95,6 +95,9 @@ public:
 
 private:
     void paintView (juce::Graphics& g) override;
+    void paintOverFades (juce::Graphics& g) override;
+    // The floating slab covers a new share of the view's bottom (setCoveredBottom): each view keeps its picture above it.
+    void openAreaChanged() override;
     // Reads the settings and the tempo, picks the span, and places the handles for the view.
     void layOut();
     void placeHandles();

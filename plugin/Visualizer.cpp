@@ -36,6 +36,8 @@ const juce::String leftArrow = juce::String::fromUTF8 ("\xe2\x86\x90"), rightArr
                    upDownArrow = juce::String::fromUTF8 ("\xe2\x86\x95");
 // Tail's margins around its plot: the switch row above, the L and R labels at its left, the time labels below.
 constexpr float marginTop = 46.0f, marginLeft = 34.0f, marginRight = 18.0f, marginBottom = 24.0f;
+// How far the input's picture, and a tail that runs the whole span, take to fade out at the span's end.
+constexpr float inputFadeOut = 96.0f;
 // Room's: under the switch row, and a little in from the edges.
 constexpr float roomTop = 44.0f, roomSide = 16.0f, roomBottom = 10.0f;
 // Field: how deep the span's end stands on the floor.
@@ -242,9 +244,15 @@ bool Visualizer::isMoving() const
 
 // ---- Layout -----------------------------------------------------------------------------------------------------
 
+void Visualizer::openAreaChanged()
+{
+    floor.setArea (openArea());
+    layOut();
+}
+
 juce::Rectangle<float> Visualizer::plotArea() const
 {
-    auto area = getLocalBounds().toFloat();
+    auto area = openArea();
     area.removeFromTop (marginTop);
     area.removeFromLeft (marginLeft);
     area.removeFromRight (marginRight);
@@ -255,7 +263,7 @@ juce::Rectangle<float> Visualizer::plotArea() const
 void Visualizer::resized()
 {
     TimeEffectView::resized();
-    floor.setArea (getLocalBounds().toFloat());
+    floor.setArea (openArea());
     layOut();
 }
 
@@ -374,7 +382,7 @@ double Visualizer::timeAtX (float x) const
 
 float Visualizer::backHalfWidth (double share) const
 {
-    const auto area = getLocalBounds().toFloat().reduced (roomSide, 0.0f);
+    const auto area = openArea().reduced (roomSide, 0.0f);
     float scale = 1.0f;
     switch (settings.space)
     {
@@ -388,7 +396,7 @@ float Visualizer::backHalfWidth (double share) const
 
 juce::Point<float> Visualizer::soundPoint() const
 {
-    const auto area = getLocalBounds().toFloat().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
+    const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
     const float half = backHalfWidth (settings.size);
     if (settings.space == Space::plate)
         return { area.getCentreX() - half * 0.15f, area.getY() + area.getHeight() * 0.45f + half * 0.38f * 0.55f };
@@ -398,7 +406,7 @@ juce::Point<float> Visualizer::soundPoint() const
 
 float Visualizer::listenerY (double share) const
 {
-    const auto area = getLocalBounds().toFloat().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
+    const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
     const float near = soundPoint().y + 46.0f, far = area.getBottom() - 26.0f;
     return near + (far - near) * static_cast<float> (std::clamp (share, 0.0, 1.0));
 }
@@ -477,7 +485,7 @@ juce::Point<float> Visualizer::decayPoint() const
 
 juce::Point<float> Visualizer::sizePoint() const
 {
-    const auto area = getLocalBounds().toFloat().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
+    const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
     const float half = backHalfWidth (settings.size);
     if (settings.space == Space::plate)
         return { area.getCentreX() + half * 0.86f, area.getY() + area.getHeight() * 0.45f - half * 0.38f * 1.05f };
@@ -540,6 +548,19 @@ void Visualizer::paintView (juce::Graphics& g)
     }
 }
 
+void Visualizer::paintOverFades (juce::Graphics& g)
+{
+    // The channels' letters at the Tail's left edge, crisp over its fade.
+    if (view() == View::tail)
+    {
+        const float centreY = plotArea().getCentreY();
+        g.setColour (colour::text3);
+        g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+    g.drawText ("L", juce::Rectangle<float> (4.0f, centreY - 26.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
+    g.drawText ("R", juce::Rectangle<float> (4.0f, centreY + 8.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
+    }
+}
+
 void Visualizer::paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale)
 {
     // Shimmer: sparks rising off the tail, more of them with more Shimmer, each climbing and fading on its own clock.
@@ -599,8 +620,6 @@ void Visualizer::paintTail (juce::Graphics& g)
     g.fillRect (juce::Rectangle<float> (plot.getX(), centreY - 0.5f, plot.getWidth(), 1.0f));
     g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
     g.setColour (colour::text3);
-    g.drawText ("L", juce::Rectangle<float> (4.0f, centreY - 26.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
-    g.drawText ("R", juce::Rectangle<float> (4.0f, centreY + 8.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
 
     // The tail: two bands from Pre-delay on, each mirrored about the centre line and grained, falling in dB to -60 at
     // its own time: the lows (Decay times Low Decay), warm, and the highs (Decay times High Decay), paler, inside them.
@@ -626,38 +645,62 @@ void Visualizer::paintTail (juce::Graphics& g)
         path.closeSubPath();
         return path;
     };
+    // A band's fill: from its colour at the start to its colour where its Decay ends, and, where it runs on to the end
+    // of the span (a long Decay, or Freeze), fading out over the last stretch into the window instead of a cut edge.
+    const auto bandFill = [&] (juce::Colour from, juce::Colour to, float end)
+    {
+        end = std::max (start + 1.0f, end);
+        const float right = std::max (start + 2.0f, plot.getRight()), fadeFrom = std::max (start + 1.0f, right - inputFadeOut);
+        const auto at = [&] (float x) { return from.interpolatedWith (to, std::clamp ((x - start) / (end - start), 0.0f, 1.0f)); };
+        juce::ColourGradient fill (from, start, centreY, at (right).withAlpha (0.0f), right, centreY, false);
+        if (end < fadeFrom)
+            fill.addColour ((end - start) / (right - start), to);
+        fill.addColour ((fadeFrom - start) / (right - start), at (fadeFrom));
+        return fill;
+    };
     // Lighter while Freeze holds, where the tail fills the whole span: the labels and handles stay clear over it.
     const float alpha = static_cast<float> (0.5 + 0.35 * ringing) * (settings.freeze ? 0.72f : 1.0f);
     const auto lowsEnd = tailX (pre + decaySeconds * settings.lowDecay);
     {
         const auto warm = settings.freeze ? colour::freeze : colour::curveMain;
         const auto deep = settings.freeze ? colour::freeze.withMultipliedAlpha (0.45f) : colour::curveMainDeep;
-        g.setGradientFill (juce::ColourGradient (warm.withMultipliedAlpha (0.8f * alpha), start, centreY, deep.withMultipliedAlpha (0.75f * alpha),
-                                                 std::max (start + 1.0f, lowsEnd), centreY, false));
+        g.setGradientFill (bandFill (warm.withMultipliedAlpha (0.8f * alpha), deep.withMultipliedAlpha (0.75f * alpha), lowsEnd));
         g.fillPath (band (decaySeconds * settings.lowDecay, 1.0f, 1));
     }
     {
         const auto pale = (settings.freeze ? colour::freeze : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
-        g.setGradientFill (juce::ColourGradient (pale.withAlpha (0.7f * alpha), start, centreY, pale.withAlpha (0.12f * alpha),
-                                                 std::max (start + 1.0f, tailX (pre + decaySeconds * settings.highDecay)), centreY, false));
+        g.setGradientFill (bandFill (pale.withAlpha (0.7f * alpha), pale.withAlpha (0.12f * alpha), tailX (pre + decaySeconds * settings.highDecay)));
         g.fillPath (band (decaySeconds * settings.highDecay, 0.82f, 2));
     }
 
-    // The input, faint grey, travelling along the span from the left edge: mirrored about the centre line.
+    // The input, faint grey, travelling along the span from the left edge: mirrored about the centre line. Its
+    // oldest end fades out into the window, never a cut, as the view's edges do (eq1's faded borders).
     {
         std::array<double, binCount> envelope {};
         plugkit::ui::InputHistory::envelope (input, envelope);
-        juce::Path picture;
+        juce::Path picture, upper, lower;
         picture.startNewSubPath (binX (0), centreY);
         for (int b = 0; b < binCount; ++b)
-            picture.lineTo (binX (b), centreY - static_cast<float> (envelope[static_cast<std::size_t> (b)]) * tallestTail() * 0.8f);
+        {
+            const float x = binX (b), y = static_cast<float> (envelope[static_cast<std::size_t> (b)]) * tallestTail() * 0.8f;
+            picture.lineTo (x, centreY - y);
+            if (b == 0) { upper.startNewSubPath (x, centreY - y); lower.startNewSubPath (x, centreY + y); }
+            else        { upper.lineTo (x, centreY - y);          lower.lineTo (x, centreY + y); }
+        }
         for (int b = binCount - 1; b >= 0; --b)
             picture.lineTo (binX (b), centreY + static_cast<float> (envelope[static_cast<std::size_t> (b)]) * tallestTail() * 0.8f);
         picture.closeSubPath();
-        g.setColour (colour::text1.withAlpha (0.10f));
+        const float fadeTo = binX (binCount - 1), fadeFrom = fadeTo - inputFadeOut;
+        const auto faded = [&] (float alpha)
+        {
+            return juce::ColourGradient (colour::text1.withAlpha (alpha), fadeFrom, centreY,
+                                         colour::text1.withAlpha (0.0f), fadeTo, centreY, false);
+        };
+        g.setGradientFill (faded (0.10f));
         g.fillPath (picture);
-        g.setColour (colour::text1.withAlpha (0.18f));
-        g.strokePath (picture, juce::PathStrokeType (1.0f));
+        g.setGradientFill (faded (0.18f));
+        g.strokePath (upper, juce::PathStrokeType (1.0f));
+        g.strokePath (lower, juce::PathStrokeType (1.0f));
     }
 
     // The early reflections: thin ticks after Pre-delay, as tall as they are loud, nearer for less Distance.
@@ -763,7 +806,7 @@ void Visualizer::paintTail (juce::Graphics& g)
 void Visualizer::paintRoom (juce::Graphics& g)
 {
     const auto tint = accent();
-    const auto area = getLocalBounds().toFloat().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom).reduced (roomSide, 0.0f);
+    const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom).reduced (roomSide, 0.0f);
     const float half = backHalfWidth (settings.size), halfHeight = std::min (half * 0.47f, area.getHeight() * 0.36f);
     const juce::Point<float> centre { area.getCentreX(), area.getY() + area.getHeight() * 0.42f };
     const auto back = juce::Rectangle<float> (2.0f * half, 2.0f * halfHeight).withCentre (centre);
@@ -778,11 +821,12 @@ void Visualizer::paintRoom (juce::Graphics& g)
     const double ringing = settings.freeze ? 1.0 : share60 (tailLevelDb);
     const float dim = hazeDim();
 
-    // The haze filling the room: a glow from the back, and the tail's dust, more of it the longer the Space rings.
+    // The haze filling the room: a glow from the back, and the tail's dust, more of it the longer the Space rings. The
+    // glow runs out to the view's own edges, where the fades dissolve it into the window: never a cut-off box.
     {
         g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.16f * dim), centre.x, centre.y + halfHeight * 0.4f, tint.withAlpha (0.0f),
                                                  centre.x + half * 2.2f, centre.y, true));
-        g.fillRect (area);
+        g.fillRect (getLocalBounds().toFloat());
         const double decayShare = std::isinf (settings.decaySeconds) ? 1.0 : std::clamp (std::log2 (settings.decaySeconds / 0.2) / std::log2 (100.0), 0.0, 1.0);
         const int count = static_cast<int> (80.0 + 260.0 * decayShare);
         for (int i = 0; i < count; ++i)
@@ -884,7 +928,7 @@ void Visualizer::paintRoom (juce::Graphics& g)
 void Visualizer::paintPlate (juce::Graphics& g)
 {
     const auto tint = accent();
-    const auto area = getLocalBounds().toFloat().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom).reduced (roomSide, 0.0f);
+    const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom).reduced (roomSide, 0.0f);
     const float half = backHalfWidth (settings.size), halfHeight = half * 0.38f;
     const juce::Point<float> centre { area.getCentreX(), area.getY() + area.getHeight() * 0.45f };
     const juce::Point<float> tl { centre.x - half * 0.86f, centre.y - halfHeight * 0.95f }, tr = sizePoint(),
@@ -990,10 +1034,8 @@ void Visualizer::paintField (juce::Graphics& g)
     floor.paintDepthMarks (g, marks, decayPoint().y);
 
     floor.paintInput (g, history.shownInputDb());
+    // The floor labels "your input" under its dot itself.
     const auto front = floor.inputPoint();
-    g.setColour (colour::text3);
-    g.setFont (staple::font (size::fs3));
-    g.drawText ("your input", juce::Rectangle<float> (front.x - 60.0f, front.y + 50.0f, 120.0f, 18.0f), juce::Justification::centred, false);
 
     // Each grain of the haze and the reflections: a round dot, anti-aliased at any scale, with a soft glow round the
     // larger ones (Pat's note of Dec 13: square pixels read as low resolution).

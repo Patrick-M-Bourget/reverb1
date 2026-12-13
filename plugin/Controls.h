@@ -34,6 +34,6 @@ using staple::SegmentedSwitch;
 
 // reverb1's layout, as delay1's: a hero control's column in the main row. The room inside the slab around its controls
 // is the slab's own (ControlSlab::paddingTop, paddingSide, paddingBottom).
-constexpr int heroWidth = 144;
+constexpr int heroWidth = 128;
 
 } // namespace reverb1

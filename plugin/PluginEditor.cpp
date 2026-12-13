@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "Parameters.h"
+#include "plugkit/ui/staple/Help.h"
 #include "plugkit/ui/staple/Tokens.h"
 
 #include <algorithm>
@@ -30,6 +31,7 @@ Footer::Footer (PluginProcessor& p)
       uiScale (p.session())
 {
     setName ("Footer");
+    staple::setHelp (key, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
     // "Bypassed" fades in beside the power button, and the selectors move over to make room for it.
     bypass.onChange = [this] (bool) {
         tick (0.0);
