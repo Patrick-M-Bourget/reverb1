@@ -28,7 +28,7 @@ juce::String readoutText (const juce::String& id, double plain)
     if (id == ids::decayId)
         return decayReadout (plain);
     if (id == ids::toneId)
-        return plain >= ranges::toneHz.high ? juce::String ("Off") : valueText::frequency (plain);
+        return valueText::frequency (plain);
     if (id == ids::lowCutId)
         return plain <= ranges::lowCutHz.low ? juce::String ("Off") : valueText::frequency (plain);
     if (id == ids::lowDecayId || id == ids::highDecayId)

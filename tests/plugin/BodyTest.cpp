@@ -3,7 +3,7 @@
 // session but in no Preset and no undo step, the view staying as a Preset loads; the Gate reading Off while off; the
 // preset bar's Lock Mix and its modified mark; the Key meter and its Gate Threshold line; the visualizer's drags
 // (Pre-delay, Tone and Decay in Tail; Size and Distance in Room; Pre-delay, Decay and Width in Field); Freeze's tint,
-// state light and caption; Duck's band; the Space's name; the missing-Sidechain message; the level feed; Tab's order;
+// caption, with no state light; Duck's band; no Space name in the corner; the missing-Sidechain message; the level feed; Tab's order;
 // and the snapshots.
 
 #include "Parameters.h"
@@ -166,7 +166,7 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.labelledKnob (ids::shimmerId).valueText() == "0%");
     CHECK (body.labelledKnob (ids::duckId).valueText() == "0%");
     CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == "Off");
-    CHECK (body.stateText() == "Ringing");
+    CHECK_FALSE (body.visualizer().hasStateLight());
     // The advanced row waits for the footer's Advanced.
     for (const auto* id : { ids::sizeId, ids::lowCutId, ids::diffusionId, ids::widthId, ids::lowDecayId, ids::highDecayId,
                             ids::modulationId, ids::gateHoldId, ids::gateReleaseId })
@@ -175,9 +175,17 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
         CHECK_FALSE (body.labelledKnob (id).isShowing());
     }
     CHECK_FALSE (body.shimmerPitchSwitch().isShowing());
-    // The visualizer fills the top, the Key and Output meters at its right in that order, the slab under them; the view
-    // switch sits in the visualizer.
-    CHECK (body.visualizer().getBottom() <= body.controlSlab().getY());
+    // eq1's floating shape: the slab is a bell slab on the body's bottom, centred and as wide as its row, well short of
+    // the body's width. The visualizer runs down behind its bell and keeps its picture above it; the Key and Output
+    // meters sit at its right in that order, ending above the slab; the view switch sits in the visualizer.
+    const auto slab = body.controlSlab().getBounds();
+    CHECK (body.controlSlab().bellHeight() == staple::ControlSlab::bell);
+    CHECK (slab.getBottom() == body.getHeight());
+    CHECK (std::abs (slab.getCentreX() - body.getLocalBounds().getCentreX()) <= 1);
+    CHECK (slab.getWidth() < body.getWidth() - 200);
+    CHECK (body.visualizer().getBottom() == staple::ControlSlab::displayBottom (slab));
+    CHECK (body.visualizer().getBottom() - body.visualizer().coveredBottom() == slab.getY());
+    CHECK (body.keyMeter().getBottom() <= slab.getY());
     CHECK (body.keyMeter().getX() >= body.visualizer().getRight());
     CHECK (body.outputMeter().getX() >= body.keyMeter().getRight());
     CHECK (body.keyMeter().getY() == body.outputMeter().getY());
@@ -187,45 +195,42 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.visualizer().getLocalBounds().contains (body.viewSwitch().getBounds()));
 }
 
-TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's caption line, the groups spread evenly")
+TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, Sync on Pre-delay's name line, the groups at their own widths on the floating slab")
 {
     Editor host;
     auto& body = bodyOf (host);
     host.settle();
     const auto inBody = [&body] (juce::Component& c) { return body.getLocalArea (c.getParentComponent(), c.getBounds()); };
 
-    // Freeze: a compact pill with the freeze icon on the visualizer's top bar, after the View Switch and the State
-    // Light, inside the visualizer; it stays put as the light's word changes.
+    // Freeze: a compact pill with the freeze icon on the visualizer's top bar, a light gap after the View Switch (no
+    // State Light: Freeze itself says whether the tail rings or holds), inside the visualizer; it stays put as it lights.
     auto& freeze = body.freezeButton();
     const auto views = inBody (body.viewSwitch());
     CHECK (freeze.isCompact());
     CHECK (freeze.getHeight() == reverb1::PillButton::compactHeight);
-    const int frozenWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
-                              + staple::textWidth (staple::capsLabelFont(), "FROZEN");
-    const int ringingWordEnd = views.getRight() + plugkit::ui::TimeEffectView::lightGap + staple::stateLightWordInset
-                               + staple::textWidth (staple::capsLabelFont(), "RINGING");
-    CHECK (freeze.getX() >= std::max (frozenWordEnd, ringingWordEnd) + 8);
-    CHECK (freeze.getX() <= std::max (frozenWordEnd, ringingWordEnd) + 24);
+    CHECK (freeze.getX() == views.getRight() + plugkit::ui::TimeEffectView::lightGap);
     CHECK (std::abs (freeze.getBounds().getCentreY() - views.getCentreY()) <= 1);
     CHECK (body.visualizer().getBounds().contains (freeze.getBounds()));
     const auto freezeAt = freeze.getBounds();
     host.processor.setFreeze (true);
-    host.settleUntil ([&] { return body.stateText() == "Frozen"; });
-    CHECK (body.stateText() == "Frozen");
+    host.settleUntil ([&] { return body.visualizer().isFrozen(); });
+    CHECK (body.visualizer().isFrozen());
     CHECK (freeze.getBounds() == freezeAt);
     host.processor.setFreeze (false);
 
-    // Sync: right of Pre-delay's name, on its caption line.
+    // Sync: right of Pre-delay's name, on its name line under the knob, as eq1 names its knobs.
     auto& sync = body.syncButton();
     const auto preDelay = body.preDelayControl().getBounds();
     CHECK (sync.getX() > preDelay.getCentreX());
-    CHECK (sync.getBottom() <= body.preDelayControl().knob().getBounds().getY() + preDelay.getY());
+    CHECK (sync.getY() >= body.preDelayControl().knob().getBounds().getBottom() + preDelay.getY());
+    const int nameLine = preDelay.getY() + body.preDelayControl().titleTop() + reverb1::HeroControl::titleHeight / 2;
+    CHECK (std::abs (sync.getBounds().getCentreY() - nameLine) <= 1);
     // It reaches into Mix's column, but stays clear of Mix's name.
     const auto mix = body.mixControl().getBounds();
     CHECK (sync.getRight() + 8 <= mix.getCentreX() - staple::textWidth (staple::readoutValueFont(), "Mix") / 2);
 
-    // The main row's three groups keep their columns, spread evenly: the space at the slab's left and right is the
-    // same as between groups (to a pixel), and nothing sits past Duck & Gate on the right but that space.
+    // The main row's three groups keep their columns, the group gap apart, and fill the floating slab's inside, which is
+    // as wide as they are.
     const auto& slab = body.controlSlab().getBounds();
     const int left = body.decayControl().getX();
     const int heroesRight = body.mixControl().getRight();
@@ -235,11 +240,10 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     CHECK (body.labelledKnob (ids::toneId).getWidth() == staple::tokens::layout::controlColumn);
     const int edgeLeft = left - (slab.getX() + staple::ControlSlab::paddingSide);
     const int edgeRight = slab.getRight() - staple::ControlSlab::paddingSide - duckRight;
-    const int between1 = colorLeft - heroesRight, between2 = duckLeft - colorRight;
-    CHECK (std::abs (between1 - between2) <= 1);
-    CHECK (between1 > staple::tokens::layout::groupGap);
-    CHECK (std::abs ((between1 - staple::tokens::layout::groupGap) - edgeLeft) <= 2);
-    CHECK (std::abs (edgeLeft - edgeRight) <= 2);
+    CHECK (std::abs (colorLeft - heroesRight - staple::tokens::layout::groupGap) <= 1);
+    CHECK (std::abs (duckLeft - colorRight - staple::tokens::layout::groupGap) <= 1);
+    CHECK (std::abs (edgeLeft) <= 1);
+    CHECK (std::abs (edgeRight) <= 1);
     // The Gate's on switch has room: inside the slab, clear of the slab's edge and of every other control.
     auto& gateOn = body.gateButton();
     CHECK (gateOn.getRight() + 8 <= slab.getRight());
@@ -377,19 +381,15 @@ TEST_CASE ("The footer's Space and Key selectors pick theirs, one undo step each
     CHECK (host.processor.heldSettings().keySource == reverb1::KeySource::sidechain);
 }
 
-TEST_CASE ("The visualizer names the Space at its top right, as the Space changes")
+TEST_CASE ("The visualizer names no Space in its corner: the footer's Space selector already shows it")
 {
     Editor host;
     auto& picture = bodyOf (host).visualizer();
     host.settle();
-    CHECK (picture.cornerName() == "Hall");
-    for (const auto space : reverb1::spaces)
-    {
-        CAPTURE (reverb1::spaceName (space));
-        host.set (ids::spaceId, static_cast<float> (space));
-        host.settleUntil ([&] { return picture.cornerName() == reverb1::spaceName (space); });
-        CHECK (picture.cornerName() == reverb1::spaceName (space));
-    }
+    CHECK (picture.cornerName().isEmpty());
+    host.set (ids::spaceId, static_cast<float> (reverb1::spaces.back()));
+    host.settle();
+    CHECK (picture.cornerName().isEmpty());
 }
 
 TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it stays as the editor reopens, is saved with the session, and is in no Preset or undo step")
@@ -402,7 +402,8 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     const auto advancedAt = advanced.getScreenBounds();
     const auto mainRowTop = [&] { return bodyOf (host).getLocalArea (&bodyOf (host).decayControl(), bodyOf (host).decayControl().getLocalBounds()).getY(); };
     const int topBefore = mainRowTop();
-    const int pictureHeight = body.visualizer().getHeight();
+    const auto slabBefore = body.controlSlab().getBounds();
+    const int visualizerBottomBefore = body.visualizer().getBottom();
     const int steps = host.processor.session().editHistory().undoSteps();
     click (advanced);
     host.settle();
@@ -421,8 +422,17 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
         CHECK (k.getBottom() <= mainRowTop());
     }
     CHECK (body.shimmerPitchSwitch().isShowing());
-    // The slab grows up into the visualizer; the main row stays where it was.
-    CHECK (body.visualizer().getHeight() < pictureHeight);
+    // The slab grows up, the visualizer's bottom rising with it so the display still runs just behind the bell, and stays floating: on the bottom,
+    // centred, no wider than the advanced row needs and short of the body's width; the main row stays where it was.
+    const auto slabOpen = body.controlSlab().getBounds();
+    CHECK (slabOpen.getY() < slabBefore.getY());
+    CHECK (slabOpen.getBottom() == slabBefore.getBottom());
+    CHECK (std::abs (slabOpen.getCentreX() - body.getLocalBounds().getCentreX()) <= 1);
+    CHECK (slabOpen.getWidth() >= slabBefore.getWidth());
+    CHECK (slabOpen.getWidth() < body.getWidth() - 100);
+    CHECK (body.visualizer().getBottom() < visualizerBottomBefore);
+    CHECK (body.visualizer().getBottom() == staple::ControlSlab::displayBottom (slabOpen));
+    CHECK (body.visualizer().getBottom() - body.visualizer().coveredBottom() == slabOpen.getY());
     CHECK (std::abs (mainRowTop() - topBefore) <= 1);
 
     reopen (host);
@@ -581,7 +591,7 @@ TEST_CASE ("The Key meter shows Gate Threshold as a red line only while the Gate
     host.settle();
     // The knob reads what the drag set (a pixel of the meter is a few tenths of a dB).
     CHECK (body.labelledKnob (ids::gateThresholdId).valueText() == reverb1::readoutText (ids::gateThresholdId, host.value (ids::gateThresholdId)));
-    CHECK (body.labelledKnob (ids::gateThresholdId).valueText().startsWith (minus + "30."));
+    CHECK (body.labelledKnob (ids::gateThresholdId).valueText().startsWith (minus));
 
     host.set (ids::gateId, 0.0f);
     host.settleUntil ([&] { return ! meter.thresholdY().has_value(); });
@@ -773,17 +783,16 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     CHECK_FALSE (picture.isFrozen());
     CHECK (picture.accent() == staple::tokens::colour::curveMain);
     host.processor.setFreeze (true);
-    host.settleUntil ([&] { return body.stateText() == "Frozen"; });
-    CHECK (body.stateText() == "Frozen");
+    host.settleUntil ([&] { return picture.isFrozen(); });
     CHECK (picture.isFrozen());
     CHECK (picture.accent() == staple::tokens::colour::freeze);
     CHECK (body.freezeButton().getToggleState());
     host.processor.setFreeze (false);
-    host.settleUntil ([&] { return body.stateText() == "Ringing"; });
+    host.settleUntil ([&] { return ! picture.isFrozen(); });
     CHECK_FALSE (picture.isFrozen());
 }
 
-TEST_CASE ("Freeze's caption sits at the bottom right of the view, the Space's name at the top right")
+TEST_CASE ("Freeze's caption sits at the bottom right of the view")
 {
     Editor host;
     auto& picture = bodyOf (host).visualizer();

@@ -99,6 +99,8 @@ public:
     };
     // Takes the peaks, which this read resets. One reader thread (the editor's).
     Levels readLevels();
+    // Auto Gain's correction now, in dB (Engine::autoGainDb). Any thread.
+    double autoGainDb() const { return engine.autoGainDb(); }
     // Whether a Sidechain is connected: the host gives the Sidechain bus channels, and something other than silence
     // has arrived on it since playback was prepared. Any thread.
     bool sidechainConnected() const;

@@ -1,5 +1,6 @@
 // The editor at its default size, at 2x, with a hall ringing, for a design review: the advanced row closed, opened by
-// the footer's Advanced, and Freeze on. Hidden; run it alone with REVERB1_SCREENS set.
+// the footer's Advanced, and Freeze on; then each view (Tail, Room, Field) ringing and frozen; then the help strip
+// saying what Tone does with the pointer on it, and eq1's output popover open from the footer. Hidden; run it alone with REVERB1_SCREENS set.
 
 #include "PluginEditor.h"
 #include "TemporaryProcessor.h"
@@ -73,4 +74,37 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     click (body.freezeButton());
     playHits (host, 0.8);
     shot (host, "frozen");
+
+    for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::tail, "tail" },
+                                     std::pair { reverb1::PluginProcessor::View::room, "room" },
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+    {
+        body.setView (view);
+        playHits (host, 0.8);
+        shot (host, juce::String (name) + "-frozen");
+    }
+    click (body.freezeButton());
+    for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::tail, "tail" },
+                                     std::pair { reverb1::PluginProcessor::View::room, "room" },
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+    {
+        body.setView (view);
+        playHits (host, 1.2);
+        shot (host, name);
+    }
+
+    auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
+    body.setView (reverb1::PluginProcessor::View::tail);
+    auto& tone = host.showing<staple::Knob> ("Tone");
+    const auto at = tone.getLocalBounds().toFloat().getCentre();
+    tone.mouseEnter (harness::mouseEvent (tone, at, {}, at));
+    editor.helpStrip().showHelpOf (&tone);
+    playHits (host, 0.6);
+    shot (host, "help-strip-tone");
+    tone.mouseExit (harness::mouseEvent (tone, at, {}, at));
+    editor.helpStrip().showHelpOf (nullptr);
+
+    editor.footer().outputReadout().onClick();
+    playHits (host, 0.6);
+    shot (host, "output-popover");
 }

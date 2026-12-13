@@ -1,5 +1,5 @@
 // reverb1's host parameters as a host and the Engine see them: the IDs sessions are saved by, the Settings read from
-// them (percent to share, Decay's Infinite top, Low Cut and Tone's Off ends), and the choices' names.
+// them (percent to share, Decay's Infinite top, Low Cut's Off end, Tone's 20 kHz top), and the choices' names.
 
 #include "Parameters.h"
 #include "TemporaryProcessor.h"
@@ -39,7 +39,7 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
                                             "gate",       "gate_threshold", "size",           "low_cut",
                                             "low_decay",  "high_decay", "modulation",    "diffusion",      "width",
                                             "shimmer_pitch", "gate_hold", "gate_release", "key_source",    "output_gain",
-                                            "global_bypass" };
+                                            "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
     std::set<juce::String> ids;
     for (auto* p : processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
@@ -79,7 +79,7 @@ TEST_CASE ("A new instance holds the Engine's default Settings")
     CHECK (near (held.gateHoldMs, defaults.gateHoldMs));
     CHECK (near (held.gateReleaseMs, defaults.gateReleaseMs));
     CHECK (held.keySource == defaults.keySource);
-    CHECK (near (held.outputGainDb, defaults.outputGainDb));
+    CHECK (near (held.output.gainDb, defaults.output.gainDb));
     CHECK (held.globalBypass == defaults.globalBypass);
 }
 
@@ -108,7 +108,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     CHECK (near (settings.size, 0.5));
 }
 
-TEST_CASE ("Decay reads Infinite at its top, and Low Cut and Tone switch off at their ends")
+TEST_CASE ("Decay reads Infinite at its top, Low Cut switches off at its bottom, and Tone stays on at its top")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
@@ -120,10 +120,10 @@ TEST_CASE ("Decay reads Infinite at its top, and Low Cut and Tone switch off at 
     CHECK (reverb1::isInfinite (settings));
     CHECK (std::isinf (settings.decaySeconds));
     CHECK (settings.lowCutHz == 0.0);
-    CHECK (settings.toneHz == 0.0);
+    CHECK (settings.toneHz == 20000.0);
     CHECK (parameter (processor, ids::decayId).getCurrentValueAsText() == "Infinite");
     CHECK (parameter (processor, ids::lowCutId).getCurrentValueAsText() == "Off");
-    CHECK (parameter (processor, ids::toneId).getCurrentValueAsText() == "Off");
+    CHECK (parameter (processor, ids::toneId).getCurrentValueAsText() != "Off");
 
     set (processor, ids::decayId, 8.0f);
     set (processor, ids::lowCutId, 150.0f);

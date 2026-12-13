@@ -3,6 +3,8 @@
 #include "TemporaryProcessor.h"
 #include "plugkit/test/EditorHarness.h"
 #include "plugkit/ui/HeaderBar.h"
+#include "plugkit/ui/HelpStrip.h"
+#include "plugkit/ui/staple/Help.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -51,6 +53,45 @@ TEST_CASE ("The Output readout reads Output Gain, and greys out under Global Byp
     host.set (reverb1::parameters::globalBypassId, 1.0f);
     host.settleUntil ([&] { return output.isNotApplied(); });
     CHECK (output.isNotApplied());
+}
+
+TEST_CASE ("The Output readout opens eq1's output popover, over the Output section's host parameters")
+{
+    Editor host;
+    auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
+    auto& output = editor.footer().outputReadout();
+    auto& popover = editor.footer().outputPopover();
+    CHECK_FALSE (popover.isOpen());
+    CHECK_FALSE (popover.hasMeterToggle());
+    output.onClick();
+    REQUIRE (popover.isOpen());
+    for (const auto* title : { "Output Gain", "Output Pan" })
+    {
+        CAPTURE (title);
+        CHECK (harness::findChild<juce::Component> (popover, [title] (juce::Component& c) { return c.getTitle() == title; }) != nullptr);
+    }
+
+    // Auto Gain on shows its correction on the readout too, as eq1's shows its estimate; Output Gain at its bottom
+    // reads -inf.
+    host.set (reverb1::parameters::outputGainId, plugkit::ui::outputGainSilentDb);
+    host.settleUntil ([&] { return output.getButtonText() == plugkit::ui::outputReadoutText (-80.0, plugkit::ui::outputGainSilentDb); });
+    CHECK (output.getButtonText() == plugkit::ui::outputReadoutText (-80.0, plugkit::ui::outputGainSilentDb));
+}
+
+TEST_CASE ("Every knob's name is under it, and what it does shows in the help strip under the footer")
+{
+    Editor host;
+    auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
+    auto& strip = editor.helpStrip();
+    CHECK (strip.isVisible());
+    CHECK (strip.getY() > editor.footer().getBottom());
+    auto& tone = host.showing<staple::Knob> ("Tone");
+    CHECK (staple::helpAt (&tone).text == "Dark to bright");
+    CHECK (staple::helpAt (&tone).title == "Tone");
+    auto& decay = host.showing<staple::Knob> ("Decay");
+    CHECK (staple::helpAt (&decay).text == "How long it rings");
+    strip.showHelpOf (&tone);
+    CHECK (strip.shown().text == "Dark to bright");
 }
 
 TEST_CASE ("Cmd-B toggles Global Bypass, as one undo step")

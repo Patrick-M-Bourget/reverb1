@@ -4,6 +4,7 @@
 #include "plugkit/ui/PresetSettings.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -106,7 +107,8 @@ TEST_CASE ("A state of another plugin's type changes nothing")
     juce::MemoryBlock other;
     juce::AudioProcessor::copyXmlToBinary (juce::XmlElement ("not_reverb1"), other);
     processor.setStateInformation (other.getData(), static_cast<int> (other.getSize()));
-    CHECK (value (processor, reverb1::parameters::outputGainId) == 3.0f);
+    // Output Gain is skewed like eq1's, so its normalised round trip is close, not exact.
+    CHECK_THAT (value (processor, reverb1::parameters::outputGainId), Catch::Matchers::WithinAbs (3.0, 1.0e-4));
 }
 
 TEST_CASE ("Every Factory Preset is bundled, and Default loads with Output Gain at 0 dB")

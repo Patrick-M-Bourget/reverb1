@@ -2,18 +2,21 @@
 
 // reverb1's editor body, laid out as delay1's and gate1's are: the visualizer (Visualizer.h) fills the top, with plugkit's
 // Key meter (Gate Threshold's red line on it while the Gate is on) and Output Meter at its right, sharing one dB scale,
-// and the controls sit on one slab along the bottom (the spec's Layout and visualizer).
+// and the controls sit on one slab in eq1's floating shape: a bell slab centred on the bottom, as wide as its rows,
+// with the visualizer running on behind it and no outline round it (plugkit's ControlSlab::floatingBounds; Pat, Dec 13).
 //
-// Up front, in three groups, spread evenly across the slab (staple::spreadEvenly), each keeping its knobs' columns:
+// Up front, in three groups, each keeping its knobs' columns:
 // Decay, Pre-delay (with its Sync button right of its name) and Mix as large knobs; Color, with Tone, Distance and
-// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has a short
-// plain hint under it. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
-// compact pill on the visualizer's top bar, after the View Switch and the State Light (Ringing or Frozen). Space and
+// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has its name
+// under it, as eq1's: its value shows while the pointer is over it or it is dragged (plugkit's Knob Readout, where a
+// double-click types one), and its short plain hint, what it does, in the help strip under the footer. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
+// compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space and
 // Key (Key Source) are the footer's selectors.
 //
 // The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size, Low Cut,
-// Diffusion, Width); Tail (Low Decay, High Decay, Modulation, Shimmer Pitch); the Gate's Hold and Release; and a note
-// on what Duck and the Gate listen to. Whether it is open, and which view the visualizer shows (the Tail, Room and
+// Diffusion, Width); Tail (Low Decay, High Decay, Modulation, Shimmer Pitch); and the Gate's Hold and Release. The slab
+// grows up over the visualizer for it, and wider only as far as that row needs. What Duck and the Gate listen to is the
+// Key selector's help. Whether it is open, and which view the visualizer shows (the Tail, Room and
 // Field switch in its top-left corner), the processor holds and saves with the session, in no Preset or A/B side and
 // no undo step.
 
@@ -54,9 +57,6 @@ public:
     PluginProcessor::View view() const;
     void setView (PluginProcessor::View view);
 
-    // The state light's word: "Ringing", or "Frozen" while Freeze holds.
-    juce::String stateText() const { return picture.stateText(); }
-
     Visualizer& visualizer() { return picture; }
     plugkit::ui::KeyMeter& keyMeter() { return key; }
     plugkit::ui::OutputMeter& outputMeter() { return output; }
@@ -77,13 +77,12 @@ public:
 
     // The layout's shared numbers are plugkit's (staple::tokens::layout: the gap, a small knob's column, the gap
     // between groups, the advanced row's gap above the main row and the caption line). These are reverb1's own, as
-    // plugkit has no token for them: the advanced row's knob column, Duck & Gate's wider columns (room for the Gate's
-    // on switch), the Key meter (which carries the shared dB scale) and the Output meter beside it, the Key note's
-    // and Shimmer Pitch's columns, the Gate's columns in the advanced row, Sync's small pill on Pre-delay's caption
-    // line, and the Gate's on switch beside its name: an icon button in a panel (plugkit's Buttons README), as gate1's
-    // and delay1's, and how far right of the Gate knob's centre it sits.
-    static constexpr int advancedColumn = 84, gateColumn = 104, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth, noteWidth = 100,
-                         shimmerPitchWidth = 160, gateAdvancedColumn = 100, syncWidth = 52,
+    // plugkit has no token for them: Duck & Gate's wider columns (room for the Gate's on switch), the Key meter (which
+    // carries the shared dB scale) and the Output meter beside it, Shimmer Pitch's column, Sync's small pill on
+    // Pre-delay's name line, and the Gate's on switch beside its name: an icon button in a panel (plugkit's Buttons
+    // README), as gate1's and delay1's, and how far right of the Gate knob's centre it sits.
+    static constexpr int gateColumn = 96, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth,
+                         shimmerPitchWidth = 160, syncWidth = 52,
                          syncHeight = 22, gateButtonSize = 24, gateButtonOffset = 32;
 
 private:
@@ -102,7 +101,7 @@ private:
     plugkit::ui::MeterLabel keyLabel { "Key" };
     plugkit::ui::OutputMeter output;
     plugkit::ui::MeterLabel outputLabel { "Out" };
-    ControlSlab slab { ControlSlab::Shape::flat };
+    ControlSlab slab;
 
     HeroControl decayHero, preDelayHero, mixHero;
     std::unique_ptr<juce::SliderParameterAttachment> preDelayAttachment;

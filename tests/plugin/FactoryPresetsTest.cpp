@@ -183,7 +183,7 @@ void checkSettings (const reverb1::Settings& held, const reverb1::Settings& want
     checkClose (held.gateHoldMs, wanted.gateHoldMs);
     checkClose (held.gateReleaseMs, wanted.gateReleaseMs);
     CHECK (held.keySource == wanted.keySource);
-    checkClose (held.outputGainDb, wanted.outputGainDb);
+    checkClose (held.output.gainDb, wanted.output.gainDb);
     CHECK (held.globalBypass == wanted.globalBypass);
 }
 
