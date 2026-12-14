@@ -558,7 +558,7 @@ TEST_CASE ("The Gate's fader and Release grey while the Gate is off, with Hold; 
     CHECK_FALSE (body.visualizer().gateClosesAt().has_value());
 }
 
-TEST_CASE ("Duck & Gate slides out beside Mix: the Gate's fader over the key's level, its switch, Key, Duck and Release; the » lights while it is at work")
+TEST_CASE ("Duck & Gate slides out beside Mix: the Gate's fader over the key's level, its switch, Key, Duck and Release; the opener lights while it is at work")
 {
     Editor host;
     auto& body = bodyOf (host);
