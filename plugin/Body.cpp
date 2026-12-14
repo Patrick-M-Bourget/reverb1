@@ -27,7 +27,7 @@ using View = PluginProcessor::View;
 
 namespace
 {
-constexpr float smallKnob = 52.0f;
+constexpr float smallKnob = 38.0f;
 
 const char* preDelayHint = "Gap before the space";
 
@@ -83,10 +83,11 @@ Body::Body (PluginProcessor& p)
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space");
     preDelayKnob = &addKnob (ids::preDelayId, "Pre-delay", preDelayHint);
     characterKnob = &addKnob (ids::modulationId, "Character", "Clean to lively to chorus (stands in for a new macro)");
-    decayKnob = &addKnobSized (ids::decayId, "Decay", "How long it rings", 100.0f);
-    sizeSatellite = &addKnobSized (ids::sizeId, "", "Room size", 42.0f);
-    toneMedium = &addKnobSized (ids::toneId, "Tone", "Dark to bright", 64.0f);
-    distanceMedium = &addKnobSized (ids::distanceId, "Distance", "Near to far", 64.0f);
+    decayKnob = &addKnobSized (ids::decayId, "", "How long it rings", 86.0f);
+    sizeSatellite = &addKnobSized (ids::sizeId, "", "Room size", 32.0f);
+    toneMedium = &addKnobSized (ids::toneId, "Tone", "Dark to bright", 42.0f);
+    distanceMedium = &addKnobSized (ids::distanceId, "Distance", "Near to far", 42.0f);
+    mixKnob = &addKnob (ids::mixId, "Mix", "How much space you hear");
     decayKnob->knob().textFromValueFunction = nullptr;
     diffusionKnob = &addKnob (ids::diffusionId, "Diffusion", "Echoes to wash");
     widthKnob = &addKnob (ids::widthId, "Width", "Stereo size");
@@ -112,12 +113,12 @@ Body::Body (PluginProcessor& p)
         return made;
     };
     using Fill = staple::ParameterRing::Fill;
-    duckRing = makeRing (mixHero.knob(), ids::duckId, Fill::fromStart, "Duck, on Mix's ring: dip the space while you play");
+    duckRing = makeRing (mixKnob->knob(), ids::duckId, Fill::fromStart, "Duck, on Mix's ring: dip the space while you play");
     distanceRing = makeRing (sizeHero.knob(), ids::distanceId, Fill::fromStart, "Distance, on Size's ring: near to far");
     shimmerPitchRing = makeRing (shimmerKnob->knob(), ids::shimmerPitchId, Fill::fromStart, "Shimmer Pitch, on Shimmer's ring: interval the tail climbs");
     shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
     shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
-    mixHero.addRing (*duckRing);
+    addAndMakeVisible (*duckRing);
     sizeHero.addRing (*distanceRing);
     addAndMakeVisible (*shimmerPitchRing);
     addAndMakeVisible (sync);
@@ -129,12 +130,17 @@ Body::Body (PluginProcessor& p)
     }
     bypassIcon.setClickingTogglesState (true);
     bypassIcon.setOffLook (true);
-    openIcon.onClick = [this] { mixRow.showPanel (mixHero, ! mixRow.isPanelOpen (mixHero), true); };
+    // MOCKUP v4: Duck & Gate opens as a card over the display, above Mix, so the strip never widens.
+    openIcon.onClick = [this] {
+        duckGate.setVisible (! duckGate.isVisible());
+        resized();
+    };
     clearIcon.onClick = [this] {
         parameter (ids::duckId).setValueNotifyingHost (0.0f);
         parameter (ids::gateId).setValueNotifyingHost (0.0f);
     };
-    mixHero.setTopIcons ({ &clearIcon, &bypassIcon, &openIcon });
+    for (auto* icon : { &clearIcon, &bypassIcon, &openIcon })
+        addChildComponent (*icon);
 
     sync.setClickingTogglesState (true);
     sync.setTitle ("Sync");
@@ -159,16 +165,16 @@ Body::Body (PluginProcessor& p)
     // Gate's release as the panel's knobs. Its » lights while Duck is up or the Gate is on, closed or open.
     for (auto* hero : { &preDelayHero, &decayHero, &sizeHero })
         heroRow.add (*hero);
-    mixRow.add (mixHero, &duckGate, "Duck & Gate", "Opens Duck and the Gate: dip the space while you play, or stop it with the key");
-    mixRow.setSectionOn (
-        mixHero, [this] {
+    addChildComponent (duckGate);
+    heroRow.setSectionOn (
+        decayHero, [this] {
             const auto settings = processor.heldSettings();
             return settings.duck > 0.0 || settings.gateOn;
         },
         colour::dynRange);
     heroRow.onWidthChange = [this] { resized(); };
     mixRow.onWidthChange = [this] { resized(); };
-    mixRow.onPanelShown = [this] (HeroControl&, bool open) { processor.setDuckGateOpen (open); };
+
     auto& fader = duckGate.threshold();
     gateThresholdAttachment = std::make_unique<staple::ThresholdAttachment> (fader, parameter (ids::gateThresholdId), nullptr,
                                                                             &processor.session().editHistory());
@@ -219,8 +225,7 @@ Body::Body (PluginProcessor& p)
     attachPreDelay (processor.heldSettings());
     setView (processor.view());
     setExpanded (processor.expandedView());
-    if (processor.duckGateOpen())
-        heroRow.showPanel (mixHero, true, false);
+
     tick (0.0);
 }
 
@@ -316,6 +321,7 @@ void Body::setExpanded (bool expanded)
     for (auto* k : { sizeKnob, lowDecayKnob, highDecayKnob, holdKnob, distanceKnob, toneKnob, diffusionKnob, modulationKnob })
         k->setVisible (false);
     heroRow.setVisible (false);
+    mixRow.setVisible (false);
     resized();
     repaint();
     if (onExpandedChange)
@@ -347,10 +353,10 @@ void Body::tick (double seconds)
         freeze.setToggleState (settings.freeze, juce::dontSendNotification);
     attachPreDelay (settings);
     // MOCKUP: X, power and » show while Duck & Gate does anything (or its panel is open), as eq1's on a Dynamic Band.
-    const bool duckGateOn = settings.duck > 0.0 || settings.gateOn || mixRow.isPanelOpen (mixHero);
+    const bool duckGateOn = settings.duck > 0.0 || settings.gateOn || duckGate.isVisible();
     for (auto* icon : { &clearIcon, &bypassIcon, &openIcon })
         icon->setVisible (duckGateOn);
-    openIcon.setIconRotation (mixRow.isPanelOpen (mixHero) ? juce::MathConstants<float>::pi : 0.0f);
+    openIcon.setIconRotation (duckGate.isVisible() ? -juce::MathConstants<float>::halfPi : juce::MathConstants<float>::halfPi * 0.0f);
     decayHero.setValueText (decayReadout (settings.decaySeconds));
     preDelayHero.setValueText (settings.preDelaySync ? valueText::noteValue (settings.preDelayNote) : valueText::time (settings.preDelayMs));
     mixHero.setValueText (readoutText (ids::mixId, settings.mix * parameters::percent));
@@ -383,16 +389,16 @@ void Body::paintOverChildren (juce::Graphics& g)
         // The decay time in Decay's face, always shown.
         const auto face = getLocalArea (&decayKnob->knob(), decayKnob->knob().getLocalBounds()).toFloat();
         g.setColour (colour::curveMain);
-        g.setFont (staple::readoutLabelFont().withHeight (22.0f));
-        g.drawText (decayReadout (shown.decaySeconds), face.withSizeKeepingCentre (90.0f, 30.0f).translated (0.0f, 6.0f), juce::Justification::centred, false);
+        g.setFont (staple::readoutLabelFont().withHeight (19.0f));
+        g.drawText (decayReadout (shown.decaySeconds), face.withSizeKeepingCentre (80.0f, 26.0f).translated (0.0f, 5.0f), juce::Justification::centred, false);
         // The Space it plays, small over the time.
         g.setFont (staple::readoutLabelFont().withHeight (11.0f));
         g.setColour (staple::tokens::readout::label);
-        g.drawText (juce::String (names[juce::jlimit (0, 3, chosen)]).toUpperCase(), face.withSizeKeepingCentre (90.0f, 14.0f).translated (0.0f, -16.0f),
+        g.drawText (juce::String (names[juce::jlimit (0, 3, chosen)]).toUpperCase(), face.withSizeKeepingCentre (80.0f, 12.0f).translated (0.0f, -13.0f),
                     juce::Justification::centred, false);
         // Size's value in its face.
         const auto satellite = getLocalArea (&sizeSatellite->knob(), sizeSatellite->knob().getLocalBounds()).toFloat();
-        g.setFont (staple::readoutLabelFont().withHeight (10.0f));
+        g.setFont (staple::readoutLabelFont().withHeight (8.5f));
         g.setColour (staple::tokens::readout::label);
         g.drawText ("SIZE", satellite.withSizeKeepingCentre (40.0f, 12.0f), juce::Justification::centred, false);
     }
@@ -421,17 +427,15 @@ void Body::paintOverChildren (juce::Graphics& g)
 
 void Body::resized()
 {
-    // MOCKUP 2: one row, no Advanced. Left to right: Pre-delay (Sync above), Character, Shimmer, Distance | Decay, large,
-    // with the Spaces round its top and Size beside it | Tone, Low Cut, Width, Mix (Duck on its ring; X, power, >> above).
+    // MOCKUP v4 (Pat, Dec 14: as compact as Pro-R 2): a thin strip across the window, every knob small and even, the
+    // Decay wheel in the middle rising into the display through the slab's bell, toggles small above their knobs, and
+    // Duck & Gate as a card over the display. The display gets the rest.
     auto area = getLocalBounds();
-    const int small = 70, medium = 84, centre = 210;
-    const int mixWidth = mixRow.idealWidth();
-    const int gap = 24;
-    const int contentWidth = 3 * small + medium + centre + medium + 2 * small + mixWidth + 2 * gap;
-    const int smallRow = preDelayKnob->idealHeight();
-    const int bigRow = decayKnob->idealHeight();
-    const int marksHeight = 12;
-    const int rowHeight = std::max ({ bigRow + marksHeight, mixRow.idealHeight(), smallRow + 24 });
+    const int iconRow = 14;
+    // Laid out by the faces, not the knobs' bounds (which keep room for a ring): the toggles, a face, its name.
+    const int labelPart = toneMedium->idealHeight() - toneMedium->knob().getIdealSize();
+    const int rowHeight = iconRow + 30 + 42 + labelPart;
+    const int contentWidth = area.getWidth() - 160;
     const auto slabBounds = ControlSlab::floatingBounds (area, contentWidth, rowHeight);
     slab.setBounds (slabBounds);
 
@@ -450,61 +454,69 @@ void Body::resized()
 
     auto content = ControlSlab::contentArea (slabBounds);
     words.clear();
-    std::vector<juce::Rectangle<int>> dividers;
-    const auto toSlab = [&slabBounds] (juce::Rectangle<int> r) { return r - slabBounds.getPosition(); };
-    // Every knob's name on one line along the bottom.
     const int bottom = content.getY() + rowHeight;
-    int x = content.getX() + (content.getWidth() - contentWidth) / 2;
-    const auto place = [&] (LabelledKnob* k, int width) {
-        k->setBounds (x, bottom - k->idealHeight(), width, k->idealHeight());
-        x += width;
+    const int centreWidth = 170;
+    auto left = content.withWidth ((content.getWidth() - centreWidth) / 2);
+    auto right = content.withLeft (left.getRight() + centreWidth);
+    const auto spreadKnobs = [&] (juce::Rectangle<int> band, std::initializer_list<LabelledKnob*> ks) {
+        const int column = band.getWidth() / static_cast<int> (ks.size());
+        int x = band.getX();
+        for (auto* k : ks)
+        {
+            k->setBounds (x, bottom - k->idealHeight(), column, k->idealHeight());
+            x += column;
+        }
     };
-    place (preDelayKnob, small);
-    {
-        const auto face = getLocalArea (&preDelayKnob->knob(), preDelayKnob->knob().getLocalBounds());
-        sync.setBounds (juce::Rectangle<int> (20, 20).withCentre ({ face.getCentreX(), face.getY() - 12 }));
-    }
-    place (characterKnob, small);
-    place (shimmerKnob, small);
+    spreadKnobs (left, { preDelayKnob, characterKnob, shimmerKnob, distanceMedium });
+    spreadKnobs (right, { toneMedium, lowCutKnob, widthKnob, mixKnob });
     shimmerPitchRing->setBounds (getLocalArea (&shimmerKnob->knob(), shimmerKnob->knob().getLocalBounds()));
-    place (distanceMedium, medium);
-    dividers.push_back (toSlab ({ x + gap / 2, content.getY() + 10, 1, rowHeight - 20 }));
-    x += gap;
-    // Decay in the middle, the Spaces round its top, Size at its lower right as Pro-R 2's Decay Rate sits by Space.
-    const int centreX = x;
-    place (decayKnob, centre);
-    const auto face = getLocalArea (&decayKnob->knob(), decayKnob->knob().getLocalBounds());
+    duckRing->setBounds (getLocalArea (&mixKnob->knob(), mixKnob->knob().getLocalBounds()));
+    const auto faceOf = [this] (LabelledKnob* k) { return getLocalArea (&k->knob(), k->knob().getLocalBounds()); };
     {
-        // Size joined to the wheel at its upper right, overlapping its rim, as Pro-R 2's Decay Rate on Space.
+        const auto face = faceOf (preDelayKnob);
+        sync.setBounds (juce::Rectangle<int> (18, 18).withCentre ({ face.getCentreX(), face.getCentreY() - 21 - 14 }));
+    }
+    {
+        const auto face = faceOf (mixKnob);
+        int x = face.getCentreX() - (3 * 16 + 2 * 6) / 2;
+        for (auto* icon : { &clearIcon, &bypassIcon, &openIcon })
+        {
+            icon->setBounds (x, face.getCentreY() - 21 - 22, 16, 16);
+            x += 22;
+        }
+        if (duckGate.isVisible())
+        {
+            const int w = duckGate.idealWidth(), h = staple::tokens::slideOut::height;
+            duckGate.setBounds (juce::Rectangle<int> (w, h).withPosition (std::min (face.getCentreX() - w / 2, picture.getRight() - w - 12),
+                                                                          slabBounds.getY() - h - 12));
+            duckGate.toFront (false);
+        }
+    }
+
+    // Decay in the middle, its name on the strip's name line, the wheel rising into the display.
+    const int wheelX = left.getRight();
+    // Its face rises out of the strip into the display; its name stays on the strip's name line.
+    decayKnob->setBounds (wheelX, bottom - decayKnob->idealHeight() - 30, centreWidth, decayKnob->idealHeight());
+    const auto face = faceOf (decayKnob);
+    {
+        const auto nameArea = mixKnob->getBounds();
+        words.push_back ({ "Decay", { wheelX, nameArea.getBottom() - labelPart + 4, centreWidth, labelPart - 4 }, Words::Kind::label });
+    }
+    const float r = 43.0f;
+    {
         const int side = sizeSatellite->knob().getIdealSize();
-        const auto c = face.toFloat().getCentre();
-        const auto at = c.getPointOnCircumference (50.0f + 21.0f * 0.6f, 0.80f);
+        const auto at = face.toFloat().getCentre().getPointOnCircumference (r + 16.0f * 0.6f, 0.80f);
         sizeSatellite->setBounds (juce::Rectangle<int> (side, side).withCentre (at.toInt()));
         sizeSatellite->toFront (false);
     }
     spaceMarks.clear();
     {
-        const char* names[] = { "Room", "Chamber", "Hall", "Plate" };
-        // A dot per Space round the wheel's upper left, clear of Size at its upper right: a click picks it.
-        const float radius = 50.0f + 10.0f;
         const auto c = face.toFloat().getCentre();
         const float angles[] = { -2.0f, -1.45f, -0.9f, -0.35f };
         for (int i = 0; i < 4; ++i)
-        {
-            const auto at = c.getPointOnCircumference (radius, angles[i]);
-            spaceMarks.push_back ({ juce::Rectangle<int> (14, 14).withCentre (at.toInt()), i });
-        }
+            spaceMarks.push_back ({ juce::Rectangle<int> (14, 14).withCentre (c.getPointOnCircumference (r + 9.0f, angles[i]).toInt()), i });
     }
-    juce::ignoreUnused (centreX);
-    dividers.push_back (toSlab ({ x + gap / 2, content.getY() + 10, 1, rowHeight - 20 }));
-    x += gap;
-    place (toneMedium, medium);
-    place (lowCutKnob, small);
-    place (widthKnob, small);
-    mixRow.setBounds (x, bottom - mixRow.idealHeight(), mixWidth, mixRow.idealHeight());
-    if (auto* opener = mixRow.opener (mixHero))
-        opener->setVisible (false);
-    slab.setDividers (std::move (dividers));
+    slab.setDividers ({});
 }
 
 } // namespace reverb1

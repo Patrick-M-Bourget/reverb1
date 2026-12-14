@@ -75,7 +75,7 @@ public:
     HeroControl& mixControl() { return mixHero; }
     // Decay, Pre-delay and Mix, with the Duck & Gate panel on Mix.
     staple::HeroRow& mainRow() { return heroRow; }
-    void openDuckGateForMockup() { mixRow.showPanel (mixHero, true, false); }
+    void openDuckGateForMockup() { duckGate.setVisible (true); resized(); }
     staple::SlideOutPanel& duckGatePanel() { return duckGate; }
     staple::ChoiceChip& keyChoice() { return keyChip; }
     // The small knob on the host parameter with this ID (Tone, Distance, Shimmer, Size, Low Decay, High Decay,
@@ -143,7 +143,7 @@ private:
     // MOCKUP 2 (Pat, Dec 14: no Advanced, push toward Pro-R 2): one row in three sizes, Decay large in the middle with
     // its time in its face, the Spaces around its top and Size beside it.
     LabelledKnob *preDelayKnob = nullptr, *decayKnob = nullptr, *sizeSatellite = nullptr, *characterKnob = nullptr,
-                 *toneMedium = nullptr, *distanceMedium = nullptr;
+                 *toneMedium = nullptr, *distanceMedium = nullptr, *mixKnob = nullptr;
     std::vector<std::pair<juce::Rectangle<int>, int>> spaceMarks;
     void mouseDown (const juce::MouseEvent& e) override;
     LabelledKnob& addKnobSized (const juce::String& parameterId, const juce::String& label, const juce::String& hint, float diameter);
