@@ -66,7 +66,7 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     playHits (host, 1.6);
     shot (host, "closed");
 
-    // The rings set: Shimmer Pitch on Shimmer, and Duck on Mix, which brings X, power and » over Mix.
+    // The rings set: Shimmer Pitch on Shimmer, and Duck on Mix, which lights the Duck & Gate tab over Mix.
     host.set (reverb1::parameters::shimmerId, 40.0f);
     host.set (reverb1::parameters::shimmerPitchId, 3.0f);
     host.set (reverb1::parameters::duckId, 35.0f);
@@ -112,10 +112,10 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     host.set (reverb1::parameters::duckId, 30.0f);
     host.set (reverb1::parameters::gateId, 1.0f);
     host.settle (200);
-    body.duckGateIcons().setOpen (true);
+    body.duckGateTab().setOpen (true);
     playHits (host, 1.2);
     shot (host, "duck-gate-open");
-    body.duckGateIcons().setOpen (false);
+    body.duckGateTab().setOpen (false);
 
     // The smallest window.
     constexpr auto window = reverb1::PluginProcessor::window;

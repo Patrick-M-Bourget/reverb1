@@ -176,7 +176,9 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     auto& wheel = body.decayWheel();
     CHECK (wheel.labelText() == "Decay");
     CHECK (wheel.valueText() == reverb1::decayReadout (reverb1::Settings {}.decaySeconds));
-    CHECK (wheel.knob().getDiameter() == staple::tokens::knob::wheel);
+    CHECK (wheel.knob().getDiameter() == staple::tokens::knob::refined::wheel);
+    CHECK (wheel.getLook() == staple::Knob::Look::refined);
+    CHECK (wheel.satellite()->getDiameter() == staple::tokens::knob::refined::satellite);
     REQUIRE (wheel.satellite() != nullptr);
     CHECK (wheel.satellite()->getTitle() == host.parameter (ids::sizeId).getName (64));
     REQUIRE (wheel.choiceDots() != nullptr);
@@ -184,17 +186,33 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK (wheel.choiceDots()->chosen() == static_cast<int> (reverb1::Space::hall));
     CHECK (wheel.choiceDots()->chosenName() == "Hall");
     CHECK (body.getLocalPoint (&wheel, juce::Point<int> (0, wheel.labelTop())).y == nameLine);
-    // It reaches up into the slab's bell, over the small knobs' row.
-    CHECK (wheel.getY() < staple::ControlSlab::contentArea (body.controlSlab().getBounds()).getY());
-    CHECK (body.visualizer().getBottom() > body.controlSlab().getY());
-    // Sync over Pre-delay; Shimmer Pitch on Shimmer's ring and Duck on Mix's.
-    CHECK (body.syncButton().getBottom() <= body.preDelayKnob().getBounds().getCentreY());
-    CHECK (std::abs (body.syncButton().getBounds().getCentreX() - body.preDelayKnob().getBounds().getCentreX()) <= 1);
+    // It rises into the strip's bulge, above the strip's line, and the display runs on behind the bulge.
+    const auto& controlStrip = body.controlStrip();
+    const int line = controlStrip.getY() + juce::roundToInt (controlStrip.bulgeHeight());
+    CHECK (body.getLocalArea (&wheel.knob(), wheel.knob().getLocalBounds()).getCentreY() - static_cast<int> (wheel.knob().getFaceRadius()) < line);
+    CHECK (body.visualizer().getBottom() == line);
+    CHECK (controlStrip.bulgeHeight() > 0.0f);
+    // Every knob refined, with a glyph; the rings hairlines.
+    for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::lowCutId, ids::widthId, ids::mixId })
+    {
+        CAPTURE (id);
+        CHECK (body.labelledKnob (id).knob().getLook() == staple::Knob::Look::refined);
+        CHECK (body.labelledKnob (id).knob().getGlyph().has_value());
+    }
+    CHECK (body.preDelayKnob().getLook() == staple::Knob::Look::refined);
+    CHECK (body.ring (ids::shimmerPitchId).getStyle() == staple::ParameterRing::Style::hairline);
+    CHECK (body.ring (ids::duckId).getStyle() == staple::ParameterRing::Style::hairline);
+    // Sync's tab over Pre-delay; Shimmer Pitch on Shimmer's ring and Duck on Mix's.
+    const auto syncTab = body.syncTab().getBounds();
+    CHECK (syncTab.getBottom() <= body.preDelayKnob().getY() + 10);
+    CHECK (std::abs (syncTab.getCentreX() - body.preDelayKnob().getBounds().getCentreX()) <= 1);
     CHECK (body.ring (ids::shimmerPitchId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::shimmerId).knob(), body.labelledKnob (ids::shimmerId).knob().getLocalBounds()));
     CHECK (body.ring (ids::duckId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::mixId).knob(), body.labelledKnob (ids::mixId).knob().getLocalBounds()));
     CHECK (staple::helpAt (&body.ring (ids::duckId)).text.endsWith ("dip the space while you play"));
-    // Nothing of Duck & Gate shows until it does something.
-    CHECK_FALSE (body.duckGateIcons().isVisible());
+    // Duck & Gate's tab over Mix, unlit until it does something; its card closed.
+    CHECK (body.duckGateTab().isVisible());
+    CHECK_FALSE (body.duckGateTab().isLit());
+    CHECK (body.duckGateTab().getY() == syncTab.getY());
     CHECK_FALSE (body.duckGatePanel().isVisible());
 }
 
@@ -213,7 +231,7 @@ TEST_CASE ("No Advanced: the footer holds Global Bypass, the Output readout and 
     CHECK (footer.outputReadout().getRight() <= footer.uiScaleMenu().getX());
     CHECK (host.findAll<plugkit::ui::FooterSelector>().empty());
 
-    // At the smallest window, and the default, every strip control sits on the slab, inside the body.
+    // At the smallest window, and the default, every strip control sits on the strip, inside the body.
     constexpr auto window = reverb1::PluginProcessor::window;
     for (const auto size : { window.minimum, window.defaultSize })
     {
@@ -221,7 +239,7 @@ TEST_CASE ("No Advanced: the footer holds Global Bypass, the Output readout and 
         host.editor->setSize (size.x, size.y);
         host.settle();
         auto& body = bodyOf (host);
-        const auto slab = body.controlSlab().getBounds();
+        const auto slab = body.controlStrip().getBounds();
         CHECK (body.getLocalBounds().contains (slab));
         for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::lowCutId, ids::widthId, ids::mixId })
         {
@@ -292,31 +310,33 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     CHECK (dots.chosen() == static_cast<int> (reverb1::Space::hall));
 }
 
-TEST_CASE ("X, power and open over Mix show while Duck is up or the Gate is on; X puts both back as one undo step; power bypasses them")
+TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is on; X in its card puts both back as one undo step; power bypasses them")
 {
     Editor host;
     auto& body = bodyOf (host);
-    auto& icons = body.duckGateIcons();
+    auto& icons = body.duckGateTab();
     host.settle();
-    CHECK_FALSE (icons.isVisible());
+    CHECK_FALSE (icons.isLit());
     host.set (ids::duckId, 40.0f);
     host.settle (300);
-    CHECK (icons.isVisible());
+    CHECK (icons.isLit());
     // Over Mix, clear of Duck's ring.
     const auto mixFace = body.getLocalArea (&body.labelledKnob (ids::mixId).knob(), body.labelledKnob (ids::mixId).knob().getLocalBounds());
-    CHECK (std::abs (icons.getBounds().getCentreX() - mixFace.getCentreX()) <= 1);
+    CHECK (icons.getBounds().getX() <= mixFace.getCentreX());
+    CHECK (icons.getBounds().getRight() >= mixFace.getCentreX());
     CHECK (icons.getBottom() <= mixFace.getCentreY() - static_cast<int> (body.labelledKnob (ids::mixId).knob().getFaceRadius()));
     host.set (ids::duckId, 0.0f);
     host.set (ids::gateId, 1.0f);
     host.settle (300);
-    CHECK (icons.isVisible());
+    CHECK (icons.isLit());
+    CHECK (body.duckGatePanel().isParentOf (&body.clearButton()));
 
     // Power: Duck & Gate Bypass, keeping the settings.
-    icons.powerButton().setToggleState (true, juce::sendNotificationSync);
+    icons.powerButton()->setToggleState (true, juce::sendNotificationSync);
     host.settle();
     CHECK (host.processor.heldSettings().duckGateBypass);
     CHECK (host.processor.heldSettings().gateOn);
-    icons.powerButton().setToggleState (false, juce::sendNotificationSync);
+    icons.powerButton()->setToggleState (false, juce::sendNotificationSync);
     host.settle();
     CHECK_FALSE (host.processor.heldSettings().duckGateBypass);
 
@@ -325,12 +345,12 @@ TEST_CASE ("X, power and open over Mix show while Duck is up or the Gate is on; 
     host.settle();
     auto& history = host.processor.session().editHistory();
     const int steps = history.undoSteps();
-    icons.clearButton().onClick();
+    body.clearButton().onClick();
     host.settle (300);
     CHECK (host.processor.heldSettings().duck == 0.0);
     CHECK_FALSE (host.processor.heldSettings().gateOn);
     CHECK (history.undoSteps() == steps + 1);
-    CHECK_FALSE (icons.isVisible());
+    CHECK_FALSE (icons.isLit());
     history.undo();
     host.settle();
     CHECK (host.processor.heldSettings().gateOn);
@@ -343,14 +363,14 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     auto& body = bodyOf (host);
     host.set (ids::gateId, 1.0f);
     host.settle (300);
-    auto& icons = body.duckGateIcons();
+    auto& icons = body.duckGateTab();
     auto& card = body.duckGatePanel();
     icons.setOpen (true);
     host.settle();
     REQUIRE (card.isCard());
     CHECK (card.isShowing());
     CHECK (host.processor.duckGateOpen());
-    // Above Mix's icons, over the display, the strip no wider for it.
+    // Above Mix's tab, over the display, the strip no wider for it.
     CHECK (card.getBottom() <= icons.getY());
     CHECK (body.visualizer().getBounds().contains (card.getBounds()));
     CHECK (card.knobs() == staple::SlideOutPanel::Knobs::oneWithRing);
@@ -373,14 +393,14 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     reopen (host);
     host.settle (200);
     CHECK (bodyOf (host).duckGatePanel().isCard());
-    CHECK (bodyOf (host).duckGateIcons().isOpen());
+    CHECK (bodyOf (host).duckGateTab().isOpen());
     // Escape closes it.
     CHECK (bodyOf (host).duckGatePanel().keyWhileCard (juce::KeyPress (juce::KeyPress::escapeKey)));
     CHECK_FALSE (host.processor.duckGateOpen());
     CHECK_FALSE (harness::savedXml (host.processor)->toString().contains ("advanced"));
 }
 
-TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left to right, each knob's icons before it and its ring after it")
+TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left to right, each knob's tab before it and its ring after it")
 {
     Editor host;
     auto& body = bodyOf (host);
@@ -389,7 +409,8 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
     juce::KeyboardFocusTraverser traverser;
     const auto all = traverser.getAllComponents (host.editor.get());
     const auto at = [&all] (juce::Component* c) { return std::find (all.begin(), all.end(), c) - all.begin(); };
-    const std::vector<juce::Component*> order { &body.freezeButton(),
+    const std::vector<juce::Component*> order { &body.viewSelector(),
+                                                &body.freezeButton(),
                                                 &body.syncButton(),
                                                 &body.preDelayKnob(),
                                                 &body.labelledKnob (ids::characterId).knob(),
@@ -402,7 +423,7 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
                                                 &body.labelledKnob (ids::toneId).knob(),
                                                 &body.labelledKnob (ids::lowCutId).knob(),
                                                 &body.labelledKnob (ids::widthId).knob(),
-                                                &body.duckGateIcons().openButton(),
+                                                body.duckGateTab().openButton(),
                                                 &body.labelledKnob (ids::mixId).knob(),
                                                 &body.ring (ids::duckId) };
     for (size_t i = 0; i + 1 < order.size(); ++i)
@@ -541,7 +562,7 @@ TEST_CASE ("The Gate's fader shows the key's level: the input, or the Sidechain 
 {
     Editor host;
     auto& body = bodyOf (host);
-    body.duckGateIcons().setOpen (true);
+    body.duckGateTab().setOpen (true);
     host.set (ids::gateId, 1.0f);
     playHits (host, 0.6);
     auto& fader = body.duckGatePanel().threshold();
@@ -983,11 +1004,11 @@ TEST_CASE ("The editor's snapshots: Tail, a Plate in Tail, Room on a Hall and a 
     writeShot (host, "gate-on-tail");
     // The Duck & Gate panel close up, at 2x, with Gate Threshold at -30 dB over the key's level.
     {
-        body.duckGateIcons().setOpen (true);
+        body.duckGateTab().setOpen (true);
         playHits (host, 0.6);
         auto& panel = body.duckGatePanel();
         harness::writeSnapshot (*host.editor, "key-gate", host.editor->getLocalArea (&panel, panel.getLocalBounds().expanded (12)), 2.0f);
-        body.duckGateIcons().setOpen (false);
+        body.duckGateTab().setOpen (false);
     }
 
     // Duck on a Hall in Tail: Duck 60%, the Gate off.
