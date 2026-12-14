@@ -15,6 +15,7 @@ add_executable(reverb1_engine_tests
     engine/NonFiniteInputTest.cpp
     engine/OutputGainTest.cpp
     engine/RealtimeSafetyTest.cpp
+    engine/SpaceMorphTest.cpp
     engine/ReverbTest.cpp
     engine/TailAndLatencyTest.cpp
 )

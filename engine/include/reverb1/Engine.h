@@ -190,6 +190,7 @@ private:
     plugkit::dynamics::GateStage wetGate;
     // The Space and Size last handed to the tank, which works its lines' lengths out again only when either changes.
     Space shapedSpace = Space::hall;
+    double shapedMorph = 0.0;
     double shapedSize = 0.0;
 
     // A piece's buffers: the dry input kept as the Input key, the wet signal, the early reflections and the tank's

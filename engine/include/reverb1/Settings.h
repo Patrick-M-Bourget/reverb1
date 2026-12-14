@@ -86,6 +86,9 @@ inline constexpr double infiniteDecay = std::numeric_limits<double>::infinity();
 struct Settings
 {
     Space space = Space::hall;
+    // A stepless Space (Pro-R 2's Space knob): how far from space toward the next (Room, Chamber, Hall, Plate), 0 to 1,
+    // the voicing in between (voicing (space, morph)). 0 is space itself; Plate has no next, so it stays 0 there.
+    double spaceMorph = 0.0;
     // The mid band's RT60 in seconds (parameterRanges::decaySeconds), or infiniteDecay.
     double decaySeconds = 2.4;
     // Pre-delay: with Sync on its Note Value's length at the host's tempo, else preDelayMs.
@@ -166,8 +169,15 @@ struct SpaceVoicing
     double diffuserScale;                            // the Diffuser's stage lengths at Size 100%, against plugkit's own
     double modulationScale;                          // the share of the deepest modulation that Modulation 100% gives
     double modulationHz;                             // the tank's first line's modulation rate
+    // Between two Spaces, the next one's reflections blended in at blendWeight (EarlyReflections::setBlend).
+    plugkit::ReflectionPattern blendToward = plugkit::ReflectionPattern::None;
+    double blendWeight = 0.0;
 };
 SpaceVoicing voicing (Space space);
+// Morph of the way from space to the next Space: the lines' lengths in between on a log scale (as heard), the
+// Diffuser's scale and the modulation's in between evenly, and the two Spaces' reflections blended. At morph 0 exactly
+// voicing (space); at Plate, or morph 0, no blend.
+SpaceVoicing voicing (Space space, double morph);
 
 // What Character sets inside the reverb (Pro-R 2's Character, as a macro): the tank's and the Diffuser's modulation, as a
 // share of the deepest (Modulation), the Diffuser's Diffusion, and a gain on the early reflections in dB. On one
