@@ -430,13 +430,14 @@ void Body::resized()
     const int y = content.getY();
     const auto [lefts, fit] = spread (mainGroups, y, mainRow, 6);
     const auto w = [fit] (int natural) { return static_cast<int> (std::floor (natural * fit)); };
-    const auto caption = [&] (const juce::String& name, int x) { words.push_back ({ name, { x + 6, y, 200, captionHeight }, Words::Kind::caption }); };
     const int knobTop = y + (mainRow - smallRow);
 
     // Decay, Pre-delay and Mix in the HeroRow, their names on the row's name line.
     int x = lefts[0];
     heroRow.setBounds (x, y + mainRow - heroHeight, w (mainGroups[0]), heroHeight);
-    caption ("Color", x = lefts[1]);
+    // No caption over Tone, Distance and Shimmer: the hairline between them and the heroes groups them, as eq1's panel
+    // does with no headers.
+    x = lefts[1];
     for (auto* k : { toneKnob, distanceKnob, shimmerKnob })
     {
         k->setBounds (x, knobTop, w (layout::controlColumn), smallRow);

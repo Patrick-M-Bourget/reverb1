@@ -83,6 +83,15 @@ public:
     // The ring on a knob that sets the host parameter with this ID (Width on Mix, Low Cut on Tone, Shimmer Pitch on
     // Shimmer, Diffusion on Size).
     staple::ParameterRing& ring (const juce::String& parameterId);
+    // The group captions the body draws, as laid out (the advanced row's only: the main row has none).
+    juce::StringArray captions() const
+    {
+        juce::StringArray names;
+        for (const auto& w : words)
+            if (w.kind == Words::Kind::caption)
+                names.add (w.text);
+        return names;
+    }
     // The ID of the host parameter the Pre-delay knob sets now: its Note Value while Sync is on, else Pre-delay.
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
     staple::IconButton& syncButton() { return sync; }
