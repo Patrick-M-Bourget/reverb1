@@ -104,6 +104,18 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     tone.mouseExit (harness::mouseEvent (tone, at, {}, at));
     editor.helpStrip().showHelpOf (nullptr);
 
+    // Duck & Gate open beside Mix, Duck up and the Gate on, in Tail, and with the advanced row open.
+    host.set (reverb1::parameters::duckId, 30.0f);
+    host.set (reverb1::parameters::gateId, 1.0f);
+    body.mainRow().showPanel (body.mixControl(), true, false);
+    playHits (host, 1.2);
+    shot (host, "duck-gate-open");
+    body.setExpanded (true);
+    playHits (host, 1.2);
+    shot (host, "duck-gate-open-advanced");
+    body.setExpanded (false);
+    body.mainRow().showPanel (body.mixControl(), false, false);
+
     editor.footer().outputReadout().onClick();
     playHits (host, 0.6);
     shot (host, "output-popover");

@@ -125,6 +125,10 @@ public:
     void setView (View v) { heldView.store (v); }
     bool expandedView() const { return expanded.load(); }
     void setExpandedView (bool on) { expanded.store (on); }
+    // Whether the Duck & Gate panel beside Mix is open: held here so it stays while the editor closes and opens again,
+    // and nothing more (no parameter, no Preset, not saved with the session).
+    bool duckGateOpen() const { return duckGatePanel.load(); }
+    void setDuckGateOpen (bool open) { duckGatePanel.store (open); }
 
 private:
     void play (juce::AudioBuffer<float>& buffer, bool hostBypassed);
@@ -146,6 +150,7 @@ private:
     plugkit::ui::ClipLights clipLights;
     std::atomic<View> heldView { View::tail };
     std::atomic<bool> expanded { false };
+    std::atomic<bool> duckGatePanel { false };
     // A copy of the Sidechain's samples, for a mono track, whose second output channel the host's buffer shares with
     // the Sidechain's first input channel.
     juce::AudioBuffer<float> sidechainCopy;

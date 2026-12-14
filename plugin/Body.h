@@ -1,22 +1,25 @@
 #pragma once
 
 // reverb1's editor body, laid out as delay1's and gate1's are: the visualizer (Visualizer.h) fills the top, with plugkit's
-// Key meter (Gate Threshold's red line on it while the Gate is on) and Output Meter at its right, sharing one dB scale,
+// Output Meter at its right,
 // and the controls sit on one slab in eq1's floating shape: a bell slab centred on the bottom, as wide as its rows,
 // with the visualizer running on behind it and no outline round it (plugkit's ControlSlab::floatingBounds; Pat, Dec 13).
 //
-// Up front, in three groups, each keeping its knobs' columns:
-// Decay, Pre-delay (with its Sync button right of its name) and Mix as large knobs; Color, with Tone, Distance and
-// Shimmer; and Duck & Gate, with Duck and the Gate's knob, Gate Threshold, with its on switch. Every knob has its name
+// Up front, in two groups, each keeping its knobs' columns:
+// Decay, Pre-delay (with its Sync button on the caption line over it) and Mix as large knobs in plugkit's HeroRow; and
+// Color, with Tone, Distance and Shimmer. Duck & Gate is eq1's slide-out panel on Mix (plugkit's SlideOutPanel), as
+// delay1's: a » beside Mix's name opens it, lit while Duck is up or the Gate is on; in it the Gate's threshold fader
+// over the key's level, the Gate's on switch, the Key choice, and Duck and Gate Release. Closed by default; the
+// processor remembers whether it is open while the editor closes and opens again. Every knob has its name
 // under it, as eq1's: its value shows while the pointer is over it or it is dragged (plugkit's Knob Readout, where a
 // double-click types one), and its short plain hint, what it does, in the help strip under the footer. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
-// compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space and
-// Key (Key Source) are the footer's selectors.
+// compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space is
+// the footer's selector.
 //
 // The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size, Low Cut,
-// Diffusion, Width); Tail (Low Decay, High Decay, Modulation, Shimmer Pitch); and the Gate's Hold and Release. The slab
+// Diffusion, Width); Tail (Low Decay, High Decay, Modulation, Shimmer Pitch); and the Gate's Hold. The slab
 // grows up over the visualizer for it, and wider only as far as that row needs. What Duck and the Gate listen to is the
-// Key selector's help. Whether it is open, and which view the visualizer shows (the Tail, Room and
+// Key choice in their panel. Whether it is open, and which view the visualizer shows (the Tail, Room and
 // Field switch in its top-left corner), the processor holds and saves with the session, in no Preset or A/B side and
 // no undo step.
 
@@ -24,10 +27,12 @@
 #include "PluginProcessor.h"
 #include "Visualizer.h"
 #include "plugkit/ui/EditorTick.h"
-#include "plugkit/ui/KeyMeter.h"
 #include "plugkit/ui/MeterLabel.h"
 #include "plugkit/ui/OutputMeter.h"
+#include "plugkit/ui/staple/controls/ChoiceChip.h"
+#include "plugkit/ui/staple/controls/HeroRow.h"
 #include "plugkit/ui/staple/controls/IconButton.h"
+#include "plugkit/ui/staple/controls/SlideOutPanel.h"
 #include "plugkit/ui/staple/controls/Knob.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -58,7 +63,6 @@ public:
     void setView (PluginProcessor::View view);
 
     Visualizer& visualizer() { return picture; }
-    plugkit::ui::KeyMeter& keyMeter() { return key; }
     plugkit::ui::OutputMeter& outputMeter() { return output; }
     ControlSlab& controlSlab() { return slab; }
     SegmentedSwitch& viewSwitch() { return picture.viewSwitch(); }
@@ -66,6 +70,10 @@ public:
     HeroControl& decayControl() { return decayHero; }
     HeroControl& preDelayControl() { return preDelayHero; }
     HeroControl& mixControl() { return mixHero; }
+    // Decay, Pre-delay and Mix, with the Duck & Gate panel on Mix.
+    staple::HeroRow& mainRow() { return heroRow; }
+    staple::SlideOutPanel& duckGatePanel() { return duckGate; }
+    staple::ChoiceChip& keyChoice() { return keyChip; }
     // The small knob on the host parameter with this ID (Tone, Distance, Shimmer, Duck, Gate Threshold, Size, Low Cut,
     // Diffusion, Width, Low Decay, High Decay, Modulation, Gate Hold, Gate Release).
     LabelledKnob& labelledKnob (const juce::String& parameterId);
@@ -81,15 +89,14 @@ public:
     // carries the shared dB scale) and the Output meter beside it, Shimmer Pitch's column, Sync's small pill on
     // Pre-delay's name line, and the Gate's on switch beside its name: an icon button in a panel (plugkit's Buttons
     // README), as gate1's and delay1's, and how far right of the Gate knob's centre it sits.
-    static constexpr int gateColumn = 96, keyMeterWidth = staple::tokens::layout::meterWidth, outputMeterWidth = staple::tokens::layout::meterWidth,
-                         shimmerPitchWidth = 160, syncWidth = 52,
-                         syncHeight = 22, gateButtonSize = 24, gateButtonOffset = 32;
+    static constexpr int outputMeterWidth = staple::tokens::layout::meterWidth, shimmerPitchWidth = 160, syncWidth = 52,
+                         syncHeight = 22;
 
 private:
     // Follows the processor: the level feed into the visualizer and the Key meter, the Pre-delay knob's parameter, the readings and what
     // is greyed, the view and the advanced row a restored session sets, and the state light.
     void tick (double seconds) override;
-    bool isActive() const override { return picture.isMoving() || key.isMoving(); }
+    bool isActive() const override { return picture.isMoving(); }
     LabelledKnob& addKnob (const juce::String& parameterId, const juce::String& label, const juce::String& hint);
     juce::RangedAudioParameter& parameter (const juce::String& id);
     // Attaches the Pre-delay knob to the parameter it sets now, if that changed.
@@ -97,8 +104,6 @@ private:
 
     PluginProcessor& processor;
     Visualizer picture;
-    plugkit::ui::KeyMeter key;
-    plugkit::ui::MeterLabel keyLabel { "Key" };
     plugkit::ui::OutputMeter output;
     plugkit::ui::MeterLabel outputLabel { "Out" };
     ControlSlab slab;
@@ -111,13 +116,20 @@ private:
     PillButton freeze { "Freeze", staple::tokens::colour::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
+    staple::HeroRow heroRow;
+    staple::SlideOutPanel duckGate;
+    staple::ChoiceChip keyChip;
+    std::unique_ptr<staple::ThresholdAttachment> gateThresholdAttachment;
+    std::unique_ptr<juce::SliderParameterAttachment> duckAttachment, releaseAttachment;
+    // The key's level as last read, for the Gate's fader.
+    double keyDb = plugkit::levelFloorDb;
     // Shimmer Pitch's switch reads the intervals as the mockups do ("+12"), its parameter's names carrying "st".
     SegmentedSwitch shimmerPitch;
     std::unique_ptr<juce::ParameterAttachment> shimmerPitchAttachment;
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
-    LabelledKnob *toneKnob = nullptr, *distanceKnob = nullptr, *shimmerKnob = nullptr, *duckKnob = nullptr, *gateKnob = nullptr;
+    LabelledKnob *toneKnob = nullptr, *distanceKnob = nullptr, *shimmerKnob = nullptr;
     LabelledKnob *sizeKnob = nullptr, *lowCutKnob = nullptr, *diffusionKnob = nullptr, *widthKnob = nullptr;
-    LabelledKnob *lowDecayKnob = nullptr, *highDecayKnob = nullptr, *modulationKnob = nullptr, *holdKnob = nullptr, *releaseKnob = nullptr;
+    LabelledKnob *lowDecayKnob = nullptr, *highDecayKnob = nullptr, *modulationKnob = nullptr, *holdKnob = nullptr;
 
     // The captions and words the body draws over the slab, each in its area: an amber group caption, a control's
     // label (as a knob's) or a grey hint.
