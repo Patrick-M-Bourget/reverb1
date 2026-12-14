@@ -25,12 +25,11 @@ Footer::Footer (PluginProcessor& p)
     : plugkit::ui::EditorTick::Client (static_cast<juce::Component&> (*this)),
       processor (p),
       bypass (p.parameterState(), parameters::globalBypassId),
-      space (*p.parameterState().getParameter (parameters::spaceId), p.session().editHistory(), "Space"),
       popover (p, p.parameterState(), outputPopoverOptions()),
       uiScale (p.session())
 {
     setName ("Footer");
-    // "Bypassed" fades in beside the power button, and the selectors move over to make room for it.
+    // "Bypassed" fades in beside the power button.
     bypass.onChange = [this] (bool) {
         tick (0.0);
         resized();
@@ -41,9 +40,8 @@ Footer::Footer (PluginProcessor& p)
     output.outputGain().onValueChange = [this] { tick (0.0); };
     popover.attachTo (output, *this);
     int order = 0;
-    for (juce::Component* child : { static_cast<juce::Component*> (&bypass), static_cast<juce::Component*> (&space),
-                                    static_cast<juce::Component*> (&advanced),
-                                    static_cast<juce::Component*> (&output), static_cast<juce::Component*> (&uiScale) })
+    for (juce::Component* child : { static_cast<juce::Component*> (&bypass), static_cast<juce::Component*> (&output),
+                                    static_cast<juce::Component*> (&uiScale) })
     {
         addAndMakeVisible (*child);
         child->setExplicitFocusOrder (++order);
@@ -75,14 +73,6 @@ void Footer::resized()
     uiScale.setBounds (row.removeFromRight (footer::itemHeight));
     row.removeFromRight (footer::gap);
     output.setBounds (row.removeFromRight (std::max (footer::outputWidth, output.getIdealWidth())));
-    row.removeFromRight (footer::gap);
-    advanced.setBounds (row.removeFromRight (advanced.getIdealWidth()));
-    row.removeFromRight (footer::gap);
-    for (auto* selector : { &space })
-    {
-        selector->setBounds (row.removeFromLeft (std::min (row.getWidth(), selector->getIdealWidth())));
-        row.removeFromLeft (footer::gap);
-    }
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -91,11 +81,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     content().addAndMakeVisible (bodyComponent);
     bodyComponent.setExplicitFocusOrder (firstFocusOrder);
     footerComponent.uiScaleMenu().onPicked = [this] (int) { applyUiScale(); };
-    // The footer's Advanced opens and closes the body's advanced row, and shows it open or closed as the body does,
-    // a restored session included.
-    footerComponent.advancedToggle().onToggle = [this] (bool open) { bodyComponent.setExpanded (open); };
-    bodyComponent.onExpandedChange = [this] (bool expanded) { footerComponent.advancedToggle().setOpen (expanded); };
-    footerComponent.advancedToggle().setOpen (bodyComponent.isExpanded());
     open (footerComponent);
 }
 

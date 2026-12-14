@@ -25,8 +25,7 @@ namespace reverb1
 // test's processor derives from it only to keep its per-user settings and User Presets in a folder of its own.
 //
 // The editor reads its level feed through it: the Output Meter the Output Level and Clip Lights, and the visualizer the
-// input's, the tail's and the key's peaks (readLevels). It also holds the editor's own view (Tail, Room or Field, and
-// whether the advanced row is open), saved with the session but in no Preset or A/B side, and no undo step.
+// input's, the tail's and the key's peaks (readLevels). It also holds the editor's own view (Tail, Room or Field), saved with the session but in no Preset or A/B side, and no undo step.
 class PluginProcessor : public juce::AudioProcessor, public plugkit::ui::OutputLevelSource
 {
 public:
@@ -118,14 +117,12 @@ public:
         room,
         field
     };
-    // The view the editor shows, and whether it shows its advanced row (the footer's Advanced). Held here so they stay while
-    // the editor closes and opens again, and saved with the session: in no Preset or A/B side, and no undo step. A
-    // restored session sets them, from any thread; the editor follows them on its tick.
+    // The view the editor shows. Held here so it stays while the editor closes and opens again, and saved with the
+    // session: in no Preset or A/B side, and no undo step. A restored session sets it, from any thread; the editor follows
+    // it on its tick.
     View view() const { return heldView.load(); }
     void setView (View v) { heldView.store (v); }
-    bool expandedView() const { return expanded.load(); }
-    void setExpandedView (bool on) { expanded.store (on); }
-    // Whether the Duck & Gate panel beside Mix is open: held here so it stays while the editor closes and opens again,
+    // Whether the Duck & Gate card over Mix is open: held here so it stays while the editor closes and opens again,
     // and nothing more (no parameter, no Preset, not saved with the session).
     bool duckGateOpen() const { return duckGatePanel.load(); }
     void setDuckGateOpen (bool open) { duckGatePanel.store (open); }
@@ -149,7 +146,6 @@ private:
     std::array<plugkit::OutputLevelTap, plugkit::ui::ClipLights::numChannels> outputLevels;
     plugkit::ui::ClipLights clipLights;
     std::atomic<View> heldView { View::tail };
-    std::atomic<bool> expanded { false };
     std::atomic<bool> duckGatePanel { false };
     // A copy of the Sidechain's samples, for a mono track, whose second output channel the host's buffer shares with
     // the Sidechain's first input channel.

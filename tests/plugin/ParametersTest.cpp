@@ -38,7 +38,7 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
                                             "gate",       "gate_threshold", "size",           "low_cut",
                                             "low_decay",  "high_decay", "character",     "width",
-                                            "shimmer_pitch", "gate_hold", "gate_release", "key_source",    "output_gain",
+                                            "shimmer_pitch", "gate_hold", "gate_release", "key_source", "duck_gate_bypass",    "output_gain",
                                             "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
     std::set<juce::String> ids;
     for (auto* p : processor.getParameters())

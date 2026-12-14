@@ -4,9 +4,7 @@
 #include "PluginProcessor.h"
 #include "plugkit/ui/EditorShell.h"
 #include "plugkit/ui/EditorTick.h"
-#include "plugkit/ui/FooterAdvanced.h"
 #include "plugkit/ui/FooterBypass.h"
-#include "plugkit/ui/FooterSelector.h"
 #include "plugkit/ui/OutputPopover.h"
 #include "plugkit/ui/OutputReadout.h"
 #include "plugkit/ui/UiScaleMenu.h"
@@ -19,9 +17,7 @@ namespace reverb1
 {
 
 // The footer along the editor's bottom, as every plugin's in the suite, laid out with staple::tokens::footer: Global
-// Bypass at the far left (plugkit-ui's FooterBypass), then the selectors in eq1's look (FooterSelector): Space ("Hall";
-// a pick sets the Space alone, moving no knob). Key (Key Source) is in the body's Duck & Gate panel. At the right, Advanced (plugkit-ui's
-// FooterAdvanced), which opens and closes the body's advanced row, then the Output readout, draggable as Output Gain,
+// Bypass at the far left (plugkit-ui's FooterBypass); at the right the Output readout, draggable as Output Gain,
 // which opens eq1's output popover (plugkit-ui's OutputPopover: Output Gain, Pan Mode, Output Pan, Phase Invert and
 // Auto Gain), and the UI Scale menu. It reads the processor on the editor's tick.
 class Footer final : public juce::Component, private plugkit::ui::EditorTick::Client
@@ -32,8 +28,6 @@ public:
     void resized() override;
 
     plugkit::ui::FooterBypass& globalBypass() { return bypass; }
-    plugkit::ui::FooterSelector& spaceSelector() { return space; }
-    plugkit::ui::FooterAdvanced& advancedToggle() { return advanced; }
     plugkit::ui::OutputReadout& outputReadout() { return output; }
     plugkit::ui::OutputPopover& outputPopover() { return popover; }
     plugkit::ui::UiScaleMenu& uiScaleMenu() { return uiScale; }
@@ -43,8 +37,6 @@ private:
 
     PluginProcessor& processor;
     plugkit::ui::FooterBypass bypass;
-    plugkit::ui::FooterSelector space;
-    plugkit::ui::FooterAdvanced advanced;
     plugkit::ui::OutputReadout output;
     std::unique_ptr<juce::SliderParameterAttachment> outputGainAttachment;
     plugkit::ui::OutputPopover popover;
