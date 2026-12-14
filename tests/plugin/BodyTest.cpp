@@ -360,11 +360,43 @@ TEST_CASE ("The Pre-delay knob sets the Note Value while Sync is on, the time in
     knob.setValue (knob.getMinimum(), juce::sendNotificationSync);
     CHECK (juce::roundToInt (host.value (ids::preDelayNoteId)) == 0);
 
+    // A note typed in, as plugkit's ParseValue reads one: plain, dotted, triplet, or a bare "d" or "t" for the note now.
+    // Each is one undo step.
+    const auto typed = [&] (const char* text) {
+        const int steps = host.processor.session().editHistory().undoSteps();
+        CHECK (knob.commitTypedText (text));
+        CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+        host.settle();
+        return host.processor.heldSettings().preDelayNote;
+    };
+    using plugkit::NoteFeel, plugkit::NoteLength;
+    CHECK (typed ("1/8") == plugkit::NoteValue { NoteLength::eighth, NoteFeel::straight });
+    CHECK (body.preDelayControl().valueText() == "1/8");
+    CHECK (typed ("1/4d") == plugkit::NoteValue { NoteLength::quarter, NoteFeel::dotted });
+    CHECK (typed ("1/16t") == plugkit::NoteValue { NoteLength::sixteenth, NoteFeel::triplet });
+    CHECK (typed ("d") == plugkit::NoteValue { NoteLength::sixteenth, NoteFeel::dotted });
+    CHECK (typed ("3/16") == plugkit::NoteValue { NoteLength::eighth, NoteFeel::dotted });
+    // A note past reverb1's list (1/64 to 1/2) is held to its end.
+    CHECK (typed ("1/1") == plugkit::noteValueAt (reverb1::noteValueCount - 1, reverb1::noteValueCount));
+
     host.set (ids::preDelaySyncId, 0.0f);
     host.set (ids::preDelayId, 45.0f);
     host.settleUntil ([&] { return body.preDelayControl().valueText() == "45 ms"; });
     CHECK (body.preDelayParameterId() == ids::preDelayId);
     CHECK (body.preDelayControl().valueText() == "45 ms");
+}
+
+TEST_CASE ("Typed values take plugkit's shortcuts: a k for thousands on Tone, a % on Mix")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    host.settle();
+    auto& tone = host.showing<staple::Knob> ("Tone");
+    CHECK (tone.commitTypedText ("4.5k"));
+    CHECK_THAT (host.value (ids::toneId), WithinAbs (4500.0, 1.0));
+    auto& mix = body.mixControl().knob();
+    CHECK (mix.commitTypedText ("40%"));
+    CHECK_THAT (host.value (ids::mixId), WithinAbs (40.0, 1.0e-3));
 }
 
 TEST_CASE ("The footer's Space selector picks the Space, one undo step; a Space moves no knob")
@@ -908,6 +940,22 @@ TEST_CASE ("In Field, dragging the first reflection farther lengthens Pre-delay,
     const auto left = picture.widthArrow (false);
     drag (picture, left, left.translated (-throw_ / 6.0f, 0.0f));
     CHECK_THAT (host.value (ids::widthId), WithinAbs (75.0, 1.5));
+}
+
+TEST_CASE ("The view's hints (L and R, your input) show only while the pointer is over it")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    juce::Point<int> pointer { -10000, -10000 };
+    picture.pointerOnScreen = [&pointer] { return pointer; };
+    host.settle (60);
+    CHECK (picture.hintAlpha() < 0.01f);
+    pointer = picture.getScreenBounds().getCentre();
+    host.settleUntil ([&] { return picture.hintAlpha() > 0.99f; });
+    CHECK (picture.hintAlpha() > 0.99f);
+    pointer = { -10000, -10000 };
+    host.settleUntil ([&] { return picture.hintAlpha() < 0.01f; });
+    CHECK (picture.hintAlpha() < 0.01f);
 }
 
 TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and lights the Freeze button")
