@@ -142,7 +142,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     auto& body = bodyOf (host);
     host.settle();
     const std::pair<const char*, const char*> strip[] = { { ids::characterId, "Clean to lively to chorus" }, { ids::shimmerId, "Rising octaves" },
-                                                          { ids::distanceId, "Near to far" },  { ids::toneId, "Dark to bright" },
+                                                          { ids::distanceId, "Near to far" },  { ids::toneId, "Dark to bright; darker highs also die sooner" },
                                                           { ids::lowCutId, "Thin the space" }, { ids::widthId, "Stereo size" },
                                                           { ids::mixId, "How much space you hear" } };
     int lastX = body.preDelayKnob().getBounds().getCentreX();
@@ -637,14 +637,16 @@ TEST_CASE ("In Tail, the LOWS and HIGHS handles stretch their bands sideways: Lo
     CHECK_THAT (host.value (ids::lowDecayId), WithinAbs (3.88 / 2.4, 0.02));
     CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
 
-    // High Decay x0.6: the highs ring 1.44 s, their handle 0.35 of the way along.
+    // High Decay x0.6 with Tone at 7 kHz (its factor about 0.82): the highs ring 2.4 s x 0.6 x the factor, their handle
+    // 0.35 of the way along; 0.2 s left of it they ring 0.2 / 0.35 s less, which is High Decay over the factor.
     settleSpan (host);
     const auto highs = picture.highDecayPoint();
     CHECK (highs.y > picture.plotArea().getCentreY());
     CHECK (picture.hitTest (juce::roundToInt (highs.x), juce::roundToInt (highs.y)));
     steps = host.processor.session().editHistory().undoSteps();
-    drag (picture, highs, highs.translated (-perSecond * 0.2f, 0.0f)); // 0.504 s to 0.304 s: the highs ring 0.869 s
-    CHECK_THAT (host.value (ids::highDecayId), WithinAbs (0.869 / 2.4, 0.02));
+    drag (picture, highs, highs.translated (-perSecond * 0.2f, 0.0f));
+    const double brightness = reverb1::brightnessDecayFactor (7000.0);
+    CHECK_THAT (host.value (ids::highDecayId), WithinAbs ((2.4 * 0.6 * brightness - 0.2 / 0.35) / (2.4 * brightness), 0.02));
     CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
 
     // Each stops at its range, and a double-click sets it back to its default.

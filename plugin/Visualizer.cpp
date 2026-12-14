@@ -182,9 +182,9 @@ Visualizer::Visualizer (PluginProcessor& p)
           return plugkit::ui::FieldFloor::widthDraggedBy (from, pixels, fine, true, { range.start, range.end }, plotArea().getWidth() * 0.35f);
       })),
       lowDecayHandle (addHandle (lowDecay, "Low Decay", Handle::Axis::horizontal,
-                                 [this] (double from, float pixels, bool fine) { return bandDraggedBy (lowDecay, lowsAt, from, pixels, fine); })),
+                                 [this] (double from, float pixels, bool fine) { return bandDraggedBy (lowDecay, lowsAt, 1.0, from, pixels, fine); })),
       highDecayHandle (addHandle (highDecay, "High Decay", Handle::Axis::horizontal,
-                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, from, pixels, fine); }))
+                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, brightnessDecayFactor (settings.toneHz), from, pixels, fine); }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -511,14 +511,16 @@ juce::Point<float> Visualizer::bandPoint (double rt60, double share, float scale
 
 juce::Point<float> Visualizer::lowDecayPoint() const { return bandPoint (shownDecay() * settings.lowDecay, lowsAt, 1.0f); }
 
-juce::Point<float> Visualizer::highDecayPoint() const { return bandPoint (shownDecay() * settings.highDecay, highsAt, highsScale); }
+juce::Point<float> Visualizer::highDecayPoint() const { return bandPoint (shownDecay() * effectiveHighDecay (settings), highsAt, highsScale); }
 
-double Visualizer::bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double from, float pixels, bool fine) const
+double Visualizer::bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double scale, double from, float pixels,
+                                  bool fine) const
 {
     // The handle follows the pointer along the band: the time it stands at, back to the band's length and the
-    // multiplier of Decay that rings that long.
+    // multiplier of Decay that rings that long. The band rings for Decay times the multiplier times scale (Tone's
+    // brightnessDecayFactor on the highs), so the parameter is that over scale.
     const auto range = multiplier.getNormalisableRange();
-    const double pre = preDelaySeconds(), decaySeconds = std::max (0.01, shownDecay());
+    const double pre = preDelaySeconds(), decaySeconds = std::max (0.01, shownDecay() * scale);
     const float x = std::min (tailX (pre + decaySeconds * from * share), plotArea().getRight() - handleRadius) + pixels * (fine ? 0.25f : 1.0f);
     const double rt60 = (timeAtX (x) - pre) / share;
     return std::clamp (rt60 / decaySeconds, static_cast<double> (range.start), static_cast<double> (range.end));
@@ -715,8 +717,8 @@ void Visualizer::paintTail (juce::Graphics& g)
     }
     {
         const auto pale = (settings.freeze ? colour::freeze : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
-        g.setGradientFill (bandFill (pale.withAlpha (0.7f * alpha), pale.withAlpha (0.12f * alpha), tailX (pre + decaySeconds * settings.highDecay)));
-        g.fillPath (band (decaySeconds * settings.highDecay, highsScale, 2));
+        g.setGradientFill (bandFill (pale.withAlpha (0.7f * alpha), pale.withAlpha (0.12f * alpha), tailX (pre + decaySeconds * effectiveHighDecay (settings))));
+        g.fillPath (band (decaySeconds * effectiveHighDecay (settings), highsScale, 2));
     }
 
     // The input, faint grey, travelling along the span from the left edge: mirrored about the centre line. Its
@@ -790,7 +792,7 @@ void Visualizer::paintTail (juce::Graphics& g)
     else if (! gateClosesAt() || settings.freeze)
     {
         const auto font = staple::capsLabelFont();
-        const float highsX = tailX (pre + decaySeconds * settings.highDecay * 0.55);
+        const float highsX = tailX (pre + decaySeconds * effectiveHighDecay (settings) * 0.55);
         drawLegible (g, "HIGHS", juce::Rectangle<float> (highsX - 40.0f, centreY - tallestTail() * 0.42f - 8.0f, 80.0f, 16.0f),
                      juce::Justification::centred, font, colour::text1);
         const float lowsX = std::min (tailX (pre + decaySeconds * settings.lowDecay * 0.7), plot.getRight() - 50.0f);
