@@ -27,7 +27,7 @@ using View = PluginProcessor::View;
 
 namespace
 {
-constexpr float smallKnob = 44.0f;
+constexpr float smallKnob = 52.0f;
 
 const char* preDelayHint = "Gap before the space";
 
@@ -83,10 +83,10 @@ Body::Body (PluginProcessor& p)
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space");
     preDelayKnob = &addKnob (ids::preDelayId, "Pre-delay", preDelayHint);
     characterKnob = &addKnob (ids::modulationId, "Character", "Clean to lively to chorus (stands in for a new macro)");
-    decayKnob = &addKnobSized (ids::decayId, "Decay", "How long it rings", staple::tokens::knob::hero);
-    sizeSatellite = &addKnobSized (ids::sizeId, "Size", "Room size", staple::tokens::knob::small);
-    toneMedium = &addKnobSized (ids::toneId, "Tone", "Dark to bright", 56.0f);
-    distanceMedium = &addKnobSized (ids::distanceId, "Distance", "Near to far", 56.0f);
+    decayKnob = &addKnobSized (ids::decayId, "Decay", "How long it rings", 100.0f);
+    sizeSatellite = &addKnobSized (ids::sizeId, "", "Room size", 42.0f);
+    toneMedium = &addKnobSized (ids::toneId, "Tone", "Dark to bright", 64.0f);
+    distanceMedium = &addKnobSized (ids::distanceId, "Distance", "Near to far", 64.0f);
     decayKnob->knob().textFromValueFunction = nullptr;
     diffusionKnob = &addKnob (ids::diffusionId, "Diffusion", "Echoes to wash");
     widthKnob = &addKnob (ids::widthId, "Width", "Stereo size");
@@ -375,15 +375,26 @@ void Body::paintOverChildren (juce::Graphics& g)
         const char* names[] = { "Room", "Chamber", "Hall", "Plate" };
         for (const auto& [area, index] : spaceMarks)
         {
-            g.setFont (staple::readoutLabelFont());
-            g.setColour (index == chosen ? colour::curveMain : staple::tokens::readout::hint);
-            g.drawText (names[index], area, juce::Justification::centred, false);
+            const bool on = index == chosen;
+            g.setColour (on ? colour::curveMain : staple::tokens::readout::hint);
+            const float d = on ? 7.0f : 4.0f;
+            g.fillEllipse (area.toFloat().withSizeKeepingCentre (d, d));
         }
         // The decay time in Decay's face, always shown.
         const auto face = getLocalArea (&decayKnob->knob(), decayKnob->knob().getLocalBounds()).toFloat();
         g.setColour (colour::curveMain);
         g.setFont (staple::readoutLabelFont().withHeight (22.0f));
-        g.drawText (decayReadout (shown.decaySeconds), face.withSizeKeepingCentre (90.0f, 30.0f), juce::Justification::centred, false);
+        g.drawText (decayReadout (shown.decaySeconds), face.withSizeKeepingCentre (90.0f, 30.0f).translated (0.0f, 6.0f), juce::Justification::centred, false);
+        // The Space it plays, small over the time.
+        g.setFont (staple::readoutLabelFont().withHeight (11.0f));
+        g.setColour (staple::tokens::readout::label);
+        g.drawText (juce::String (names[juce::jlimit (0, 3, chosen)]).toUpperCase(), face.withSizeKeepingCentre (90.0f, 14.0f).translated (0.0f, -16.0f),
+                    juce::Justification::centred, false);
+        // Size's value in its face.
+        const auto satellite = getLocalArea (&sizeSatellite->knob(), sizeSatellite->knob().getLocalBounds()).toFloat();
+        g.setFont (staple::readoutLabelFont().withHeight (10.0f));
+        g.setColour (staple::tokens::readout::label);
+        g.drawText ("SIZE", satellite.withSizeKeepingCentre (40.0f, 12.0f), juce::Justification::centred, false);
     }
     for (const auto& w : words)
     {
@@ -413,13 +424,13 @@ void Body::resized()
     // MOCKUP 2: one row, no Advanced. Left to right: Pre-delay (Sync above), Character, Shimmer, Distance | Decay, large,
     // with the Spaces round its top and Size beside it | Tone, Low Cut, Width, Mix (Duck on its ring; X, power, >> above).
     auto area = getLocalBounds();
-    const int small = 66, medium = 84, centre = 236;
+    const int small = 70, medium = 84, centre = 210;
     const int mixWidth = mixRow.idealWidth();
     const int gap = 24;
     const int contentWidth = 3 * small + medium + centre + medium + 2 * small + mixWidth + 2 * gap;
     const int smallRow = preDelayKnob->idealHeight();
     const int bigRow = decayKnob->idealHeight();
-    const int marksHeight = 22;
+    const int marksHeight = 12;
     const int rowHeight = std::max ({ bigRow + marksHeight, mixRow.idealHeight(), smallRow + 24 });
     const auto slabBounds = ControlSlab::floatingBounds (area, contentWidth, rowHeight);
     slab.setBounds (slabBounds);
@@ -451,7 +462,7 @@ void Body::resized()
     place (preDelayKnob, small);
     {
         const auto face = getLocalArea (&preDelayKnob->knob(), preDelayKnob->knob().getLocalBounds());
-        sync.setBounds (juce::Rectangle<int> (20, 20).withCentre ({ face.getCentreX(), face.getY() - 16 }));
+        sync.setBounds (juce::Rectangle<int> (20, 20).withCentre ({ face.getCentreX(), face.getY() - 12 }));
     }
     place (characterKnob, small);
     place (shimmerKnob, small);
@@ -463,18 +474,25 @@ void Body::resized()
     const int centreX = x;
     place (decayKnob, centre);
     const auto face = getLocalArea (&decayKnob->knob(), decayKnob->knob().getLocalBounds());
-    sizeSatellite->setBounds (juce::Rectangle<int> (small, sizeSatellite->idealHeight())
-                                  .withPosition (face.getRight() + 2, bottom - sizeSatellite->idealHeight()));
+    {
+        // Size joined to the wheel at its upper right, overlapping its rim, as Pro-R 2's Decay Rate on Space.
+        const int side = sizeSatellite->knob().getIdealSize();
+        const auto c = face.toFloat().getCentre();
+        const auto at = c.getPointOnCircumference (50.0f + 21.0f * 0.6f, 0.80f);
+        sizeSatellite->setBounds (juce::Rectangle<int> (side, side).withCentre (at.toInt()));
+        sizeSatellite->toFront (false);
+    }
     spaceMarks.clear();
     {
         const char* names[] = { "Room", "Chamber", "Hall", "Plate" };
-        const float radius = face.getWidth() / 2.0f + 22.0f;
+        // A dot per Space round the wheel's upper left, clear of Size at its upper right: a click picks it.
+        const float radius = 50.0f + 10.0f;
         const auto c = face.toFloat().getCentre();
-        const float angles[] = { -1.25f, -0.42f, 0.42f, 1.25f };
+        const float angles[] = { -2.0f, -1.45f, -0.9f, -0.35f };
         for (int i = 0; i < 4; ++i)
         {
             const auto at = c.getPointOnCircumference (radius, angles[i]);
-            spaceMarks.push_back ({ juce::Rectangle<int> (64, 18).withCentre (at.toInt()), i });
+            spaceMarks.push_back ({ juce::Rectangle<int> (14, 14).withCentre (at.toInt()), i });
         }
     }
     juce::ignoreUnused (centreX);
