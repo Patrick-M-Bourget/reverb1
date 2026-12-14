@@ -171,15 +171,23 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.labelledKnob (ids::shimmerId).valueText() == "0%");
     CHECK_FALSE (body.visualizer().hasStateLight());
     // The advanced row waits for the footer's Advanced.
-    for (const auto* id : { ids::sizeId, ids::lowCutId, ids::diffusionId, ids::widthId, ids::lowDecayId, ids::highDecayId,
-                            ids::modulationId, ids::gateHoldId })
+    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId })
     {
         CAPTURE (id);
         CHECK_FALSE (body.labelledKnob (id).isShowing());
     }
+    CHECK_FALSE (body.ring (ids::diffusionId).isShowing());
+    // Width, Low Cut and Shimmer Pitch on Mix's, Tone's and Shimmer's rings, titled as their parameters.
+    for (const auto* id : { ids::widthId, ids::lowCutId, ids::shimmerPitchId })
+    {
+        CAPTURE (id);
+        CHECK (body.ring (id).isShowing());
+        CHECK (body.ring (id).getTitle() == host.parameter (id).getName (64));
+    }
+    CHECK (body.ring (ids::lowCutId).getFill() == staple::ParameterRing::Fill::band);
+    CHECK (body.ring (ids::shimmerPitchId).isStepped());
     // Duck & Gate waits, closed, behind the » beside Mix.
     CHECK_FALSE (panel.isShowing());
-    CHECK_FALSE (body.shimmerPitchSwitch().isShowing());
     // eq1's floating shape: the slab is a bell slab on the body's bottom, centred and as wide as its row, well short of
     // the body's width. The visualizer runs down behind its bell and keeps its picture above it; the Key and Output
     // meters sit at its right in that order, ending above the slab; the view switch sits in the visualizer.
@@ -222,12 +230,13 @@ TEST_CASE ("The suite's layout: no side column, Freeze compact on the top bar, S
     CHECK (freeze.getBounds() == freezeAt);
     host.processor.setFreeze (false);
 
-    // Sync: on the caption line over Pre-delay, centred on it, clear of its knob and of Mix's name.
+    // Sync: an icon above Pre-delay's knob, centred on it.
     auto& sync = body.syncButton();
-    const auto preDelay = inBody (body.preDelayControl());
-    CHECK (std::abs (sync.getBounds().getCentreX() - preDelay.getCentreX()) <= 1);
-    CHECK (sync.getBottom() <= preDelay.getY());
-    CHECK (body.controlSlab().getBounds().contains (sync.getBounds()));
+    const auto syncArea = inBody (sync);
+    const auto preDelayKnob = inBody (body.preDelayControl().knob());
+    CHECK (std::abs (syncArea.getCentreX() - preDelayKnob.getCentreX()) <= 1);
+    CHECK (syncArea.getBottom() <= preDelayKnob.getY());
+    CHECK (body.controlSlab().getBounds().contains (syncArea));
 
     // The main row's two groups, the HeroRow (Decay, Pre-delay and Mix on plugkit's columns) and Color, the group gap
     // apart, fill the floating slab's inside, which is as wide as they are.
@@ -280,8 +289,7 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
     body.mainRow().showPanel (body.mixControl(), true, false);
     host.settle();
     for (const auto* id : { ids::decayId, ids::preDelayId, ids::mixId, ids::toneId, ids::distanceId, ids::shimmerId, ids::duckId,
-                            ids::sizeId, ids::lowCutId, ids::diffusionId, ids::widthId, ids::lowDecayId,
-                            ids::highDecayId, ids::modulationId, ids::gateHoldId, ids::gateReleaseId })
+                            ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId, ids::gateReleaseId })
     {
         CAPTURE (id);
         auto& knob = host.showing<staple::Knob> (host.parameter (id).getName (64));
@@ -291,9 +299,19 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
         CHECK_THAT (host.parameter (id).getValue(), WithinAbs (1.0, 1.0e-6));
     }
     CHECK (body.labelledKnob (ids::sizeId).hintText() == "Room size");
-    CHECK (body.labelledKnob (ids::lowCutId).hintText() == "Thin the space");
-    CHECK (body.labelledKnob (ids::diffusionId).hintText() == "Echoes to wash");
-    CHECK (body.labelledKnob (ids::widthId).hintText() == "Stereo size");
+    for (const auto* id : { ids::widthId, ids::lowCutId, ids::diffusionId })
+    {
+        CAPTURE (id);
+        auto& ring = body.ring (id);
+        ring.setValue (ring.getMinimum(), juce::sendNotificationSync);
+        CHECK_THAT (host.parameter (id).getValue(), WithinAbs (0.0, 1.0e-6));
+        ring.setValue (ring.getMaximum(), juce::sendNotificationSync);
+        CHECK_THAT (host.parameter (id).getValue(), WithinAbs (1.0, 1.0e-6));
+    }
+    const auto helpOf = [&body] (juce::Component& c) { return staple::helpAt (&c, &body).text; };
+    CHECK (helpOf (body.ring (ids::lowCutId)).endsWith ("thin the space"));
+    CHECK (helpOf (body.ring (ids::diffusionId)).endsWith ("echoes to wash"));
+    CHECK (helpOf (body.ring (ids::widthId)).endsWith ("stereo size"));
     CHECK (body.labelledKnob (ids::lowDecayId).hintText() == "Bass length");
     CHECK (body.labelledKnob (ids::highDecayId).hintText() == "Treble length");
     CHECK (body.labelledKnob (ids::modulationId).hintText() == "Movement");
@@ -310,18 +328,20 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
     click (body.freezeButton());
     CHECK (host.processor.freezeOn());
 
-    // Shimmer Pitch: the intervals as the mockups read them, a pick one undo step.
-    auto& pitch = body.shimmerPitchSwitch();
-    CHECK (pitch.chosen() == 2);
-    CHECK (pitch.segment (2).getTitle() == "+12");
-    CHECK (pitch.segment (0).getTitle() == minus + "12");
+    // Shimmer Pitch on Shimmer's stepped ring: the intervals as the mockups read them, a detent each, a pick one undo
+    // step.
+    auto& pitch = body.ring (ids::shimmerPitchId);
+    CHECK (pitch.numChoices() == 5);
+    CHECK (juce::roundToInt (pitch.getValue()) == 2);
+    CHECK (pitch.ringValue() == "+12");
+    CHECK (pitch.getTextFromValue (0.0) == minus + "12");
     const int steps = host.processor.session().editHistory().undoSteps();
-    click (pitch.segment (4));
+    pitch.commitTypedText ("+24");
     CHECK (host.processor.heldSettings().shimmerSemitones == 24);
     CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
     host.set (ids::shimmerPitchId, 1.0f);
-    host.settleUntil ([&] { return pitch.chosen() == 1; });
-    CHECK (pitch.chosen() == 1);
+    host.settleUntil ([&] { return juce::roundToInt (pitch.getValue()) == 1; });
+    CHECK (juce::roundToInt (pitch.getValue()) == 1);
 }
 
 TEST_CASE ("The Pre-delay knob sets the Note Value while Sync is on, the time in ms while off")
@@ -400,15 +420,14 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     // Advanced stays put as the row opens.
     CHECK (advanced.getScreenBounds() == advancedAt);
     CHECK (host.processor.session().editHistory().undoSteps() == steps);
-    for (const auto* id : { ids::sizeId, ids::lowCutId, ids::diffusionId, ids::widthId, ids::lowDecayId, ids::highDecayId,
-                            ids::modulationId, ids::gateHoldId })
+    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId })
     {
         CAPTURE (id);
         auto& k = body.labelledKnob (id);
         CHECK (k.isShowing());
         CHECK (k.getBottom() <= mainRowTop());
     }
-    CHECK (body.shimmerPitchSwitch().isShowing());
+    CHECK (body.ring (ids::diffusionId).isShowing());
     // The slab grows up, the visualizer's bottom rising with it so the display still runs just behind the bell, and stays floating: on the bottom,
     // centred, no wider than the advanced row needs and short of the body's width; the main row stays where it was.
     const auto slabOpen = body.controlSlab().getBounds();
@@ -424,7 +443,7 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
 
     reopen (host);
     CHECK (bodyOf (host).isExpanded());
-    CHECK (bodyOf (host).labelledKnob (ids::widthId).isShowing());
+    CHECK (bodyOf (host).labelledKnob (ids::sizeId).isShowing());
     CHECK (editorOf (host).footer().advancedToggle().isOpen());
 
     const auto session = savedSession (host.processor);
@@ -452,7 +471,7 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     host.settleUntil ([&] { return ! editorOf (host).footer().advancedToggle().isOpen(); });
     CHECK_FALSE (bodyOf (host).isExpanded());
     CHECK_FALSE (editorOf (host).footer().advancedToggle().isOpen());
-    CHECK_FALSE (bodyOf (host).labelledKnob (ids::widthId).isShowing());
+    CHECK_FALSE (bodyOf (host).labelledKnob (ids::sizeId).isShowing());
     click (editorOf (host).footer().advancedToggle());
     host.settle();
     CHECK (bodyOf (host).isExpanded());
@@ -949,12 +968,15 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, the main row left to 
     host.settle();
     const auto orderOf = [] (juce::Component& c) { return c.getExplicitFocusOrder(); };
     CHECK (orderOf (body.visualizer()) < orderOf (body.freezeButton()));
-    CHECK (orderOf (body.freezeButton()) < orderOf (body.syncButton()));
-    CHECK (orderOf (body.syncButton()) < orderOf (body.mainRow()));
-    CHECK (orderOf (body.mainRow()) < orderOf (body.labelledKnob (ids::toneId).knob()));
-    CHECK (orderOf (body.labelledKnob (ids::shimmerId).knob()) < orderOf (body.labelledKnob (ids::sizeId).knob()));
-    CHECK (orderOf (body.labelledKnob (ids::modulationId).knob()) < orderOf (body.shimmerPitchSwitch()));
-    CHECK (orderOf (body.shimmerPitchSwitch()) < orderOf (body.labelledKnob (ids::gateHoldId).knob()));
+    CHECK (orderOf (body.freezeButton()) < orderOf (body.mainRow()));
+    // Sync before Pre-delay's knob, inside its hero.
+    CHECK (orderOf (body.syncButton()) < orderOf (body.preDelayControl().knob()));
+    CHECK (orderOf (body.mainRow()) < orderOf (body.labelledKnob (ids::toneId)));
+    CHECK (orderOf (body.labelledKnob (ids::toneId)) < orderOf (body.ring (ids::lowCutId)));
+    CHECK (orderOf (body.ring (ids::lowCutId)) < orderOf (body.labelledKnob (ids::distanceId)));
+    CHECK (orderOf (body.labelledKnob (ids::shimmerId)) < orderOf (body.ring (ids::shimmerPitchId)));
+    CHECK (orderOf (body.ring (ids::shimmerPitchId)) < orderOf (body.labelledKnob (ids::sizeId)));
+    CHECK (orderOf (body.labelledKnob (ids::modulationId)) < orderOf (body.labelledKnob (ids::gateHoldId)));
 
     // The traversal itself: Decay, Pre-delay and Mix, Mix's », then the open panel's controls, then Color.
     body.mainRow().showPanel (body.mixControl(), true, false);
