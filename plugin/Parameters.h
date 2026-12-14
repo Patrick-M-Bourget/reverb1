@@ -37,6 +37,12 @@ inline constexpr const char* gateHoldId = "gate_hold";
 inline constexpr const char* gateReleaseId = "gate_release";
 inline constexpr const char* keySourceId = "key_source";
 inline constexpr const char* duckGateBypassId = "duck_gate_bypass";
+inline constexpr const char* gateAutoId = "gate_auto";
+inline constexpr const char* gateHoldSyncId = "gate_hold_sync";
+inline constexpr const char* gateHoldNoteId = "gate_hold_note";
+// Input, plugkit's InputStage, shown in the Output popover (OutputPopoverOptions::input).
+inline constexpr const char* inputGainId = "input_gain";
+inline constexpr const char* inputPanId = "input_pan";
 // The Output section's, plugkit's and eq1's (plugkit/ui/OutputParameters.h): Auto Gain, Output Gain, Output Pan, Pan
 // Mode and Phase Invert.
 inline constexpr const char* autoGainId = "auto_gain";
@@ -98,6 +104,11 @@ private:
     std::atomic<float>* gateRelease;
     std::atomic<float>* keySource;
     std::atomic<float>* duckGateBypass;
+    std::atomic<float>* gateAuto;
+    std::atomic<float>* gateHoldSync;
+    std::atomic<float>* gateHoldNote;
+    std::atomic<float>* inputGain;
+    std::atomic<float>* inputPan;
     plugkit::ui::OutputParameterReader output;
     std::atomic<float>* globalBypass;
     std::atomic<bool> freeze { false };

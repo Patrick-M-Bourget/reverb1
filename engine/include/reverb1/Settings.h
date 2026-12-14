@@ -123,11 +123,22 @@ struct Settings
     double width = 1.0;
     int shimmerSemitones = 12;
     double gateHoldMs = 250.0;
+    // Gate Hold synced: gateHoldNote's length at the host's tempo in place of gateHoldMs (gateHoldSeconds).
+    bool gateHoldSync = false;
+    plugkit::NoteValue gateHoldNote { plugkit::NoteLength::eighth, plugkit::NoteFeel::straight };
+    // Auto Gate (plugkit's): Gate Threshold follows the key, Gate Attack and Release follow Gate Hold, and
+    // gateThresholdDb and gateReleaseMs go unused. On for a new instance; a session or Preset saved with the Gate on
+    // before it existed loads with it off, so it sounds as it did.
+    bool gateAuto = true;
     double gateReleaseMs = 60.0;
     KeySource keySource = KeySource::input;
     // The Output section, plugkit's and eq1's: Output Gain (-infinity to +36 dB), Output Pan, Pan Mode and Phase
     // Invert, last of all (plugkit's OutputStage).
     plugkit::OutputSettings output;
+    // Input Gain, in dB, and Input Pan, -1 (Left) to 1 (Right) (Pro-R 2's Input), first of all, before Dry and Wet
+    // split (plugkit's InputStage).
+    double inputGainDb = 0.0;
+    double inputPan = 0.0;
     // Auto Gain: the output brought back to the input's loudness, as plugkit's MeasuredAutoGain measures it, with
     // Output Gain a trim on top.
     bool autoGain = false;
@@ -186,6 +197,9 @@ DistanceVoicing distanceVoicing (double distance);
 double brightnessDecayFactor (double toneHz);
 // What the tank's highs ring for, as a multiplier of Decay: High Decay, a trim, times brightnessDecayFactor of Tone.
 double effectiveHighDecay (const Settings& settings);
+
+// Gate Hold in seconds: with Sync on its Note Value's length at bpm, else gateHoldMs, within Gate Hold's range.
+double gateHoldSeconds (const Settings& settings, double bpm);
 
 // Whether Decay is at Infinite.
 bool isInfinite (const Settings& settings);

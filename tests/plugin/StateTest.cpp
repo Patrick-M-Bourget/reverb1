@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -48,6 +49,8 @@ TEST_CASE ("A saved session restores every parameter in a new instance, with Fre
         { ids::widthId, 120.0f },        { ids::shimmerPitchId, 4.0f },
         { ids::gateHoldId, 500.0f },     { ids::gateReleaseId, 400.0f },  { ids::keySourceId, 1.0f },
         { ids::outputGainId, -7.5f },    { ids::globalBypassId, 1.0f },
+        { ids::gateAutoId, 0.0f },       { ids::gateHoldSyncId, 1.0f },   { ids::gateHoldNoteId, 5.0f },
+        { ids::inputGainId, -6.5f },     { ids::inputPanId, 40.0f },
     };
     for (const auto& [id, plain] : values)
         set (saved, id, plain);
@@ -97,6 +100,52 @@ TEST_CASE ("Freeze is no host parameter, so a host's saved state reloads exactly
     juce::MemoryBlock resaved;
     processor.getStateInformation (resaved);
     CHECK_FALSE (harness::savedNames (harness::savedState (resaved)).contains (ids::formerFreezeId));
+}
+
+TEST_CASE ("A session saved before Gate Auto keeps its Gate Threshold where the Gate was on, and takes Auto where it was off")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    namespace ids = reverb1::parameters;
+    for (const bool gateOn : { true, false })
+    {
+        CAPTURE (gateOn);
+        host::TemporaryProcessor saved;
+        set (saved, ids::gateId, gateOn ? 1.0f : 0.0f);
+        set (saved, ids::gateThresholdId, -22.5f);
+        juce::MemoryBlock state;
+        saved.getStateInformation (state);
+        // As version 2 saved it: no Gate Auto, Gate Hold Sync or Input, here or on A/B Compare's other side.
+        auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize()));
+        REQUIRE (xml != nullptr);
+        xml->setAttribute ("version", 2);
+        std::function<void (juce::XmlElement&)> strip = [&strip] (juce::XmlElement& element) {
+            for (auto* child = element.getFirstChildElement(); child != nullptr;)
+            {
+                auto* next = child->getNextElement();
+                const auto id = child->getStringAttribute ("id");
+                if (child->hasTagName ("PARAM") && (id == ids::gateAutoId || id == ids::gateHoldSyncId || id == ids::gateHoldNoteId
+                                                    || id == ids::inputGainId || id == ids::inputPanId))
+                    element.removeChildElement (child, true);
+                else
+                    strip (*child);
+                child = next;
+            }
+        };
+        strip (*xml);
+        juce::MemoryBlock older;
+        juce::AudioProcessor::copyXmlToBinary (*xml, older);
+
+        host::TemporaryProcessor restored;
+        set (restored, ids::gateHoldSyncId, 1.0f);
+        set (restored, ids::inputGainId, 6.0f);
+        restored.setStateInformation (older.getData(), static_cast<int> (older.getSize()));
+        CHECK (value (restored, ids::gateAutoId) == (gateOn ? 0.0f : 1.0f));
+        CHECK (value (restored, ids::gateThresholdId) == -22.5f);
+        // The rest take their defaults.
+        CHECK (value (restored, ids::gateHoldSyncId) == 0.0f);
+        CHECK (value (restored, ids::inputGainId) == 0.0f);
+        CHECK (value (restored, ids::inputPanId) == 0.0f);
+    }
 }
 
 TEST_CASE ("A state of another plugin's type changes nothing")

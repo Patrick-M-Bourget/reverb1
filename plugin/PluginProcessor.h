@@ -65,8 +65,9 @@ public:
 
     // The version of the saved state's format, and of a Preset's. Restoring a session or loading a Preset brings an
     // older one up to it one version at a time. Bump it, and add a step to the migration, whenever the format changes.
-    // Version 1 is the parameters' state with its version; version 2 adds A/B Compare.
-    static constexpr int stateVersion = 2;
+    // Version 1 is the parameters' state with its version; version 2 adds A/B Compare; version 3
+    // adds Gate Auto, off where the Gate was on.
+    static constexpr int stateVersion = 3;
     // The window's logical size (as at 100% UI Scale), and its limits: at the minimum the header's groups fit.
     static constexpr plugkit::ui::Session::Window window { { 1200, 760 }, { 960, 600 }, { 2560, 1600 } };
 

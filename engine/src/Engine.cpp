@@ -64,6 +64,7 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
     dryWet.prepare (sampleRate, channels, plugkit::runSamples, 0);
     ducker.prepare (sampleRate);
     wetGate.prepare (sampleRate, channels);
+    inputStage.prepare (sampleRate, channels);
     output.prepare (sampleRate, channels);
     autoGain.prepare (sampleRate, channels, channels);
     autoGainNow.store (0.0, std::memory_order_relaxed);
@@ -82,6 +83,8 @@ void Engine::setTransport (const plugkit::Transport& newTransport)
     transport = newTransport;
     preDelay.setTarget (preDelayTarget());
     tailDelay.setTarget (tailDelayTarget());
+    if (current.gateHoldSync)
+        applyDuckGate (false);
 }
 
 double Engine::tailSecondsFor (const Settings& settings, double bpm)
@@ -195,15 +198,8 @@ void Engine::apply (bool snap)
     { return share <= 0.0 ? -std::numeric_limits<double>::infinity() : plugkit::gainToDecibels (share); };
     dryWet.setLevels (toDb (dry), toDb (current.mix), snap);
 
-    plugkit::dynamics::DuckerSettings duck;
-    // Bypassed, Duck and the Gate keep their settings and do nothing.
-    const bool duckGateLive = ! current.duckGateBypass;
-    duck.depthDb = duckGateLive ? current.duck * fullDuckDb : 0.0;
-    ducker.setSettings (duck, snap);
-    wetGate.setSettings (plugkit::dynamics::wetGateSettings (current.gateOn && duckGateLive, current.gateThresholdDb, current.gateReleaseMs, current.gateHoldMs),
-                         plugkit::dynamics::DetectionSource::External,
-                         {},
-                         snap);
+    applyDuckGate (snap);
+    inputStage.setSettings (current.globalBypass ? plugkit::InputSettings {} : plugkit::InputSettings { current.inputGainDb, current.inputPan }, snap);
 
     if (snap)
     {
@@ -216,6 +212,20 @@ void Engine::apply (bool snap)
         tailDelay.jumpTo (tailDelayTarget());
         ducker.reset();
     }
+}
+
+void Engine::applyDuckGate (bool snap)
+{
+    plugkit::dynamics::DuckerSettings duck;
+    // Bypassed, Duck and the Gate keep their settings and do nothing.
+    const bool duckGateLive = ! current.duckGateBypass;
+    duck.depthDb = duckGateLive ? current.duck * fullDuckDb : 0.0;
+    ducker.setSettings (duck, snap);
+    wetGate.setSettings (plugkit::dynamics::wetGateSettings (current.gateOn && duckGateLive, current.gateThresholdDb, current.gateReleaseMs,
+                                                             gateHoldSeconds (current, transport.tempo()) * 1000.0, current.gateAuto),
+                         plugkit::dynamics::DetectionSource::External,
+                         {},
+                         snap);
 }
 
 void Engine::applyOutput (bool snap)
@@ -232,6 +242,8 @@ void Engine::process (AudioBlock main, const ConstAudioBlock* sidechain)
     // A NaN or infinite input sample plays as silence, before anything reads it: once inside the tank, one would make
     // every sample after it NaN.
     plugkit::silenceNonFinite (main);
+    // Input Gain and Input Pan, before anything hears the input.
+    inputStage.process (main);
     // Auto Gain measures the input here and what Mix gives at the end, while Global Bypass is off, so the tail ringing
     // out over the dry signal under it never moves the correction.
     const bool measuring = ! current.globalBypass;
