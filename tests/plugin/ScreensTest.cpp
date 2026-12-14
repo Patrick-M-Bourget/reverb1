@@ -193,11 +193,11 @@ TEST_CASE ("Screens for review: MOCKUP of the reworked controls", "[.mockup]")
     auto& body = editor.body();
     host.settle();
     playHits (host, 1.6);
-    shot (host, "mockup-01-closed");
+    shot (host, "v2-01-closed");
     host.set (reverb1::parameters::duckId, 40.0f);
     host.set (reverb1::parameters::distanceId, 60.0f);
     playHits (host, 1.2);
-    shot (host, "mockup-02-duck-set-icons-shown");
+    shot (host, "v2-02-duck-set-icons-shown");
     host.set (reverb1::parameters::gateId, 1.0f);
     body.mainRow().showPanel (body.mixControl(), false, false);
     body.duckGatePanel();
@@ -208,8 +208,9 @@ TEST_CASE ("Screens for review: MOCKUP of the reworked controls", "[.mockup]")
     host.processor.setDuckGateOpen (true);
     body.openDuckGateForMockup();
     playHits (host, 1.2);
-    shot (host, "mockup-03-duck-gate-open");
-    body.setExpanded (true);
+    shot (host, "v2-03-duck-gate-open");
+    body.mainRow().showPanel (body.mixControl(), false, false);
+    body.setView (reverb1::PluginProcessor::View::room);
     playHits (host, 1.2);
-    shot (host, "mockup-04-advanced-open");
+    shot (host, "v2-04-room-view");
 }

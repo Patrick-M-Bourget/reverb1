@@ -48,6 +48,9 @@ Footer::Footer (PluginProcessor& p)
         addAndMakeVisible (*child);
         child->setExplicitFocusOrder (++order);
     }
+    // MOCKUP: no Advanced, and Space moves onto the Decay knob.
+    advanced.setVisible (false);
+    space.setVisible (false);
     tick (0.0);
 }
 

@@ -140,6 +140,13 @@ private:
         openIcon { "Duck & Gate", staple::Icon::dynamicsOpen };
     std::unique_ptr<staple::ParameterRing> duckRing, distanceRing;
     LabelledKnob *lowCutKnob = nullptr, *diffusionKnob = nullptr, *widthKnob = nullptr;
+    // MOCKUP 2 (Pat, Dec 14: no Advanced, push toward Pro-R 2): one row in three sizes, Decay large in the middle with
+    // its time in its face, the Spaces around its top and Size beside it.
+    LabelledKnob *preDelayKnob = nullptr, *decayKnob = nullptr, *sizeSatellite = nullptr, *characterKnob = nullptr,
+                 *toneMedium = nullptr, *distanceMedium = nullptr;
+    std::vector<std::pair<juce::Rectangle<int>, int>> spaceMarks;
+    void mouseDown (const juce::MouseEvent& e) override;
+    LabelledKnob& addKnobSized (const juce::String& parameterId, const juce::String& label, const juce::String& hint, float diameter);
     staple::SlideOutPanel duckGate;
     staple::ChoiceChip keyChip;
     std::unique_ptr<staple::ThresholdAttachment> gateThresholdAttachment;
