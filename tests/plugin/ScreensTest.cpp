@@ -1,6 +1,6 @@
 // The editor at its default size, at 2x, with a hall ringing, for a design review: the advanced row closed, opened by
 // the footer's Advanced, and Freeze on; then each view (Tail, Room, Field) ringing and frozen; then the help strip
-// saying what Tone does with the pointer on it, and eq1's output popover open from the footer; and Tail's LOWS and HIGHS handles at rest, hovered and stretched. Hidden; run it alone with REVERB1_SCREENS set.
+// saying what Tone does with the pointer on it, and eq1's output popover open from the footer; Tail's LOWS and HIGHS handles at rest, hovered and stretched; and each view with and without the pointer over it. Hidden; run it alone with REVERB1_SCREENS set.
 
 #include "PluginEditor.h"
 #include "TemporaryProcessor.h"
@@ -161,4 +161,27 @@ TEST_CASE ("Screens for review: Tail's LOWS and HIGHS handles, at rest, hovered 
     host.set (reverb1::parameters::highDecayId, 0.3f);
     playHits (host, 1.2);
     shot (host, "tail-band-handles-stretched");
+}
+
+TEST_CASE ("Screens for review: each view with the pointer away (no hints) and over it (hints shown)", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    auto& picture = body.visualizer();
+    juce::Point<int> pointer { -10000, -10000 };
+    picture.pointerOnScreen = [&pointer] { return pointer; };
+    host.settle();
+    for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::tail, "tail" },
+                                     std::pair { reverb1::PluginProcessor::View::room, "room" },
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+    {
+        body.setView (view);
+        pointer = { -10000, -10000 };
+        playHits (host, 1.2);
+        shot (host, juce::String (name) + "-pointer-away");
+        // Over an empty stretch of the view, near its top right, clear of the handles.
+        pointer = picture.getScreenBounds().getTopRight() + juce::Point<int> (-60, 80);
+        playHits (host, 0.6);
+        shot (host, juce::String (name) + "-pointer-over");
+    }
 }

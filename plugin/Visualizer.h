@@ -28,6 +28,9 @@
 // connected, it says so in its centre. The Tail and Field time span rescales in steps (1, 2, 5, 10 or 20 s), easing to
 // the new one, never during a drag.
 //
+// Its hints (L and R, "your input", "your sound", and Field's Width arrows at rest) show only while the pointer is over
+// the view or it has keyboard focus, at the kit's hintAlpha, as eq1 shows nothing beyond its handles until then.
+//
 // It is drawn in plugkit's Time-effect View (plugkit/ui/TimeEffectView.h), as every time effect in the suite is: the
 // frame, the switch with the state light, Freeze's tint and caption, the message and the value pills are the kit's.
 // Every drag is one gesture, one undo step (Shift for fine), and a double-click sets the setting back to its default; a

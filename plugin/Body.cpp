@@ -1,11 +1,14 @@
 #include "Body.h"
 
+#include "plugkit/ui/staple/controls/ParseValue.h"
+
 #include "Parameters.h"
 #include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Fonts.h"
 #include "plugkit/ui/staple/Help.h"
 #include "plugkit/ui/staple/Layout.h"
 #include "plugkit/ui/staple/Tokens.h"
+#include "plugkit/ui/staple/controls/ParseValue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -245,6 +248,16 @@ void Body::attachPreDelay (const Settings& settings)
     dial.setName (p.getName (64));
     dial.setTitle (p.getName (64));
     preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, dial);
+    // While Sync is on, a note typed into Pre-delay reads as plugkit's ParseValue reads one ("1/8", "1/4d", "1/8t", or a
+    // bare "d" or "t" for the current note dotted or as a triplet), held to reverb1's 1/64 to 1/2; anything else as
+    // the parameter's own text.
+    if (settings.preDelaySync)
+        dial.valueFromTextFunction = [&p, &dial] (const juce::String& text) {
+            const auto current = plugkit::noteValueAt (juce::roundToInt (dial.getValue()), noteValueCount);
+            if (const auto typed = staple::parseNoteValue (text, current))
+                return static_cast<double> (plugkit::noteValueIndex (*typed, noteValueCount));
+            return static_cast<double> (p.convertFrom0to1 (p.getValueForText (text)));
+        };
     preDelayAttachedTo = id;
 }
 

@@ -595,11 +595,11 @@ void Visualizer::paintView (juce::Graphics& g)
 
 void Visualizer::paintOverFades (juce::Graphics& g)
 {
-    // The channels' letters at the Tail's left edge, crisp over its fade.
+    // The channels' letters at the Tail's left edge, crisp over its fade: hints, shown while someone looks at the view.
     if (view() == View::tail)
     {
         const float centreY = plotArea().getCentreY();
-        g.setColour (colour::text3);
+        g.setColour (colour::text3.withMultipliedAlpha (hintAlpha()));
         g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
     g.drawText ("L", juce::Rectangle<float> (4.0f, centreY - 26.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
     g.drawText ("R", juce::Rectangle<float> (4.0f, centreY + 8.0f, marginLeft - 8.0f, 18.0f), juce::Justification::centred, false);
@@ -648,7 +648,8 @@ void Visualizer::paintTail (juce::Graphics& g)
             g.drawText (plugkit::ui::FieldFloor::timeText (t), juce::Rectangle<float> (x - 30.0f, plot.getBottom() + 4.0f, 60.0f, 16.0f), juce::Justification::centred, false);
         }
     }
-    g.setColour (colour::text3);
+    // "your input" only explains: a hint, shown while someone looks at the view.
+    g.setColour (colour::text3.withMultipliedAlpha (hintAlpha()));
     g.drawText ("your input", juce::Rectangle<float> (plot.getX() + 4.0f, plot.getBottom() + 4.0f, 100.0f, 16.0f), juce::Justification::centredLeft, false);
 
     // The input and the key, binned across the span: each bin the loudest reading of its age.
@@ -969,7 +970,7 @@ void Visualizer::paintRoom (juce::Graphics& g)
         g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
         g.setColour (colour::text1);
         g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
-        g.setColour (colour::text2);
+        g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
         g.setFont (staple::font (size::fs3));
         g.drawText ("your sound", juce::Rectangle<float> (sound.x - 60.0f, sound.y - 46.0f, 120.0f, 18.0f), juce::Justification::centred, false);
     }
@@ -1065,7 +1066,7 @@ void Visualizer::paintPlate (juce::Graphics& g)
     g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
     g.setColour (colour::text1);
     g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
-    g.setColour (colour::text2);
+    g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
     g.setFont (staple::font (size::fs3));
     g.drawText ("your sound", juce::Rectangle<float> (sound.x - 150.0f, sound.y - 9.0f, 128.0f, 18.0f), juce::Justification::centredRight, false);
 
@@ -1103,7 +1104,7 @@ void Visualizer::paintField (juce::Graphics& g)
             marks.push_back ({ floor.depthOf (t), plugkit::ui::FieldFloor::timeText (t) });
     floor.paintDepthMarks (g, marks, decayPoint().y);
 
-    floor.paintInput (g, history.shownInputDb());
+    floor.paintInput (g, history.shownInputDb(), hintAlpha());
     // The floor labels "your input" under its dot itself.
     const auto front = floor.inputPoint();
 
@@ -1205,7 +1206,7 @@ void Visualizer::paintField (juce::Graphics& g)
         paintPill (g, handle, preDelayReadout(), preDelayHandle.isLit());
     }
 
-    floor.paintWidth (g, widthReadout(), widthLeft.isLit(), widthRight.isLit(), tint);
+    floor.paintWidth (g, widthReadout(), widthLeft.isLit(), widthRight.isLit(), tint, hintAlpha());
 }
 
 } // namespace reverb1
