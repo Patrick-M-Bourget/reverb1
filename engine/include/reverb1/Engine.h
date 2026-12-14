@@ -11,15 +11,17 @@
 // - Low Cut: a one-pole high-pass (plugkit's OnePole) on what enters, its corner gliding in octaves.
 // - Pre-delay: a DelayLine read Pre-delay's whole samples late (its ms, or its Note Value at the host's tempo),
 //   crossfading to a new time (plugkit's DelayTime, Crossfade mode), so a change neither clicks nor bends.
-// - Early reflections: plugkit's EarlyReflections, the Space's pattern at Size, from the pre-delayed input.
+// - Early reflections: plugkit's EarlyReflections, the Space's pattern at Size, from the pre-delayed input, through a
+//   one-pole high cut that darkens them as Distance moves away (distanceVoicing).
 // - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, its density from
-//   Character (characterVoicing).
+//   Character (characterVoicing) plus a little more as Distance moves away. It reads the pre-delay line up to 20 ms
+//   later than the early reflections do, as far away the tail builds up later (distanceVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
 //   multipliers, Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
 // - Shimmer: plugkit's PitchShifter at Shimmer Pitch, run as the tank's feedback stage, its share Shimmer. At 0 the
 //   tank plays bit for bit as with no stage.
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at
-//   (1 + Distance) / 2.
+//   (1 + Distance) / 2. At Distance 0 the onset, the high cut and the added Diffusion are nothing.
 // - Width: mid/side on the wet signal (plugkit's Placement), Side scaled by Width.
 // - Duck and the Gate: plugkit's Ducker and wet Gate on the wet signal, after the tank so the tail can't hold them
 //   open, keyed by Key Source: the dry input, or the Sidechain (with none connected Duck doesn't duck and the Gate
@@ -142,6 +144,8 @@ private:
     void startRun();
     // Pre-delay for the settings and transport, in samples counted as the line reads after a write: 1 is no delay.
     double preDelayTarget() const;
+    // The tail's read: preDelayTarget plus Distance's onset in whole samples.
+    double tailDelayTarget() const;
 
     Settings current;
     plugkit::Transport transport;
@@ -156,7 +160,14 @@ private:
     bool lowCutOn = false;
     plugkit::DelayLine preDelayLine;
     plugkit::DelayTime preDelay;
+    // The tail's read of the pre-delay line: Pre-delay plus Distance's onset (distanceVoicing), so far away the tail
+    // starts after the early reflections.
+    plugkit::DelayTime tailDelay;
     plugkit::EarlyReflections early;
+    // Distance's high cut on the early reflections, a one-pole low-pass while Distance is above 0.
+    std::array<plugkit::OnePoleState, maxChannels> earlyHighCut {};
+    plugkit::OnePoleCoefficients earlyHighCutCoefficients {};
+    bool earlyHighCutOn = false;
     plugkit::Diffuser diffuser;
     plugkit::ReverbTank tank;
     plugkit::PitchShifter shifter;

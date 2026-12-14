@@ -4,7 +4,7 @@
 // Shimmer raises the tail's spectral centroid as it rings, and Shimmer 0% leaves it bit for bit as with no shifter;
 // Infinite holds the tail, and holds it under its ceiling while the input plays on; and the wet level is the one the
 // Engine's header documents. Character's default plays as the old Modulation and Diffusion did, and Decay reads true
-// at either end of it.
+// at either end of it. Far away the tail starts later and the early reflections are darker, and at Distance 0 neither.
 
 #include "Play.h"
 
@@ -133,14 +133,63 @@ TEST_CASE ("High Decay x0.5 gives a high band's RT60 half the mid band's")
     }
 }
 
+TEST_CASE ("Far away the tail starts later and the early reflections are darker; at Distance 0 neither")
+{
+    const auto none = distanceVoicing (0.0);
+    CHECK ((none.tailOnsetMs == 0.0 && none.earlyHighCutHz == 0.0 && none.extraDiffusion == 0.0));
+    const auto far = distanceVoicing (1.0);
+    CHECK (std::abs (far.tailOnsetMs - maxTailOnsetMs) < 1.0e-12);
+    CHECK (std::abs (far.earlyHighCutHz - 5000.0) < 1.0e-9);
+    CHECK (std::abs (far.extraDiffusion - maxExtraDiffusion) < 1.0e-12);
+    CHECK (std::abs (distanceVoicing (1.0e-9).earlyHighCutHz - 12000.0) < 1.0e-3);
+
+    // At Distance 100% only the tail plays: nothing before its 20 ms onset, then the tail.
+    {
+        auto settings = plainTail (Space::hall, 2.4);
+        auto engine = prepared (settings);
+        const auto response = impulseResponse (*engine, sampleRate, 0.1);
+        const auto onset = static_cast<std::size_t> (maxTailOnsetMs / 1000.0 * sampleRate);
+        float before = 0.0f, after = 0.0f;
+        for (std::size_t i = 0; i < response.size(); ++i)
+            (i < onset ? before : after) = std::max (i < onset ? before : after, std::abs (response[i]));
+        INFO ("peak before 20 ms " << before << ", after " << after);
+        CHECK (before == 0.0f);
+        CHECK (after > 1.0e-3f);
+    }
+
+    // The early reflections alone (the first 5 ms, before a far tail's onset): their highs against their mids fall as
+    // Distance moves away. Room's pattern lands its first reflections within 5 ms.
+    const auto highsOverMids = [] (double distance)
+    {
+        auto settings = plainTail (Space::room, 2.4);
+        settings.distance = distance;
+        auto engine = prepared (settings, 96000.0);
+        const auto response = impulseResponse (*engine, 96000.0, 0.1);
+        const auto highs = band (response, 8000.0, 16000.0, 96000.0), mids = band (response, 1000.0, 2000.0, 96000.0);
+        double h = 0.0, m = 0.0;
+        for (std::size_t i = 0; i < static_cast<std::size_t> (0.005 * 96000.0); ++i)
+        {
+            h += static_cast<double> (highs[i]) * highs[i];
+            m += static_cast<double> (mids[i]) * mids[i];
+        }
+        return h / m;
+    };
+    const double near = highsOverMids (0.25), farther = highsOverMids (0.5), farthest = highsOverMids (0.9);
+    INFO ("early highs over mids: Distance 25% " << near << ", 50% " << farther << ", 90% " << farthest);
+    CHECK (farther < near * 0.9);
+    CHECK (farthest < farther * 0.9);
+}
+
 TEST_CASE ("The echoes are dense by 100 ms in Hall and by 10 ms in Plate")
 {
-    // Each Space at its defaults but all wet and with no Pre-delay, so time 0 is the input's.
+    // Each Space at its defaults but all wet, near (Distance 0, so the tail starts with the early reflections) and with
+    // no Pre-delay, so time 0 is the input's.
     const auto densityAt = [] (Space space, double fromSeconds, double windowSeconds)
     {
         Settings settings;
         settings.space = space;
         settings.mix = 1.0;
+        settings.distance = 0.0;
         settings.preDelayMs = 0.0;
         auto engine = prepared (settings);
         const auto response = impulseResponse (*engine, sampleRate, 0.5);
