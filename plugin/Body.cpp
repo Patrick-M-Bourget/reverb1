@@ -28,7 +28,8 @@ constexpr float smallKnob = 44.0f;
 
 const char* preDelayHint = "Gap before the space";
 
-// Shimmer Pitch's segments, one an interval of shimmerIntervals.
+// Shimmer Pitch's detents read as the mockups do ("+12"), one an interval of shimmerIntervals; its parameter's names
+// carry "st".
 juce::StringArray intervalNames()
 {
     juce::StringArray names;
@@ -50,18 +51,13 @@ Body::Body (PluginProcessor& p)
       mixHero ("Mix", "How much space you hear", staple::tokens::knob::gain),
       decayAttachment (parameter (ids::decayId), decayHero.knob()),
       mixAttachment (parameter (ids::mixId), mixHero.knob()),
-      shimmerPitch ("Shimmer Pitch", intervalNames(), [this] (int choice) {
-          if (shimmerPitchAttachment != nullptr)
-              shimmerPitchAttachment->setValueAsCompleteGesture (static_cast<float> (choice));
-      }),
       duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Duck", "Duck", "Gate Release", "Release"),
       keyChip (parameter (ids::keySourceId), p.session().editHistory(), {})
 {
     setName ("Body");
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&output),
                                 static_cast<juce::Component*> (&outputLabel), static_cast<juce::Component*> (&slab),
-                                static_cast<juce::Component*> (&heroRow), static_cast<juce::Component*> (&sync),
-                                static_cast<juce::Component*> (&freeze), static_cast<juce::Component*> (&shimmerPitch) })
+                                static_cast<juce::Component*> (&heroRow), static_cast<juce::Component*> (&freeze) })
         addAndMakeVisible (*c);
 
     // The heroes' knobs carry their parameters' names, as the small knobs do, so a screen reader and a test find them
@@ -77,24 +73,45 @@ Body::Body (PluginProcessor& p)
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far");
     shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Rising octaves");
     sizeKnob = &addKnob (ids::sizeId, "Size", "Room size");
-    lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space");
-    diffusionKnob = &addKnob (ids::diffusionId, "Diffusion", "Echoes to wash");
-    widthKnob = &addKnob (ids::widthId, "Width", "Stereo size");
     lowDecayKnob = &addKnob (ids::lowDecayId, "Low Decay", "Bass length");
     highDecayKnob = &addKnob (ids::highDecayId, "High Decay", "Treble length");
     modulationKnob = &addKnob (ids::modulationId, "Modulation", "Movement");
     holdKnob = &addKnob (ids::gateHoldId, "Hold", "Stays open");
     holdKnob->setAccent (colour::dynRange);
 
-    shimmerPitchAttachment = std::make_unique<juce::ParameterAttachment> (parameter (ids::shimmerPitchId), [this] (float value) {
-        shimmerPitch.setChosen (juce::roundToInt (value));
-    });
-    shimmerPitchAttachment->sendInitialUpdate();
-    // What each control does shows in the help strip under the footer, as every knob's hint does (staple::setHelp), so
-    // nothing in the body pops up a tooltip of its own.
-    staple::setHelp (shimmerPitch, "Interval the tail climbs", "Shimmer Pitch");
+    // The multi-function knobs: Width on Mix's ring, Low Cut on Tone's (the band the space keeps), Shimmer Pitch on
+    // Shimmer's (a detent per interval) and Diffusion on Size's, each read as its readout says.
+    const auto makeRing = [this] (staple::Knob& dial, const char* id, staple::ParameterRing::Fill fill, const juce::String& help) {
+        auto made = std::make_unique<staple::ParameterRing> (dial, parameter (id), fill);
+        const juce::String parameterId (id);
+        if (! made->isStepped())
+        {
+            made->textFromValueFunction = [parameterId] (double plain) { return readoutText (parameterId, plain); };
+            made->spokenValue = made->textFromValueFunction;
+        }
+        // What each control does shows in the help strip under the footer, as every knob's hint does (staple::setHelp),
+        // so nothing in the body pops up a tooltip of its own.
+        staple::setHelp (*made, help, parameter (id).getName (64));
+        return made;
+    };
+    using Fill = staple::ParameterRing::Fill;
+    widthRing = makeRing (mixHero.knob(), ids::widthId, Fill::fromStart, "Width, on Mix's ring: stereo size");
+    lowCutRing = makeRing (toneKnob->knob(), ids::lowCutId, Fill::band, "Low Cut, on Tone's ring: thin the space");
+    // Low Cut and Tone on one scale, so the lit band is what the space keeps, from Low Cut up to Tone.
+    lowCutRing->setBandScale (juce::NormalisableRange<double> { 20.0, 20000.0,
+                                                                [] (double s, double e, double p) { return s * std::pow (e / s, p); },
+                                                                [] (double s, double e, double v) { return std::log (v / s) / std::log (e / s); } });
+    shimmerPitchRing = makeRing (shimmerKnob->knob(), ids::shimmerPitchId, Fill::fromStart, "Shimmer Pitch, on Shimmer's ring: interval the tail climbs");
+    shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
+    shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
+    diffusionRing = makeRing (sizeKnob->knob(), ids::diffusionId, Fill::fromStart, "Diffusion, on Size's ring: echoes to wash");
+    mixHero.addRing (*widthRing);
+    for (auto* r : { lowCutRing.get(), shimmerPitchRing.get(), diffusionRing.get() })
+        addAndMakeVisible (*r);
+    preDelayHero.setTopIcons ({ &sync });
 
     sync.setClickingTogglesState (true);
+    sync.setTitle ("Sync");
     staple::setHelp (sync, "Pre-delay in Note Values at the host's tempo", "Sync");
     syncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::preDelaySyncId), sync);
     freeze.setClickingTogglesState (true);
@@ -156,19 +173,17 @@ Body::Body (PluginProcessor& p)
         dial->textFromValueFunction = [parameterId] (double plain) { return readoutText (parameterId, plain); };
     }
 
-    // Tab goes as the eye does: the view and Freeze on its top bar, Sync, the main row left to right (the HeroRow orders
-    // its knobs, Mix's » and the open panel inside it), then the advanced row.
-    // The footer's Advanced, which opens it, is the footer's.
+    // Tab goes as the eye does: the view and Freeze on its top bar, the main row left to right (the HeroRow orders its
+    // knobs, Sync over Pre-delay, Mix's ring, » and the open panel inside it), each small knob before its ring, then the
+    // advanced row. The footer's Advanced, which opens it, is the footer's.
     int order = 0;
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
-                                static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&heroRow),
-                                static_cast<juce::Component*> (&toneKnob->knob()),
-                                static_cast<juce::Component*> (&distanceKnob->knob()), static_cast<juce::Component*> (&shimmerKnob->knob()),
-                                static_cast<juce::Component*> (&sizeKnob->knob()),
-                                static_cast<juce::Component*> (&lowCutKnob->knob()), static_cast<juce::Component*> (&diffusionKnob->knob()),
-                                static_cast<juce::Component*> (&widthKnob->knob()), static_cast<juce::Component*> (&lowDecayKnob->knob()),
-                                static_cast<juce::Component*> (&highDecayKnob->knob()), static_cast<juce::Component*> (&modulationKnob->knob()),
-                                static_cast<juce::Component*> (&shimmerPitch), static_cast<juce::Component*> (&holdKnob->knob()) })
+                                static_cast<juce::Component*> (&heroRow), static_cast<juce::Component*> (toneKnob),
+                                static_cast<juce::Component*> (lowCutRing.get()), static_cast<juce::Component*> (distanceKnob),
+                                static_cast<juce::Component*> (shimmerKnob), static_cast<juce::Component*> (shimmerPitchRing.get()),
+                                static_cast<juce::Component*> (sizeKnob), static_cast<juce::Component*> (diffusionRing.get()),
+                                static_cast<juce::Component*> (lowDecayKnob), static_cast<juce::Component*> (highDecayKnob),
+                                static_cast<juce::Component*> (modulationKnob), static_cast<juce::Component*> (holdKnob) })
         c->setExplicitFocusOrder (++order);
 
     picture.onViewPicked = [this] (int choice) { setView (viewAt (choice)); };
@@ -195,6 +210,18 @@ LabelledKnob& Body::addKnob (const juce::String& parameterId, const juce::String
                                                      [parameterId] (double plain) { return readoutText (parameterId, plain); }, hint));
     addAndMakeVisible (*knobs.back());
     return *knobs.back();
+}
+
+staple::ParameterRing& Body::ring (const juce::String& parameterId)
+{
+    if (parameterId == ids::widthId)
+        return *widthRing;
+    if (parameterId == ids::lowCutId)
+        return *lowCutRing;
+    if (parameterId == ids::shimmerPitchId)
+        return *shimmerPitchRing;
+    jassert (parameterId == ids::diffusionId);
+    return *diffusionRing;
 }
 
 LabelledKnob& Body::labelledKnob (const juce::String& parameterId)
@@ -227,9 +254,9 @@ void Body::setExpanded (bool expanded)
 {
     processor.setExpandedView (expanded);
     expandedShown = expanded;
-    for (auto* k : { sizeKnob, lowCutKnob, diffusionKnob, widthKnob, lowDecayKnob, highDecayKnob, modulationKnob, holdKnob })
+    for (auto* k : { sizeKnob, lowDecayKnob, highDecayKnob, modulationKnob, holdKnob })
         k->setVisible (expanded);
-    shimmerPitch.setVisible (expanded);
+    diffusionRing->setVisible (expanded);
     resized();
     repaint();
     if (onExpandedChange)
@@ -309,14 +336,16 @@ void Body::resized()
     const bool expanded = isExpanded();
     const int heroHeight = heroRow.idealHeight();
     const int smallRow = toneKnob->idealHeight();
-    // Sync and Color's caption on the caption line, the knobs under it with their names on one line along the bottom.
-    const int captionRow = std::max (captionHeight, syncHeight);
-    const int mainRow = captionRow + std::max (heroHeight, smallRow);
+    // Sync (above Pre-delay's knob, inside the HeroRow, which keeps the knobs' faces under it) and Color's caption on the
+    // caption line, the knobs under it with their names on one line along the bottom.
+    const int iconRow = preDelayHero.knobTop();
+    const int captionRow = std::max (captionHeight, iconRow);
+    const int mainRow = captionRow + std::max (heroHeight - iconRow, smallRow);
     const int advancedRow = expanded ? captionHeight + smallRow + advancedGap : 0;
     // The rows' groups at their natural widths: the main row's HeroRow (Decay, Pre-delay and Mix, wider while the Duck
     // & Gate panel is open) and Color; the advanced row's Space, Tail and Gate.
     const std::vector<int> mainGroups { heroRow.idealWidth(), 3 * layout::controlColumn };
-    const std::vector<int> advancedGroups { 4 * layout::controlColumn, 3 * layout::controlColumn + shimmerPitchWidth, layout::controlColumn };
+    const std::vector<int> advancedGroups { layout::controlColumn, 3 * layout::controlColumn, layout::controlColumn };
     const auto rowWidth = [] (const std::vector<int>& groups) {
         return std::accumulate (groups.begin(), groups.end(), 0) + groupGap * static_cast<int> (groups.size() - 1);
     };
@@ -388,19 +417,10 @@ void Body::resized()
             x += w (width);
         };
         caption ("Space", x = lefts[0]);
-        for (auto* k : { sizeKnob, lowCutKnob, diffusionKnob, widthKnob })
-            place (k);
+        place (sizeKnob);
         caption ("Tail", x = lefts[1]);
         for (auto* k : { lowDecayKnob, highDecayKnob, modulationKnob })
             place (k);
-        {
-            // Shimmer Pitch: the switch level with the knobs' faces, and its name under it on their names' line.
-            const juce::Rectangle<int> slot (x, y + captionHeight, w (shimmerPitchWidth), smallRow);
-            const int face = slot.getY() + lowCutKnob->knob().getIdealSize() / 2;
-            const int switchWidth = std::min (slot.getWidth() - 8, shimmerPitch.idealWidth());
-            shimmerPitch.setBounds (juce::Rectangle<int> (switchWidth, SegmentedSwitch::height).withCentre ({ slot.getCentreX(), face }));
-            words.push_back ({ "Shimmer Pitch", slot.withTrimmedTop (lowCutKnob->labelTop()).withHeight (LabelledKnob::labelHeight), Words::Kind::label });
-        }
         caption ("Gate", x = lefts[2]);
         place (holdKnob);
         // A hairline between the advanced row and the main row.
@@ -416,18 +436,15 @@ void Body::resized()
     // Decay, Pre-delay and Mix in the HeroRow, their names on the row's name line.
     int x = lefts[0];
     heroRow.setBounds (x, y + mainRow - heroHeight, w (mainGroups[0]), heroHeight);
-    {
-        // Sync, a small pill on the caption line over Pre-delay, centred on it (the 92 px column leaves no room right
-        // of its name).
-        const auto hero = getLocalArea (&heroRow, preDelayHero.getBounds());
-        sync.setBounds (juce::Rectangle<int> (syncWidth, syncHeight).withCentre ({ hero.getCentreX(), y + captionRow / 2 }));
-    }
     caption ("Color", x = lefts[1]);
     for (auto* k : { toneKnob, distanceKnob, shimmerKnob })
     {
         k->setBounds (x, knobTop, w (layout::controlColumn), smallRow);
         x += w (layout::controlColumn);
     }
+    // The small knobs' rings over their knobs.
+    for (auto [r, k] : { std::pair { lowCutRing.get(), toneKnob }, std::pair { shimmerPitchRing.get(), shimmerKnob }, std::pair { diffusionRing.get(), sizeKnob } })
+        r->setBounds (getLocalArea (&k->knob(), k->knob().getLocalBounds()));
 
     slab.setDividers (std::move (dividers));
 }
