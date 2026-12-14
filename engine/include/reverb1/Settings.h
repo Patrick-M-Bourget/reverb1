@@ -26,7 +26,7 @@ namespace parameterRanges
 inline constexpr ParameterRange decaySeconds { 0.2, 20.0 };
 // Pre-delay while Sync is off, in ms.
 inline constexpr ParameterRange preDelayMs { 0.0, 500.0 };
-// Mix, Distance, Shimmer, Duck, Modulation and Diffusion, each a share from 0 to 1 (0 to 100%).
+// Mix, Distance, Shimmer, Duck and Character, each a share from 0 to 1 (0 to 100%).
 inline constexpr ParameterRange share { 0.0, 1.0 };
 // Tone, the tank's high cut, in Hz. The plugin never turns it off: its top is its brightest.
 inline constexpr ParameterRange toneHz { 1000.0, 20000.0 };
@@ -112,8 +112,9 @@ struct Settings
     double lowCutHz = 80.0;
     double lowDecay = 1.2;
     double highDecay = 0.6;
-    double modulation = 0.3;
-    double diffusion = 0.8;
+    // Character: clean (0) to lively to a chorus-like wash (1), one knob for Modulation, Diffusion and how firm the early
+    // reflections sound (characterVoicing). 30% plays as Modulation 30% and Diffusion 80% did.
+    double character = 0.3;
     // The wet signal's stereo width: 1 as it is, 0 mono, past 1 wider.
     double width = 1.0;
     int shimmerSemitones = 12;
@@ -152,6 +153,18 @@ struct SpaceVoicing
     double modulationHz;                             // the tank's first line's modulation rate
 };
 SpaceVoicing voicing (Space space);
+
+// What Character sets inside the reverb (Pro-R 2's Character, as a macro): the tank's and the Diffuser's modulation, as a
+// share of the deepest (Modulation), the Diffuser's Diffusion, and a gain on the early reflections in dB. On one
+// piecewise-linear curve through four points: 0% clean (no movement, dense, reflections as they are); 30% the old
+// defaults (Modulation 30%, Diffusion 80%); 60% lively (more movement, a little less dense so the echoes show,
+// reflections 2 dB firmer); 100% a chorus-like wash (full movement, Diffusion 60% so the chorus stays clear,
+// reflections back to 1 dB).
+struct CharacterVoicing
+{
+    double modulation, diffusion, reflectionGainDb;
+};
+CharacterVoicing characterVoicing (double character);
 
 // Whether Decay is at Infinite.
 bool isInfinite (const Settings& settings);

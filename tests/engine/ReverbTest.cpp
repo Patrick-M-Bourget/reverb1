@@ -3,7 +3,8 @@
 // over 30 s and lets nothing new in; a synced Pre-delay of 1/16 at 120 BPM puts the first reflection 125 ms late;
 // Shimmer raises the tail's spectral centroid as it rings, and Shimmer 0% leaves it bit for bit as with no shifter;
 // Infinite holds the tail, and holds it under its ceiling while the input plays on; and the wet level is the one the
-// Engine's header documents.
+// Engine's header documents. Character's default plays as the old Modulation and Diffusion did, and Decay reads true
+// at either end of it.
 
 #include "Play.h"
 
@@ -79,6 +80,37 @@ TEST_CASE ("The measured RT60 is Decay within 10%, at 0.5, 2.4 and 8 s, in every
             INFO (spaceName (space) << ", Decay " << decay << " s: RT60 " << measured << " s");
             CHECK (std::abs (measured / decay - 1.0) < 0.1);
         }
+}
+
+TEST_CASE ("Character's default plays as Modulation 30% and Diffusion 80% did, and Decay reads true at every Character")
+{
+    const auto defaults = characterVoicing (Settings {}.character);
+    CHECK (std::abs (defaults.modulation - 0.3) < 1.0e-12);
+    CHECK (std::abs (defaults.diffusion - 0.8) < 1.0e-12);
+    CHECK (std::abs (defaults.reflectionGainDb) < 1.0e-12);
+    // Clean to lively to chorus: the wobble only grows and the Diffuser only thins as Character rises.
+    double lastModulation = -1.0, lastDiffusion = 2.0;
+    for (int step = 0; step <= 20; ++step)
+    {
+        const auto v = characterVoicing (step / 20.0);
+        CHECK (v.modulation >= lastModulation);
+        CHECK (v.diffusion <= lastDiffusion);
+        lastModulation = v.modulation;
+        lastDiffusion = v.diffusion;
+    }
+    CHECK (std::abs (characterVoicing (0.0).modulation) < 1.0e-12);
+    CHECK (std::abs (characterVoicing (1.0).modulation - 1.0) < 1.0e-12);
+    CHECK (std::abs (characterVoicing (2.0).modulation - 1.0) < 1.0e-12);
+    constexpr double decay = 2.4;
+    for (const double character : { 0.0, 1.0 })
+    {
+        auto settings = plainTail (Space::hall, decay);
+        settings.character = character;
+        auto engine = prepared (settings);
+        const double measured = plugkit::test::rt60 (impulseResponse (*engine, sampleRate, decay + 0.5), sampleRate);
+        INFO ("Character " << character << ": RT60 " << measured << " s");
+        CHECK (std::abs (measured / decay - 1.0) < 0.1);
+    }
 }
 
 TEST_CASE ("High Decay x0.5 gives a high band's RT60 half the mid band's")
@@ -167,11 +199,11 @@ TEST_CASE ("Freeze holds the tail within 0.5 dB over 30 s, and lets no new input
 
 TEST_CASE ("Pre-delay synced to 1/16 at 120 BPM puts the first reflection 125 ms late, and follows the tempo")
 {
-    // Room's first reflection lands 3.1 ms after the input at Size 100%. With Modulation 0 the reverb is the same
+    // Room's first reflection lands 3.1 ms after the input at Size 100%. With Character 0 (no wobble) the reverb is the same
     // whenever the impulse arrives, so the whole response moves.
     auto settings = plainTail (Space::room, 1.0);
     settings.distance = 0.0;
-    settings.modulation = 0.0;
+    settings.character = 0.0;
     const auto firstSound = [] (const std::vector<float>& response)
     {
         std::size_t i = 0;

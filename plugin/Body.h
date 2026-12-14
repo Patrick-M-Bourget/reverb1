@@ -7,10 +7,10 @@
 //
 // Up front, in two groups, each keeping its knobs' columns:
 // Decay, Pre-delay (with its Sync icon above it) and Mix as large knobs in plugkit's HeroRow; and Color, with Tone,
-// Distance and Shimmer. Four knobs are multi-function knobs (Pat, 2026-12-14, as eq1's band Gain with its range ring),
+// Distance and Shimmer. Three knobs are multi-function knobs (Pat, 2026-12-14, as eq1's band Gain with its range ring),
 // a second parameter on the knob's ring (plugkit's ParameterRing): Width on Mix's, Low Cut on Tone's (the band the
 // space keeps, from Low Cut up to Tone on one 20 Hz to 20 kHz scale), Shimmer Pitch on Shimmer's (a detent per
-// interval) and Diffusion on Size's. Duck & Gate is eq1's slide-out panel on Mix (plugkit's SlideOutPanel), as
+// interval). Duck & Gate is eq1's slide-out panel on Mix (plugkit's SlideOutPanel), as
 // delay1's: a » beside Mix's name opens it, lit while Duck is up or the Gate is on; in it the Gate's threshold fader
 // over the key's level, the Gate's on switch, the Key choice, and Duck and Gate Release. Closed by default; the
 // processor remembers whether it is open while the editor closes and opens again. Every knob has its name
@@ -19,8 +19,8 @@
 // compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space is
 // the footer's selector.
 //
-// The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size, with
-// Diffusion on its ring); Tail (Low Decay, High Decay, Modulation); and the Gate's Hold. The slab
+// The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size); Tail
+// (Low Decay, High Decay, Character); and the Gate's Hold. The slab
 // grows up over the visualizer for it, and wider only as far as that row needs. What Duck and the Gate listen to is the
 // Key choice in their panel. Whether it is open, and which view the visualizer shows (the Tail, Room and
 // Field switch in its top-left corner), the processor holds and saves with the session, in no Preset or A/B side and
@@ -78,10 +78,10 @@ public:
     staple::SlideOutPanel& duckGatePanel() { return duckGate; }
     staple::ChoiceChip& keyChoice() { return keyChip; }
     // The small knob on the host parameter with this ID (Tone, Distance, Shimmer, Size, Low Decay, High Decay,
-    // Modulation, Gate Hold).
+    // Character, Gate Hold).
     LabelledKnob& labelledKnob (const juce::String& parameterId);
     // The ring on a knob that sets the host parameter with this ID (Width on Mix, Low Cut on Tone, Shimmer Pitch on
-    // Shimmer, Diffusion on Size).
+    // Shimmer).
     staple::ParameterRing& ring (const juce::String& parameterId);
     // The group captions the body draws, as laid out (the advanced row's only: the main row has none).
     juce::StringArray captions() const
@@ -139,8 +139,8 @@ private:
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *toneKnob = nullptr, *distanceKnob = nullptr, *shimmerKnob = nullptr;
     LabelledKnob* sizeKnob = nullptr;
-    std::unique_ptr<staple::ParameterRing> widthRing, lowCutRing, shimmerPitchRing, diffusionRing;
-    LabelledKnob *lowDecayKnob = nullptr, *highDecayKnob = nullptr, *modulationKnob = nullptr, *holdKnob = nullptr;
+    std::unique_ptr<staple::ParameterRing> widthRing, lowCutRing, shimmerPitchRing;
+    LabelledKnob *lowDecayKnob = nullptr, *highDecayKnob = nullptr, *characterKnob = nullptr, *holdKnob = nullptr;
 
     // The captions and words the body draws over the slab, each in its area: an amber group caption, a control's
     // label (as a knob's) or a grey hint.

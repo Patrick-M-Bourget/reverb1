@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 
 namespace reverb1
 {
@@ -54,6 +55,31 @@ SpaceVoicing voicing (Space space)
         case Space::plate: return { ReflectionPattern::None, 0.0071, 0.031, 0.35, 0.6, 1.1 };
     }
     return voicing (Space::hall);
+}
+
+CharacterVoicing characterVoicing (double character)
+{
+    struct Point
+    {
+        double at;
+        CharacterVoicing voicing;
+    };
+    static constexpr Point points[] = { { 0.0, { 0.0, 0.85, 0.0 } },
+                                        { 0.3, { 0.3, 0.8, 0.0 } },
+                                        { 0.6, { 0.55, 0.72, 2.0 } },
+                                        { 1.0, { 1.0, 0.6, 1.0 } } };
+    const double c = std::clamp (character, 0.0, 1.0);
+    for (size_t i = 1; i < std::size (points); ++i)
+        if (c <= points[i].at)
+        {
+            const auto& a = points[i - 1];
+            const auto& b = points[i];
+            const double t = (c - a.at) / (b.at - a.at);
+            const auto mix = [t] (double from, double to) { return from + (to - from) * t; };
+            return { mix (a.voicing.modulation, b.voicing.modulation), mix (a.voicing.diffusion, b.voicing.diffusion),
+                     mix (a.voicing.reflectionGainDb, b.voicing.reflectionGainDb) };
+        }
+    return points[std::size (points) - 1].voicing;
 }
 
 bool isInfinite (const Settings& settings) { return std::isinf (settings.decaySeconds); }

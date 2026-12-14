@@ -36,8 +36,7 @@ TEST_CASE ("Engine does not allocate while processing or taking new settings and
         settings.lowCutHz = block % 3 == 0 ? 0.0 : 20.0 + 15.0 * block;
         settings.lowDecay = 0.5 + (block % 4) / 2.0;
         settings.highDecay = 0.2 + (block % 5) / 5.0;
-        settings.modulation = (block % 7) / 6.0;
-        settings.diffusion = (block % 9) / 8.0;
+        settings.character = (block % 7) / 6.0;
         settings.width = (block % 7) / 4.0;
         settings.shimmerSemitones = reverb1::shimmerIntervals[static_cast<std::size_t> (block % 5)];
         settings.gateHoldMs = 10.0 + 15.0 * block;

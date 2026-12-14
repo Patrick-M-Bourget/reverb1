@@ -78,12 +78,12 @@ Body::Body (PluginProcessor& p)
     sizeKnob = &addKnob (ids::sizeId, "Size", "Room size");
     lowDecayKnob = &addKnob (ids::lowDecayId, "Low Decay", "Bass length");
     highDecayKnob = &addKnob (ids::highDecayId, "High Decay", "Treble length");
-    modulationKnob = &addKnob (ids::modulationId, "Modulation", "Movement");
+    characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus");
     holdKnob = &addKnob (ids::gateHoldId, "Hold", "Stays open");
     holdKnob->setAccent (colour::dynRange);
 
     // The multi-function knobs: Width on Mix's ring, Low Cut on Tone's (the band the space keeps), Shimmer Pitch on
-    // Shimmer's (a detent per interval) and Diffusion on Size's, each read as its readout says.
+    // Shimmer's (a detent per interval), each read as its readout says.
     const auto makeRing = [this] (staple::Knob& dial, const char* id, staple::ParameterRing::Fill fill, const juce::String& help) {
         auto made = std::make_unique<staple::ParameterRing> (dial, parameter (id), fill);
         const juce::String parameterId (id);
@@ -107,9 +107,8 @@ Body::Body (PluginProcessor& p)
     shimmerPitchRing = makeRing (shimmerKnob->knob(), ids::shimmerPitchId, Fill::fromStart, "Shimmer Pitch, on Shimmer's ring: interval the tail climbs");
     shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
     shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
-    diffusionRing = makeRing (sizeKnob->knob(), ids::diffusionId, Fill::fromStart, "Diffusion, on Size's ring: echoes to wash");
     mixHero.addRing (*widthRing);
-    for (auto* r : { lowCutRing.get(), shimmerPitchRing.get(), diffusionRing.get() })
+    for (auto* r : { lowCutRing.get(), shimmerPitchRing.get() })
         addAndMakeVisible (*r);
     preDelayHero.setTopIcons ({ &sync });
 
@@ -184,9 +183,9 @@ Body::Body (PluginProcessor& p)
                                 static_cast<juce::Component*> (&heroRow), static_cast<juce::Component*> (toneKnob),
                                 static_cast<juce::Component*> (lowCutRing.get()), static_cast<juce::Component*> (distanceKnob),
                                 static_cast<juce::Component*> (shimmerKnob), static_cast<juce::Component*> (shimmerPitchRing.get()),
-                                static_cast<juce::Component*> (sizeKnob), static_cast<juce::Component*> (diffusionRing.get()),
+                                static_cast<juce::Component*> (sizeKnob),
                                 static_cast<juce::Component*> (lowDecayKnob), static_cast<juce::Component*> (highDecayKnob),
-                                static_cast<juce::Component*> (modulationKnob), static_cast<juce::Component*> (holdKnob) })
+                                static_cast<juce::Component*> (characterKnob), static_cast<juce::Component*> (holdKnob) })
         c->setExplicitFocusOrder (++order);
 
     picture.onViewPicked = [this] (int choice) { setView (viewAt (choice)); };
@@ -221,10 +220,8 @@ staple::ParameterRing& Body::ring (const juce::String& parameterId)
         return *widthRing;
     if (parameterId == ids::lowCutId)
         return *lowCutRing;
-    if (parameterId == ids::shimmerPitchId)
-        return *shimmerPitchRing;
-    jassert (parameterId == ids::diffusionId);
-    return *diffusionRing;
+    jassert (parameterId == ids::shimmerPitchId);
+    return *shimmerPitchRing;
 }
 
 LabelledKnob& Body::labelledKnob (const juce::String& parameterId)
@@ -267,9 +264,8 @@ void Body::setExpanded (bool expanded)
 {
     processor.setExpandedView (expanded);
     expandedShown = expanded;
-    for (auto* k : { sizeKnob, lowDecayKnob, highDecayKnob, modulationKnob, holdKnob })
+    for (auto* k : { sizeKnob, lowDecayKnob, highDecayKnob, characterKnob, holdKnob })
         k->setVisible (expanded);
-    diffusionRing->setVisible (expanded);
     resized();
     repaint();
     if (onExpandedChange)
@@ -432,7 +428,7 @@ void Body::resized()
         caption ("Space", x = lefts[0]);
         place (sizeKnob);
         caption ("Tail", x = lefts[1]);
-        for (auto* k : { lowDecayKnob, highDecayKnob, modulationKnob })
+        for (auto* k : { lowDecayKnob, highDecayKnob, characterKnob })
             place (k);
         caption ("Gate", x = lefts[2]);
         place (holdKnob);
@@ -457,7 +453,7 @@ void Body::resized()
         x += w (layout::controlColumn);
     }
     // The small knobs' rings over their knobs.
-    for (auto [r, k] : { std::pair { lowCutRing.get(), toneKnob }, std::pair { shimmerPitchRing.get(), shimmerKnob }, std::pair { diffusionRing.get(), sizeKnob } })
+    for (auto [r, k] : { std::pair { lowCutRing.get(), toneKnob }, std::pair { shimmerPitchRing.get(), shimmerKnob } })
         r->setBounds (getLocalArea (&k->knob(), k->knob().getLocalBounds()));
 
     slab.setDividers (std::move (dividers));

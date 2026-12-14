@@ -12,9 +12,10 @@
 // - Pre-delay: a DelayLine read Pre-delay's whole samples late (its ms, or its Note Value at the host's tempo),
 //   crossfading to a new time (plugkit's DelayTime, Crossfade mode), so a change neither clicks nor bends.
 // - Early reflections: plugkit's EarlyReflections, the Space's pattern at Size, from the pre-delayed input.
-// - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, by Diffusion.
+// - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, its density from
+//   Character (characterVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
-//   multipliers, Tone as its high cut, Modulation as its reads' wobble. Freeze and Infinite Decay make it lossless.
+//   multipliers, Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
 // - Shimmer: plugkit's PitchShifter at Shimmer Pitch, run as the tank's feedback stage, its share Shimmer. At 0 the
 //   tank plays bit for bit as with no stage.
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at

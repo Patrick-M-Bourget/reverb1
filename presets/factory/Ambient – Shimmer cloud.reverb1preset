@@ -5,5 +5,5 @@
   <PARAM id="decay" value="6.0"/>
   <PARAM id="shimmer" value="45.0"/>
   <PARAM id="shimmer_pitch" value="2.0"/>
-  <PARAM id="modulation" value="60.0"/>
+  <PARAM id="character" value="65.0"/>
 </reverb1>

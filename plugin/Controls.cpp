@@ -23,7 +23,7 @@ juce::String readoutText (const juce::String& id, double plain)
 {
     namespace ranges = parameterRanges;
     if (id == ids::mixId || id == ids::distanceId || id == ids::shimmerId || id == ids::duckId || id == ids::sizeId
-        || id == ids::modulationId || id == ids::diffusionId || id == ids::widthId)
+        || id == ids::characterId || id == ids::widthId)
         return valueText::percent (plain);
     if (id == ids::decayId)
         return decayReadout (plain);

@@ -119,7 +119,7 @@ std::map<juce::String, reverb1::Settings> specSettings()
               s.decaySeconds = 6.0;
               s.shimmer = 0.45;
               s.shimmerSemitones = 12;
-              s.modulation = 0.6;
+              s.character = 0.65;
           }) },
         { "Endless", with ([] (auto& s) {
               s.space = Space::hall;
@@ -176,8 +176,7 @@ void checkSettings (const reverb1::Settings& held, const reverb1::Settings& want
     checkClose (held.lowCutHz, wanted.lowCutHz);
     checkClose (held.lowDecay, wanted.lowDecay);
     checkClose (held.highDecay, wanted.highDecay);
-    checkClose (held.modulation, wanted.modulation);
-    checkClose (held.diffusion, wanted.diffusion);
+    checkClose (held.character, wanted.character);
     checkClose (held.width, wanted.width);
     CHECK (held.shimmerSemitones == wanted.shimmerSemitones);
     checkClose (held.gateHoldMs, wanted.gateHoldMs);
