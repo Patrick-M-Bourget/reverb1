@@ -94,9 +94,10 @@ struct Settings
     plugkit::NoteValue preDelayNote { plugkit::NoteLength::sixteenth, plugkit::NoteFeel::straight };
     // The wet share of the output: dry 1 - mix, wet mix.
     double mix = 0.25;
-    // Tone, the tank's high cut, in Hz; 0 is Off.
+    // Tone (Brightness), the tank's high cut, in Hz, which also shortens the highs' decay (effectiveHighDecay).
     double toneHz = 7000.0;
-    // Near (0) to far (1): the early reflections against the tail.
+    // Near (0) to far (1): the early reflections against the tail, and how slowly and diffusely the tail builds
+    // (distanceVoicing).
     double distance = 0.4;
     // Shimmer: the share of what feeds back in the tank that goes through the pitch shifter, at shimmerSemitones.
     double shimmer = 0.0;
@@ -113,6 +114,7 @@ struct Settings
     // Low Cut on what enters the reverb, in Hz; 0 is Off.
     double lowCutHz = 80.0;
     double lowDecay = 1.2;
+    // High Decay: a trim on the highs' decay, which Tone shortens as well (effectiveHighDecay).
     double highDecay = 0.6;
     // Character: clean (0) to lively to a chorus-like wash (1), one knob for Modulation, Diffusion and how firm the early
     // reflections sound (characterVoicing). 30% plays as Modulation 30% and Diffusion 80% did.
@@ -167,6 +169,23 @@ struct CharacterVoicing
     double modulation, diffusion, reflectionGainDb;
 };
 CharacterVoicing characterVoicing (double character);
+
+// What Distance sets besides the early against the late (Pro-R 2's Distance: near is bright and immediate, far builds up
+// slowly into a more diffuse tail). How much later the tail starts than the early reflections, in ms, up to
+// maxTailOnsetMs far; the early reflections' high cut, a one-pole from 12 kHz just off near to 5 kHz far (0 is none, at
+// Distance 0); and the Diffusion added on top of Character's, up to maxExtraDiffusion. At 0 all three are nothing.
+inline constexpr double maxTailOnsetMs = 20.0;
+inline constexpr double maxExtraDiffusion = 0.15;
+struct DistanceVoicing
+{
+    double tailOnsetMs, earlyHighCutHz, extraDiffusion;
+};
+DistanceVoicing distanceVoicing (double distance);
+// Brightness (Tone, as Pro-R 2's Brightness): a darker Tone also makes the highs die sooner, as a real room's do. The
+// factor Tone puts on High Decay, 1 at 20 kHz (or Off) down to 0.5 at 1 kHz, on a log scale of Hz.
+double brightnessDecayFactor (double toneHz);
+// What the tank's highs ring for, as a multiplier of Decay: High Decay, a trim, times brightnessDecayFactor of Tone.
+double effectiveHighDecay (const Settings& settings);
 
 // Whether Decay is at Infinite.
 bool isInfinite (const Settings& settings);

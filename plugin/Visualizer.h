@@ -141,8 +141,9 @@ private:
     // Where a band's handle stands on its lower edge: share of the way along a band ringing for rt60 seconds, scale
     // its height (the highs' band is drawn inside the lows').
     juce::Point<float> bandPoint (double rt60, double share, float scale) const;
-    // The Low Decay or High Decay multiplier a drag of pixels sideways from the multiplier from lands on.
-    double bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double from, float pixels, bool fine) const;
+    // The Low Decay or High Decay multiplier a drag of pixels sideways from the multiplier from lands on, the band ringing
+    // for Decay times the multiplier times scale.
+    double bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double scale, double from, float pixels, bool fine) const;
     // Tail's time for an x.
     double timeAtX (float x) const;
     // Room's back wall half-width at a Size (a share, 1 for 100%), and the listener's y at a Distance (a share).

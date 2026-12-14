@@ -86,12 +86,12 @@ TEST_CASE ("Every knob's name is under it, and what it does shows in the help st
     CHECK (strip.isVisible());
     CHECK (strip.getY() > editor.footer().getBottom());
     auto& tone = host.showing<staple::Knob> ("Tone");
-    CHECK (staple::helpAt (&tone).text == "Dark to bright");
+    CHECK (staple::helpAt (&tone).text == "Dark to bright; darker highs also die sooner");
     CHECK (staple::helpAt (&tone).title == "Tone");
     auto& decay = host.showing<staple::Knob> ("Decay");
     CHECK (staple::helpAt (&decay).text == "How long it rings");
     strip.showHelpOf (&tone);
-    CHECK (strip.shown().text == "Dark to bright");
+    CHECK (strip.shown().text == "Dark to bright; darker highs also die sooner");
 }
 
 TEST_CASE ("Cmd-B toggles Global Bypass, as one undo step")

@@ -38,9 +38,13 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
     freeze.prepare (sampleRate);
     for (auto& state : lowCut)
         state.reset();
-    preDelayLine.prepare (maxChannels, plugkit::delaySamplesFor (longestPreDelaySeconds, sampleRate) + 2);
+    preDelayLine.prepare (maxChannels, plugkit::delaySamplesFor (longestPreDelaySeconds + maxTailOnsetMs / 1000.0, sampleRate) + 2);
     preDelay.prepare (sampleRate, preDelayTarget());
     preDelay.setMode (plugkit::DelayTimeMode::crossfade);
+    tailDelay.prepare (sampleRate, tailDelayTarget());
+    tailDelay.setMode (plugkit::DelayTimeMode::crossfade);
+    for (auto& state : earlyHighCut)
+        state.reset();
     early.prepare (sampleRate);
     early.reset();
     diffuser.prepare (sampleRate, maxChannels, diffuserStages, plugkit::defaultMaxDiffuserSize);
@@ -77,13 +81,15 @@ void Engine::setTransport (const plugkit::Transport& newTransport)
 {
     transport = newTransport;
     preDelay.setTarget (preDelayTarget());
+    tailDelay.setTarget (tailDelayTarget());
 }
 
 double Engine::tailSecondsFor (const Settings& settings, double bpm)
 {
     if (settings.freeze || isInfinite (settings))
         return std::numeric_limits<double>::infinity();
-    return preDelaySeconds (settings, bpm) + 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
+    return preDelaySeconds (settings, bpm) + distanceVoicing (settings.distance).tailOnsetMs / 1000.0
+           + 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
 }
 
 int Engine::latencySamplesFor (const Settings&, double) { return 0; }
@@ -111,6 +117,11 @@ double Engine::preDelayTarget() const
     return std::round (preDelaySeconds (current, transport.tempo()) * sampleRate) + 1.0;
 }
 
+double Engine::tailDelayTarget() const
+{
+    return preDelayTarget() + std::round (distanceVoicing (current.distance).tailOnsetMs / 1000.0 * sampleRate);
+}
+
 void Engine::apply (bool snap)
 {
     const auto v = voicing (current.space);
@@ -131,19 +142,24 @@ void Engine::apply (bool snap)
 
     tank.setDecay (infinite ? parameterRanges::decaySeconds.high
                             : std::clamp (current.decaySeconds, parameterRanges::decaySeconds.low, parameterRanges::decaySeconds.high));
-    tank.setDecayMultipliers (current.lowDecay, current.highDecay);
+    tank.setDecayMultipliers (current.lowDecay, effectiveHighDecay (current));
     tank.setHighCut (current.toneHz);
     tank.setLossless (current.freeze || infinite);
     const auto character = characterVoicing (current.character);
     tank.setModulation (character.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
     tank.setFeedbackShare (current.shimmer);
-    diffuser.setDiffusion (character.diffusion);
+    const auto distance = distanceVoicing (current.distance);
+    diffuser.setDiffusion (character.diffusion + distance.extraDiffusion);
+    earlyHighCutOn = distance.earlyHighCutHz > 0.0;
+    if (earlyHighCutOn)
+        earlyHighCutCoefficients = plugkit::onePole (distance.earlyHighCutHz, sampleRate);
     diffuser.setModulation (character.modulation * plugkit::maxDiffuserModulationMs * v.modulationScale);
     shifter.setSemitones (current.shimmerSemitones);
     early.setLevel (earlyLevelScale * std::pow (10.0, character.reflectionGainDb / 20.0) * (1.0 - std::clamp (current.distance, 0.0, 1.0)));
     freeze.setFrozen (current.freeze);
     freeze.setBypassed (current.globalBypass);
     preDelay.setTarget (preDelayTarget());
+    tailDelay.setTarget (tailDelayTarget());
 
     const auto glideTo = [snap] (plugkit::Smoother& smoother, double value)
     {
@@ -197,6 +213,7 @@ void Engine::apply (bool snap)
         shifter.snap();
         freeze.snap();
         preDelay.jumpTo (preDelayTarget());
+        tailDelay.jumpTo (tailDelayTarget());
         ducker.reset();
     }
 }
@@ -306,8 +323,13 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
         }
         preDelayLine.advance();
         preDelay.next();
-        for (int ch = 0; ch < maxChannels; ++ch)
-            wet[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)] = preDelay.read (preDelayLine, ch, preDelayInterpolation);
+        tailDelay.next();
+        for (std::size_t c = 0; c < maxChannels; ++c)
+        {
+            const auto ch = static_cast<int> (c);
+            reflections[c][static_cast<std::size_t> (i)] = preDelay.read (preDelayLine, ch, preDelayInterpolation);
+            wet[c][static_cast<std::size_t> (i)] = tailDelay.read (preDelayLine, ch, preDelayInterpolation);
+        }
     }
 
     std::array<float*, maxChannels> wetPointers { wet[0].data(), wet[1].data() };
@@ -315,12 +337,14 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
     std::array<float*, maxChannels> tailPointers { tail[0].data(), tail[1].data() };
     const AudioBlock wetPiece { wetPointers.data(), maxChannels, n };
 
-    // The early reflections, from the pre-delayed input.
-    for (std::size_t c = 0; c < maxChannels; ++c)
-        std::copy (wet[c].begin(), wet[c].begin() + n, reflections[c].begin());
+    // The early reflections, from the pre-delayed input, darker as Distance moves away.
     early.process ({ reflectionPointers.data(), maxChannels, n });
+    if (earlyHighCutOn)
+        for (std::size_t c = 0; c < maxChannels; ++c)
+            for (std::size_t i = 0; i < static_cast<std::size_t> (n); ++i)
+                reflections[c][i] = static_cast<float> (earlyHighCut[c].lowPass (earlyHighCutCoefficients, reflections[c][i]));
 
-    // The diffused input into the tank, at Infinite's ceiling's share, with Shimmer's pitch shifter in its feedback.
+    // The diffused input into the tank, read Distance's onset after the early reflections, at Infinite's ceiling's share, with Shimmer's pitch shifter in its feedback.
     diffuser.process (wetPiece);
     if (! (tankInput.isSettled() && tankInput.value() == 1.0))
         for (int i = 0; i < n; ++i)
