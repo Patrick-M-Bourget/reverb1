@@ -105,6 +105,8 @@ struct Settings
     double duck = 0.0;
     bool gateOn = false;
     double gateThresholdDb = -40.0;
+    // Duck & Gate Bypass: Duck and the Gate keep their settings and apply none.
+    bool duckGateBypass = false;
     // Freeze: the input into the reverb fades out and the tank holds what rings, losing nothing.
     bool freeze = false;
     double size = 1.0;

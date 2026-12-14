@@ -36,6 +36,7 @@ inline constexpr const char* shimmerPitchId = "shimmer_pitch";
 inline constexpr const char* gateHoldId = "gate_hold";
 inline constexpr const char* gateReleaseId = "gate_release";
 inline constexpr const char* keySourceId = "key_source";
+inline constexpr const char* duckGateBypassId = "duck_gate_bypass";
 // The Output section's, plugkit's and eq1's (plugkit/ui/OutputParameters.h): Auto Gain, Output Gain, Output Pan, Pan
 // Mode and Phase Invert.
 inline constexpr const char* autoGainId = "auto_gain";
@@ -96,6 +97,7 @@ private:
     std::atomic<float>* gateHold;
     std::atomic<float>* gateRelease;
     std::atomic<float>* keySource;
+    std::atomic<float>* duckGateBypass;
     plugkit::ui::OutputParameterReader output;
     std::atomic<float>* globalBypass;
     std::atomic<bool> freeze { false };

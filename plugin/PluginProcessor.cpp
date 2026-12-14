@@ -22,10 +22,10 @@ namespace
 {
 
 const juce::Identifier versionProperty { "version" };
-// The editor's own view, saved with the session beside the parameters: which view the visualizer shows, and whether
-// the advanced row is open.
+// The editor's own view, saved with the session beside the parameters: which view the visualizer shows. "advanced"
+// is whether the advanced row was open, which sessions saved before the strip replaced it still hold: dropped on restore.
 const juce::Identifier viewProperty { "view" }, advancedProperty { "advanced" };
-const juce::String tailView { "tail" }, roomView { "room" }, fieldView { "field" }, advancedOpen { "open" }, advancedClosed { "closed" };
+const juce::String tailView { "tail" }, roomView { "room" }, fieldView { "field" };
 
 double peakDb (float peak) { return peak > 0.0f ? std::max (plugkit::levelFloorDb, plugkit::gainToDecibels (static_cast<double> (peak))) : plugkit::levelFloorDb; }
 
@@ -283,7 +283,6 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = sessionState.saved();
     state.setProperty (viewProperty, view() == View::field ? fieldView : view() == View::room ? roomView : tailView, nullptr);
-    state.setProperty (advancedProperty, expandedView() ? advancedOpen : advancedClosed, nullptr);
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -293,12 +292,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (parameters.state.getType()))
         return;
-    // A session saved without the editor's view, or by a host that dropped it, opens on Tail with the advanced row
-    // closed.
+    // A session saved without the editor's view, or by a host that dropped it, opens on Tail.
     sessionState.restore (juce::ValueTree::fromXml (*xml), [this] (juce::ValueTree& state) {
         const auto shown = state.getProperty (viewProperty).toString();
         setView (shown == fieldView ? View::field : shown == roomView ? View::room : View::tail);
-        setExpandedView (state.getProperty (advancedProperty).toString() == advancedOpen);
         state.removeProperty (viewProperty, nullptr);
         state.removeProperty (advancedProperty, nullptr);
     });

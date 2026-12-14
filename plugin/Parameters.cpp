@@ -190,7 +190,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                                                               shimmerIntervalIndex (defaults.shimmerSemitones)),
                 floatParameter (gateHoldId, "Gate Hold", logRange (ranges::gateHoldMs), defaults.gateHoldMs, withText (0, "ms")),
                 floatParameter (gateReleaseId, "Gate Release", logRange (ranges::gateReleaseMs), defaults.gateReleaseMs, withText (0, "ms")),
-                choiceParameter (keySourceId, "Key Source", keySources, keySourceName, defaults.keySource));
+                choiceParameter (keySourceId, "Key Source", keySources, keySourceName, defaults.keySource),
+                onOff (duckGateBypassId, "Duck & Gate Bypass", defaults.duckGateBypass));
     plugkit::ui::addOutputParameters (layout);
     layout.add (onOff (globalBypassId, "Global Bypass", false));
     return layout;
@@ -219,6 +220,7 @@ SettingsReader::SettingsReader (juce::AudioProcessorValueTreeState& parameters)
       gateHold (parameters.getRawParameterValue (gateHoldId)),
       gateRelease (parameters.getRawParameterValue (gateReleaseId)),
       keySource (parameters.getRawParameterValue (keySourceId)),
+      duckGateBypass (parameters.getRawParameterValue (duckGateBypassId)),
       output (parameters),
       globalBypass (parameters.getRawParameterValue (globalBypassId))
 {
@@ -245,6 +247,7 @@ Settings SettingsReader::read() const
              .duck = shareOf (duck),
              .gateOn = isOn (gate),
              .gateThresholdDb = plainOf (gateThreshold),
+             .duckGateBypass = isOn (duckGateBypass),
              .freeze = freeze.load(),
              .size = shareOf (size),
              .lowCutHz = lowCutHz <= ranges::lowCutHz.low ? 0.0 : lowCutHz,

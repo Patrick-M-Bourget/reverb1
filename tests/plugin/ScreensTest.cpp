@@ -57,7 +57,7 @@ void shot (Editor& host, const juce::String& name)
 
 } // namespace
 
-TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "[.screens]")
+TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Gate card, and Freeze on", "[.screens]")
 {
     Editor host;
     auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
@@ -66,19 +66,15 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     playHits (host, 1.6);
     shot (host, "closed");
 
-    click (dynamic_cast<reverb1::PluginEditor&> (*host.editor).footer().advancedToggle());
-    playHits (host, 1.2);
-    shot (host, "advanced-open");
-
-    // The rings set: Width on Mix, Low Cut on Tone (the band from Low Cut up to Tone), Shimmer Pitch on
-    // Shimmer.
-    host.set (reverb1::parameters::widthId, 60.0f);
-    host.set (reverb1::parameters::lowCutId, 300.0f);
+    // The rings set: Shimmer Pitch on Shimmer, and Duck on Mix, which brings X, power and » over Mix.
     host.set (reverb1::parameters::shimmerId, 40.0f);
     host.set (reverb1::parameters::shimmerPitchId, 3.0f);
+    host.set (reverb1::parameters::duckId, 35.0f);
+    playHits (host, 1.2);
     shot (host, "rings-set");
+    host.set (reverb1::parameters::duckId, 0.0f);
+    host.set (reverb1::parameters::shimmerId, 0.0f);
 
-    body.setExpanded (false);
     click (body.freezeButton());
     playHits (host, 0.8);
     shot (host, "frozen");
@@ -112,17 +108,21 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     tone.mouseExit (harness::mouseEvent (tone, at, {}, at));
     editor.helpStrip().showHelpOf (nullptr);
 
-    // Duck & Gate open beside Mix, Duck up and the Gate on, in Tail, and with the advanced row open.
+    // Duck & Gate's card open over Mix, Duck up and the Gate on, in Tail.
     host.set (reverb1::parameters::duckId, 30.0f);
     host.set (reverb1::parameters::gateId, 1.0f);
-    body.mainRow().showPanel (body.mixControl(), true, false);
+    host.settle (200);
+    body.duckGateIcons().setOpen (true);
     playHits (host, 1.2);
     shot (host, "duck-gate-open");
-    body.setExpanded (true);
-    playHits (host, 1.2);
-    shot (host, "duck-gate-open-advanced");
-    body.setExpanded (false);
-    body.mainRow().showPanel (body.mixControl(), false, false);
+    body.duckGateIcons().setOpen (false);
+
+    // The smallest window.
+    constexpr auto window = reverb1::PluginProcessor::window;
+    host.editor->setSize (window.minimum.x, window.minimum.y);
+    playHits (host, 0.8);
+    shot (host, "smallest");
+    host.editor->setSize (window.defaultSize.x, window.defaultSize.y);
 
     editor.footer().outputReadout().onClick();
     playHits (host, 0.6);

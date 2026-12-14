@@ -1,29 +1,25 @@
 #pragma once
 
-// reverb1's editor body, laid out as delay1's and gate1's are: the visualizer (Visualizer.h) fills the top, with plugkit's
-// Output Meter at its right,
-// and the controls sit on one slab in eq1's floating shape: a bell slab centred on the bottom, as wide as its rows,
-// with the visualizer running on behind it and no outline round it (plugkit's ControlSlab::floatingBounds; Pat, Dec 13).
+// reverb1's editor body, in FabFilter Pro-R 2's compact layout (Pat, 2026-12-14; ideas, not its
+// look): the visualizer (Visualizer.h) fills the window, with plugkit's Output Meter at its right, and every control sits
+// in one thin strip on eq1's floating bell slab centred on the bottom (plugkit's ControlSlab::floatingBounds), the
+// visualizer running on behind it.
 //
-// Up front, in two groups, each keeping its knobs' columns:
-// Decay, Pre-delay (with its Sync icon above it) and Mix as large knobs in plugkit's HeroRow; and Color, with Tone,
-// Distance and Shimmer. Three knobs are multi-function knobs (Pat, 2026-12-14, as eq1's band Gain with its range ring),
-// a second parameter on the knob's ring (plugkit's ParameterRing): Width on Mix's, Low Cut on Tone's (the band the
-// space keeps, from Low Cut up to Tone on one 20 Hz to 20 kHz scale), Shimmer Pitch on Shimmer's (a detent per
-// interval). Duck & Gate is eq1's slide-out panel on Mix (plugkit's SlideOutPanel), as
-// delay1's: a » beside Mix's name opens it, lit while Duck is up or the Gate is on; in it the Gate's threshold fader
-// over the key's level, the Gate's on switch, the Key choice, and Duck and Gate Release. Closed by default; the
-// processor remembers whether it is open while the editor closes and opens again. Every knob has its name
-// under it, as eq1's: its value shows while the pointer is over it or it is dragged (plugkit's Knob Readout, where a
-// double-click types one), and its short plain hint, what it does, in the help strip under the footer. The Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a
-// compact pill on the visualizer's top bar, after the View Switch (no State Light: Freeze, lit, says the tail holds). Space is
-// the footer's selector.
+// The strip, left to right: Pre-delay (its Sync icon above it), Character, Shimmer (Shimmer Pitch on its ring, a detent
+// per interval) and Distance; the Decay wheel in the middle (plugkit's Wheel), rising into the display through the
+// slab's bell, the decay time and the Space's name always in its face, Size as a satellite on its upper-right rim and
+// the Space as a dot per choice round its upper left; then Tone, Low Cut, Width and Mix. Duck is on Mix's ring (Pat's
+// point 3). Over Mix, eq1's X, power and » (plugkit's SectionIcons) fade in while Duck is up or the Gate is on: X puts
+// both back, power is Duck & Gate Bypass, and » opens Duck & Gate as a card floating over the display above Mix
+// (plugkit's SlideOutPanel::showAsCard), so the strip never widens: the Gate's threshold fader over the key's level, the
+// Gate's on switch, the Key choice, and Gate Release with Hold on its ring. Whether the card is open the processor
+// holds while the editor closes and opens again.
 //
-// The footer's Advanced (plugkit-ui's FooterAdvanced) opens the advanced row above the main row: Space (Size); Tail
-// (Low Decay, High Decay, Character); and the Gate's Hold. The slab
-// grows up over the visualizer for it, and wider only as far as that row needs. What Duck and the Gate listen to is the
-// Key choice in their panel. Whether it is open, and which view the visualizer shows (the Tail, Room and
-// Field switch in its top-left corner), the processor holds and saves with the session, in no Preset or A/B side and
+// Every knob has its name under it, as eq1's: its value shows while the pointer is over it or it is dragged (plugkit's
+// Knob Readout, where a double-click types one), and its short plain hint in the help strip under the footer. The
+// Pre-delay knob sets its Note Value while Sync is on, else the time in ms. Freeze is a compact pill on the visualizer's
+// top bar, after the View Switch. Low Decay and High Decay are the Tail view's LOWS and HIGHS handles. Which view the
+// visualizer shows (Tail, Room or Field) the processor holds and saves with the session, in no Preset or A/B side and
 // no undo step.
 
 #include "Controls.h"
@@ -33,17 +29,16 @@
 #include "plugkit/ui/MeterLabel.h"
 #include "plugkit/ui/OutputMeter.h"
 #include "plugkit/ui/staple/controls/ChoiceChip.h"
-#include "plugkit/ui/staple/controls/HeroRow.h"
-#include "plugkit/ui/staple/controls/ParameterRing.h"
 #include "plugkit/ui/staple/controls/IconButton.h"
-#include "plugkit/ui/staple/controls/SlideOutPanel.h"
 #include "plugkit/ui/staple/controls/Knob.h"
+#include "plugkit/ui/staple/controls/ParameterRing.h"
+#include "plugkit/ui/staple/controls/SectionIcons.h"
+#include "plugkit/ui/staple/controls/SlideOutPanel.h"
+#include "plugkit/ui/staple/controls/Wheel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <functional>
 #include <memory>
-#include <utility>
 #include <vector>
 
 namespace reverb1
@@ -58,11 +53,7 @@ public:
     void resized() override;
     void paintOverChildren (juce::Graphics& g) override;
 
-    // Whether the advanced row shows, and which view the visualizer shows: the processor's (PluginProcessor.h).
-    bool isExpanded() const;
-    void setExpanded (bool expanded);
-    // After the advanced row opens or closes, by setExpanded or a restored session: the footer's Advanced shows it.
-    std::function<void (bool expanded)> onExpandedChange;
+    // Which view the visualizer shows: the processor's (PluginProcessor.h).
     PluginProcessor::View view() const;
     void setView (PluginProcessor::View view);
 
@@ -70,50 +61,42 @@ public:
     plugkit::ui::OutputMeter& outputMeter() { return output; }
     ControlSlab& controlSlab() { return slab; }
     SegmentedSwitch& viewSwitch() { return picture.viewSwitch(); }
-    HeroControl& decayControl() { return decayHero; }
-    HeroControl& preDelayControl() { return preDelayHero; }
-    HeroControl& mixControl() { return mixHero; }
-    // Decay, Pre-delay and Mix, with the Duck & Gate panel on Mix.
-    staple::HeroRow& mainRow() { return heroRow; }
+    // Decay, with Size as its satellite and the Space as its dots.
+    staple::Wheel& decayWheel() { return wheel; }
+    staple::Knob& preDelayKnob() { return preDelay; }
+    // The small knob on the host parameter with this ID (Character, Shimmer, Distance, Tone, Low Cut, Width, Mix).
+    LabelledKnob& labelledKnob (const juce::String& parameterId);
+    // The ring on a knob that sets the host parameter with this ID (Shimmer Pitch on Shimmer, Duck on Mix, Gate Hold on
+    // Gate Release in the card).
+    staple::ParameterRing& ring (const juce::String& parameterId);
+    // X, power and » over Mix, and the card they open.
+    staple::SectionIcons& duckGateIcons() { return duckGateRow; }
     staple::SlideOutPanel& duckGatePanel() { return duckGate; }
     staple::ChoiceChip& keyChoice() { return keyChip; }
-    // The small knob on the host parameter with this ID (Tone, Distance, Shimmer, Size, Low Decay, High Decay,
-    // Character, Gate Hold).
-    LabelledKnob& labelledKnob (const juce::String& parameterId);
-    // The ring on a knob that sets the host parameter with this ID (Width on Mix, Low Cut on Tone, Shimmer Pitch on
-    // Shimmer).
-    staple::ParameterRing& ring (const juce::String& parameterId);
-    // The group captions the body draws, as laid out (the advanced row's only: the main row has none).
-    juce::StringArray captions() const
-    {
-        juce::StringArray names;
-        for (const auto& w : words)
-            if (w.kind == Words::Kind::caption)
-                names.add (w.text);
-        return names;
-    }
+    // The strip's knob names the body draws itself, as laid out (Pre-delay's: its knob changes parameter with Sync).
+    juce::StringArray labels() const;
     // The ID of the host parameter the Pre-delay knob sets now: its Note Value while Sync is on, else Pre-delay.
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
     staple::IconButton& syncButton() { return sync; }
     PillButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
 
-    // The layout's shared numbers are plugkit's (staple::tokens::layout: the gap, a small knob's column, the gap
-    // between groups, the advanced row's gap above the main row and the caption line). These are reverb1's own, as
-    // plugkit has no token for them: Duck & Gate's wider columns (room for the Gate's on switch), the Key meter (which
-    // carries the shared dB scale) and the Output meter beside it, and the Gate's on switch beside its name: an icon button in a panel (plugkit's Buttons
-    // README), as gate1's and delay1's, and how far right of the Gate knob's centre it sits.
+    // reverb1's own sizes, as plugkit has no token for them: the strip's small knobs and its two a step larger
+    // (Distance and Tone, Pro-R 2's), and the Output meter's column.
+    static constexpr float smallKnob = 38.0f, mediumKnob = 42.0f;
     static constexpr int outputMeterWidth = staple::tokens::layout::meterWidth;
 
 private:
-    // Follows the processor: the level feed into the visualizer and the Key meter, the Pre-delay knob's parameter, the readings and what
-    // is greyed, the view and the advanced row a restored session sets, and the state light.
+    // Follows the processor: the level feed into the visualizer and the Gate's fader, the Pre-delay knob's parameter,
+    // what is greyed, the view a restored session sets, and Freeze.
     void tick (double seconds) override;
     bool isActive() const override { return picture.isMoving(); }
-    LabelledKnob& addKnob (const juce::String& parameterId, const juce::String& label, const juce::String& hint);
+    LabelledKnob& addKnob (const juce::String& parameterId, const juce::String& label, const juce::String& hint, float diameter);
     juce::RangedAudioParameter& parameter (const juce::String& id);
     // Attaches the Pre-delay knob to the parameter it sets now, if that changed.
     void attachPreDelay (const Settings& settings);
+    // Where the Duck & Gate card may float: over the display, inside its edges.
+    juce::Rectangle<int> cardArea() const;
 
     PluginProcessor& processor;
     Visualizer picture;
@@ -121,45 +104,30 @@ private:
     plugkit::ui::MeterLabel outputLabel { "Out" };
     ControlSlab slab;
 
-    HeroControl decayHero, preDelayHero, mixHero;
+    staple::Knob preDelay;
     std::unique_ptr<juce::SliderParameterAttachment> preDelayAttachment;
     juce::String preDelayAttachedTo;
-    juce::SliderParameterAttachment decayAttachment, mixAttachment;
+    staple::Wheel wheel;
     staple::IconButton sync { "Sync", staple::Icon::sync };
     PillButton freeze { "Freeze", staple::tokens::colour::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
-    staple::HeroRow heroRow;
+    std::vector<std::unique_ptr<LabelledKnob>> knobs;
+    LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
+                 *lowCutKnob = nullptr, *widthKnob = nullptr, *mixKnob = nullptr;
+    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing;
+    staple::SectionIcons duckGateRow { "Duck & Gate" };
     staple::SlideOutPanel duckGate;
     staple::ChoiceChip keyChip;
     std::unique_ptr<staple::ThresholdAttachment> gateThresholdAttachment;
-    std::unique_ptr<juce::SliderParameterAttachment> duckAttachment, releaseAttachment;
+    std::unique_ptr<juce::SliderParameterAttachment> releaseAttachment;
     // The key's level as last read, for the Gate's fader.
     double keyDb = plugkit::levelFloorDb;
-    std::vector<std::unique_ptr<LabelledKnob>> knobs;
-    LabelledKnob *toneKnob = nullptr, *distanceKnob = nullptr, *shimmerKnob = nullptr;
-    LabelledKnob* sizeKnob = nullptr;
-    std::unique_ptr<staple::ParameterRing> widthRing, lowCutRing, shimmerPitchRing;
-    LabelledKnob *lowDecayKnob = nullptr, *highDecayKnob = nullptr, *characterKnob = nullptr, *holdKnob = nullptr;
-
-    // The captions and words the body draws over the slab, each in its area: an amber group caption, a control's
-    // label (as a knob's) or a grey hint.
-    struct Words
-    {
-        enum class Kind
-        {
-            caption,
-            label,
-            hint
-        };
-        juce::String text;
-        juce::Rectangle<int> area;
-        Kind kind;
-    };
-    std::vector<Words> words;
+    // Pre-delay's name, which the body draws on the strip's name line.
+    juce::Rectangle<int> preDelayLabel;
     Settings shown;
-    // The advanced row as last laid out, to tell when a restored session opens or closes it.
-    bool expandedShown = false;
+    // Whether the card the processor holds open has been opened since the body was first laid out.
+    bool cardRestored = false;
 };
 
 } // namespace reverb1
