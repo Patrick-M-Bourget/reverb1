@@ -44,6 +44,10 @@ constexpr float roomTop = 44.0f, roomSide = 16.0f, roomBottom = 10.0f;
 constexpr double spanDepth = 8.0;
 // Tail: where along Decay the Tone handle stands, as a share of it.
 constexpr double toneAt = 0.3;
+// How far along its band each of the Low Decay and High Decay handles stands, and the highs' band's height (inside
+// the lows'): apart from each other and from Tone's handle on the top edge.
+constexpr double lowsAt = 0.6, highsAt = 0.35;
+constexpr float highsScale = 0.82f;
 // The Gate: how long the picture's hit keeps the key over Gate Threshold before Gate Hold starts.
 constexpr double hitSeconds = 0.05;
 
@@ -101,6 +105,8 @@ Visualizer::Visualizer (PluginProcessor& p)
       size (*p.parameterState().getParameter (ids::sizeId)),
       distance (*p.parameterState().getParameter (ids::distanceId)),
       width (*p.parameterState().getParameter (ids::widthId)),
+      lowDecay (*p.parameterState().getParameter (ids::lowDecayId)),
+      highDecay (*p.parameterState().getParameter (ids::highDecayId)),
       history (longestSpan, mostReadings),
       // Where handles overlap, the one added later takes the press.
       decayHandle (addHandle (decay, "Decay", Handle::Axis::horizontal,
@@ -174,7 +180,11 @@ Visualizer::Visualizer (PluginProcessor& p)
       widthRight (addHandle (width, "Width", Handle::Axis::horizontal, [this] (double from, float pixels, bool fine) {
           const auto range = width.getNormalisableRange();
           return plugkit::ui::FieldFloor::widthDraggedBy (from, pixels, fine, true, { range.start, range.end }, plotArea().getWidth() * 0.35f);
-      }))
+      })),
+      lowDecayHandle (addHandle (lowDecay, "Low Decay", Handle::Axis::horizontal,
+                                 [this] (double from, float pixels, bool fine) { return bandDraggedBy (lowDecay, lowsAt, from, pixels, fine); })),
+      highDecayHandle (addHandle (highDecay, "High Decay", Handle::Axis::horizontal,
+                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, from, pixels, fine); }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -183,7 +193,8 @@ Visualizer::Visualizer (PluginProcessor& p)
     // The left arrow is the right one's twin: one Width for a screen reader and for Tab.
     widthLeft.setAccessible (false);
     widthLeft.setWantsKeyboardFocus (false);
-    for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight })
+    for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
+                     &highDecayHandle })
     {
         h->onValueChange = [this] {
             layOut();
@@ -441,11 +452,17 @@ void Visualizer::placeHandles()
     const bool cut = tail && closes && ! settings.freeze && preDelaySeconds() + shownDecay() > *closes;
     decayHandle.setVisible (field || (tail && ! cut));
     toneHandle.setVisible (tail);
+    // The bands' handles only while the bands fall: a held tail (Freeze, Infinite) draws no band's length.
+    const bool held = settings.freeze || std::isinf (settings.decaySeconds);
+    lowDecayHandle.setVisible (tail && ! held && ! closes);
+    highDecayHandle.setVisible (tail && ! held && ! closes);
     sizeHandle.setVisible (room);
     distanceHandle.setVisible (room);
     preDelayHandle.place (preDelayPoint());
     decayHandle.place (decayPoint());
     toneHandle.place (tonePoint());
+    lowDecayHandle.place (lowDecayPoint());
+    highDecayHandle.place (highDecayPoint());
     sizeHandle.place (sizePoint());
     distanceHandle.place (listenerPoint());
     for (auto* arrow : { &widthLeft, &widthRight })
@@ -483,6 +500,30 @@ juce::Point<float> Visualizer::decayPoint() const
     return { std::min (tailX (end), plot.getRight() - handleRadius), plot.getCentreY() };
 }
 
+juce::Point<float> Visualizer::bandPoint (double rt60, double share, float scale) const
+{
+    const double at = rt60 * share;
+    const double norm = tone.getNormalisableRange().convertTo0to1 (static_cast<float> (tone.convertFrom0to1 (tone.getValue())));
+    const auto plot = plotArea();
+    const float level = static_cast<float> (share60 (tailDb (at, rt60)));
+    return { std::min (tailX (preDelaySeconds() + at), plot.getRight() - handleRadius), plot.getCentreY() + tailHeight (norm) * scale * level };
+}
+
+juce::Point<float> Visualizer::lowDecayPoint() const { return bandPoint (shownDecay() * settings.lowDecay, lowsAt, 1.0f); }
+
+juce::Point<float> Visualizer::highDecayPoint() const { return bandPoint (shownDecay() * settings.highDecay, highsAt, highsScale); }
+
+double Visualizer::bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double from, float pixels, bool fine) const
+{
+    // The handle follows the pointer along the band: the time it stands at, back to the band's length and the
+    // multiplier of Decay that rings that long.
+    const auto range = multiplier.getNormalisableRange();
+    const double pre = preDelaySeconds(), decaySeconds = std::max (0.01, shownDecay());
+    const float x = std::min (tailX (pre + decaySeconds * from * share), plotArea().getRight() - handleRadius) + pixels * (fine ? 0.25f : 1.0f);
+    const double rt60 = (timeAtX (x) - pre) / share;
+    return std::clamp (rt60 / decaySeconds, static_cast<double> (range.start), static_cast<double> (range.end));
+}
+
 juce::Point<float> Visualizer::sizePoint() const
 {
     const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom);
@@ -508,6 +549,10 @@ juce::String Visualizer::toneReadout() const
 }
 
 juce::String Visualizer::decayReadout() const { return "Decay" + middleDot + reverb1::decayReadout (settings.decaySeconds); }
+
+juce::String Visualizer::lowDecayReadout() const { return "Low Decay" + middleDot + readoutText (ids::lowDecayId, settings.lowDecay); }
+
+juce::String Visualizer::highDecayReadout() const { return "High Decay" + middleDot + readoutText (ids::highDecayId, settings.highDecay); }
 
 juce::String Visualizer::sizeReadout() const { return "Size" + middleDot + readoutText (ids::sizeId, settings.size * parameters::percent); }
 
@@ -670,7 +715,7 @@ void Visualizer::paintTail (juce::Graphics& g)
     {
         const auto pale = (settings.freeze ? colour::freeze : colour::curveMain).interpolatedWith (colour::text1, 0.6f);
         g.setGradientFill (bandFill (pale.withAlpha (0.7f * alpha), pale.withAlpha (0.12f * alpha), tailX (pre + decaySeconds * settings.highDecay)));
-        g.fillPath (band (decaySeconds * settings.highDecay, 0.82f, 2));
+        g.fillPath (band (decaySeconds * settings.highDecay, highsScale, 2));
     }
 
     // The input, faint grey, travelling along the span from the left edge: mirrored about the centre line. Its
@@ -715,8 +760,33 @@ void Visualizer::paintTail (juce::Graphics& g)
         }
     }
 
-    // Labels on the bands: HIGHS inside, LOWS on the warm band near its end; none on a tail the Gate cuts short.
-    if (! gateClosesAt() || settings.freeze)
+    // Labels on the bands: HIGHS inside, LOWS on the warm band near its end; none on a tail the Gate cuts short. While
+    // the bands' handles show, each label stands right of its band's handle, and its readout's pill takes its place
+    // while the handle is lit.
+    if (lowDecayHandle.isVisible())
+    {
+        const auto font = staple::capsLabelFont();
+        for (const auto* handle : { &lowDecayHandle, &highDecayHandle })
+        {
+            const bool lows = handle == &lowDecayHandle;
+            const auto at = lows ? lowDecayPoint() : highDecayPoint();
+            paintHandle (g, *handle);
+            if (handle->isLit())
+                paintPill (g, at, lows ? lowDecayReadout() : highDecayReadout(), true);
+            else
+            {
+                g.setColour (tint);
+                g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+                g.drawText (leftArrow, juce::Rectangle<float> (at.x - 30.0f, at.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+                g.drawText (rightArrow, juce::Rectangle<float> (at.x + 14.0f, at.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+                // Past its right arrow, or before its left one where the band runs to the view's right edge.
+                const bool before = at.x + 34.0f + 50.0f > plot.getRight();
+                drawLegible (g, lows ? "LOWS" : "HIGHS", juce::Rectangle<float> (before ? at.x - 114.0f : at.x + 34.0f, at.y - 8.0f, 80.0f, 16.0f),
+                             before ? juce::Justification::centredRight : juce::Justification::centredLeft, font, colour::text1);
+            }
+        }
+    }
+    else if (! gateClosesAt() || settings.freeze)
     {
         const auto font = staple::capsLabelFont();
         const float highsX = tailX (pre + decaySeconds * settings.highDecay * 0.55);

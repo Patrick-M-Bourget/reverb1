@@ -6,9 +6,10 @@
 // Tail: time runs left to right after your input, level up and down from the centre line. Your input shows as a faint
 // grey picture travelling along it, Pre-delay as the gap before the space, the early reflections as thin amber ticks,
 // and the tail as a glowing slope that falls to -60 dB at Decay: a warm band for the lows, ringing for Decay times Low
-// Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Three handles: the Pre-delay edge
-// sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, and the
-// tail's end sideways sets Decay. With the Gate on the view fits the short gated tail, a red line where the gate closes
+// Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Five handles: the Pre-delay edge
+// sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, the
+// tail's end sideways sets Decay, and a handle on each band's lower edge, LOWS and HIGHS, sideways stretches that band:
+// Low Decay and High Decay (hidden while the tail is held, by Freeze or an Infinite Decay, and while the Gate is on). With the Gate on the view fits the short gated tail, a red line where the gate closes
 // after Gate Hold. Duck draws plugkit's Duck band along the top and bottom edges, deeper where the key plays.
 //
 // Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
@@ -68,11 +69,14 @@ public:
     float tailX (double seconds) const;
 
     // The handles' places, in its own coordinates. Tail: the Pre-delay edge's (at its top), the Tone handle on the top
-    // of the tail and the Decay handle at its end. Room: the back corner (Size) and the listener (Distance). Field: the
+    // of the tail, the Decay handle at its end, and the Low Decay and High Decay handles on the lower edges of the
+    // lows' and the highs' bands. Room: the back corner (Size) and the listener (Distance). Field: the
     // first reflection (Pre-delay), the haze's far edge (Decay) and the Width arrows.
     juce::Point<float> preDelayPoint() const;
     juce::Point<float> tonePoint() const;
     juce::Point<float> decayPoint() const;
+    juce::Point<float> lowDecayPoint() const;
+    juce::Point<float> highDecayPoint() const;
     juce::Point<float> sizePoint() const;
     juce::Point<float> listenerPoint() const;
     juce::Point<float> widthArrow (bool right) const;
@@ -81,6 +85,9 @@ public:
     juce::String preDelayReadout() const;
     juce::String toneReadout() const;
     juce::String decayReadout() const;
+    // "Low Decay · " and "High Decay · " with the multiplier, on a pill while their handle is lit.
+    juce::String lowDecayReadout() const;
+    juce::String highDecayReadout() const;
     juce::String sizeReadout() const;
     juce::String distanceReadout() const;
     juce::String widthReadout() const;
@@ -128,6 +135,11 @@ private:
     // The tail's height at Tone's host value (normalised), from the centre line, at its loudest.
     float tailHeight (double toneNormalised) const;
     float tallestTail() const;
+    // Where a band's handle stands on its lower edge: share of the way along a band ringing for rt60 seconds, scale
+    // its height (the highs' band is drawn inside the lows').
+    juce::Point<float> bandPoint (double rt60, double share, float scale) const;
+    // The Low Decay or High Decay multiplier a drag of pixels sideways from the multiplier from lands on.
+    double bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double from, float pixels, bool fine) const;
     // Tail's time for an x.
     double timeAtX (float x) const;
     // Room's back wall half-width at a Size (a share, 1 for 100%), and the listener's y at a Distance (a share).
@@ -140,7 +152,7 @@ private:
     juce::Point<float> fieldPoint (double seconds, double pan) const;
 
     PluginProcessor& processor;
-    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width;
+    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width, &lowDecay, &highDecay;
     Settings settings;
     double bpm = plugkit::fallbackBpm;
 
@@ -154,7 +166,8 @@ private:
     std::optional<double> heldSpan;    // the span a drag started with, held until it ends
     bool layingOut = false;
 
-    Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight;
+    Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
+        &highDecayHandle;
 };
 
 } // namespace reverb1

@@ -756,6 +756,64 @@ TEST_CASE ("In Tail, dragging the top of the tail up brightens Tone and the tail
     CHECK_THAT (host.value (ids::decayId), WithinAbs (2.4, 0.01));
 }
 
+TEST_CASE ("In Tail, the LOWS and HIGHS handles stretch their bands sideways: Low Decay and High Decay, one undo step each")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    settleSpan (host);
+    CHECK (picture.lowDecayReadout().startsWith ("Low Decay" + dot));
+    CHECK (picture.highDecayReadout().startsWith ("High Decay" + dot));
+    const float perSecond = picture.plotArea().getWidth() / static_cast<float> (picture.span());
+
+    // Low Decay x1.2 of Decay's 2.4 s: the lows ring 2.88 s, their handle 0.6 of the way along, below the centre line.
+    const auto lows = picture.lowDecayPoint();
+    CHECK (lows.y > picture.plotArea().getCentreY());
+    CHECK (picture.hitTest (juce::roundToInt (lows.x), juce::roundToInt (lows.y)));
+    int steps = host.processor.session().editHistory().undoSteps();
+    drag (picture, lows, lows.translated (perSecond * 0.6f, 0.0f)); // 1.728 s to 2.328 s: the lows ring 3.88 s
+    CHECK_THAT (host.value (ids::lowDecayId), WithinAbs (3.88 / 2.4, 0.02));
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+
+    // High Decay x0.6: the highs ring 1.44 s, their handle 0.35 of the way along.
+    settleSpan (host);
+    const auto highs = picture.highDecayPoint();
+    CHECK (highs.y > picture.plotArea().getCentreY());
+    CHECK (picture.hitTest (juce::roundToInt (highs.x), juce::roundToInt (highs.y)));
+    steps = host.processor.session().editHistory().undoSteps();
+    drag (picture, highs, highs.translated (-perSecond * 0.2f, 0.0f)); // 0.504 s to 0.304 s: the highs ring 0.869 s
+    CHECK_THAT (host.value (ids::highDecayId), WithinAbs (0.869 / 2.4, 0.02));
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+
+    // Each stops at its range, and a double-click sets it back to its default.
+    settleSpan (host);
+    const auto shorter = picture.highDecayPoint();
+    drag (picture, shorter, shorter.translated (-perSecond * 2.0f, 0.0f));
+    CHECK_THAT (host.value (ids::highDecayId), WithinAbs (0.2, 1.0e-4));
+    settleSpan (host);
+    picture.mouseDoubleClick (harness::mouseEvent (picture, picture.lowDecayPoint(), juce::ModifierKeys::leftButtonModifier));
+    CHECK_THAT (host.value (ids::lowDecayId), WithinAbs (1.2, 0.01));
+}
+
+TEST_CASE ("The LOWS and HIGHS handles hide while the tail is held (Freeze) and while the Gate is on")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    settleSpan (host);
+    const auto lows = picture.lowDecayPoint(), highs = picture.highDecayPoint();
+    CHECK (picture.hitTest (juce::roundToInt (lows.x), juce::roundToInt (lows.y)));
+    click (bodyOf (host).freezeButton());
+    settleSpan (host);
+    CHECK_FALSE (picture.hitTest (juce::roundToInt (picture.lowDecayPoint().x), juce::roundToInt (picture.lowDecayPoint().y)));
+    CHECK_FALSE (picture.hitTest (juce::roundToInt (picture.highDecayPoint().x), juce::roundToInt (picture.highDecayPoint().y)));
+    click (bodyOf (host).freezeButton());
+    host.set (ids::gateId, 1.0f);
+    settleSpan (host);
+    CHECK_FALSE (picture.hitTest (juce::roundToInt (picture.lowDecayPoint().x), juce::roundToInt (picture.lowDecayPoint().y)));
+    host.set (ids::gateId, 0.0f);
+    settleSpan (host);
+    CHECK (picture.hitTest (juce::roundToInt (highs.x), juce::roundToInt (highs.y)));
+}
+
 TEST_CASE ("The span fits the tail in steps: 5 s by default, longer for a long Decay, 1 s for a gated one")
 {
     Editor host;
