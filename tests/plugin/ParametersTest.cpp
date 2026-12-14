@@ -37,7 +37,7 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
     const std::set<juce::String> expected { "space",      "decay",      "pre_delay",     "pre_delay_sync", "pre_delay_note",
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
                                             "gate",       "gate_threshold", "size",           "low_cut",
-                                            "low_decay",  "high_decay", "modulation",    "diffusion",      "width",
+                                            "low_decay",  "high_decay", "character",     "width",
                                             "shimmer_pitch", "gate_hold", "gate_release", "key_source",    "output_gain",
                                             "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
     std::set<juce::String> ids;
@@ -72,8 +72,7 @@ TEST_CASE ("A new instance holds the Engine's default Settings")
     CHECK (near (held.lowCutHz, defaults.lowCutHz));
     CHECK (near (held.lowDecay, defaults.lowDecay));
     CHECK (near (held.highDecay, defaults.highDecay));
-    CHECK (near (held.modulation, defaults.modulation));
-    CHECK (near (held.diffusion, defaults.diffusion));
+    CHECK (near (held.character, defaults.character));
     CHECK (near (held.width, defaults.width));
     CHECK (held.shimmerSemitones == defaults.shimmerSemitones);
     CHECK (near (held.gateHoldMs, defaults.gateHoldMs));
@@ -92,8 +91,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     set (processor, ids::distanceId, 10.0f);
     set (processor, ids::shimmerId, 35.0f);
     set (processor, ids::duckId, 80.0f);
-    set (processor, ids::modulationId, 0.0f);
-    set (processor, ids::diffusionId, 100.0f);
+    set (processor, ids::characterId, 100.0f);
     set (processor, ids::widthId, 150.0f);
     set (processor, ids::sizeId, 50.0f);
     const auto settings = processor.heldSettings();
@@ -102,8 +100,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     CHECK (near (settings.distance, 0.1));
     CHECK (near (settings.shimmer, 0.35));
     CHECK (near (settings.duck, 0.8));
-    CHECK (near (settings.modulation, 0.0));
-    CHECK (near (settings.diffusion, 1.0));
+    CHECK (near (settings.character, 1.0));
     CHECK (near (settings.width, 1.5));
     CHECK (near (settings.size, 0.5));
 }

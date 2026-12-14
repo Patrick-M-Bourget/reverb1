@@ -171,12 +171,11 @@ TEST_CASE ("Up front: Decay, Pre-delay and Mix, Color, Duck & Gate, Freeze on th
     CHECK (body.labelledKnob (ids::shimmerId).valueText() == "0%");
     CHECK_FALSE (body.visualizer().hasStateLight());
     // The advanced row waits for the footer's Advanced.
-    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId })
+    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::characterId, ids::gateHoldId })
     {
         CAPTURE (id);
         CHECK_FALSE (body.labelledKnob (id).isShowing());
     }
-    CHECK_FALSE (body.ring (ids::diffusionId).isShowing());
     // Width, Low Cut and Shimmer Pitch on Mix's, Tone's and Shimmer's rings, titled as their parameters.
     for (const auto* id : { ids::widthId, ids::lowCutId, ids::shimmerPitchId })
     {
@@ -289,7 +288,7 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
     body.mainRow().showPanel (body.mixControl(), true, false);
     host.settle();
     for (const auto* id : { ids::decayId, ids::preDelayId, ids::mixId, ids::toneId, ids::distanceId, ids::shimmerId, ids::duckId,
-                            ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId, ids::gateReleaseId })
+                            ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::characterId, ids::gateHoldId, ids::gateReleaseId })
     {
         CAPTURE (id);
         auto& knob = host.showing<staple::Knob> (host.parameter (id).getName (64));
@@ -299,7 +298,7 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
         CHECK_THAT (host.parameter (id).getValue(), WithinAbs (1.0, 1.0e-6));
     }
     CHECK (body.labelledKnob (ids::sizeId).hintText() == "Room size");
-    for (const auto* id : { ids::widthId, ids::lowCutId, ids::diffusionId })
+    for (const auto* id : { ids::widthId, ids::lowCutId })
     {
         CAPTURE (id);
         auto& ring = body.ring (id);
@@ -310,11 +309,10 @@ TEST_CASE ("Every knob moves its own host parameter, the advanced row's too, and
     }
     const auto helpOf = [&body] (juce::Component& c) { return staple::helpAt (&c, &body).text; };
     CHECK (helpOf (body.ring (ids::lowCutId)).endsWith ("thin the space"));
-    CHECK (helpOf (body.ring (ids::diffusionId)).endsWith ("echoes to wash"));
     CHECK (helpOf (body.ring (ids::widthId)).endsWith ("stereo size"));
     CHECK (body.labelledKnob (ids::lowDecayId).hintText() == "Bass length");
     CHECK (body.labelledKnob (ids::highDecayId).hintText() == "Treble length");
-    CHECK (body.labelledKnob (ids::modulationId).hintText() == "Movement");
+    CHECK (body.labelledKnob (ids::characterId).hintText() == "Clean to lively to chorus");
     CHECK (body.labelledKnob (ids::gateHoldId).hintText() == "Stays open");
     // Decay at its top reads Infinite.
     CHECK (body.decayControl().knob().getValue() >= body.decayControl().knob().getMaximum());
@@ -452,14 +450,13 @@ TEST_CASE ("The footer's Advanced opens the advanced row above the main row; it 
     // Advanced stays put as the row opens.
     CHECK (advanced.getScreenBounds() == advancedAt);
     CHECK (host.processor.session().editHistory().undoSteps() == steps);
-    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::modulationId, ids::gateHoldId })
+    for (const auto* id : { ids::sizeId, ids::lowDecayId, ids::highDecayId, ids::characterId, ids::gateHoldId })
     {
         CAPTURE (id);
         auto& k = body.labelledKnob (id);
         CHECK (k.isShowing());
         CHECK (k.getBottom() <= mainRowTop());
     }
-    CHECK (body.ring (ids::diffusionId).isShowing());
     // The slab grows up, the visualizer's bottom rising with it so the display still runs just behind the bell, and stays floating: on the bottom,
     // centred, no wider than the advanced row needs and short of the body's width; the main row stays where it was.
     const auto slabOpen = body.controlSlab().getBounds();
@@ -1082,7 +1079,7 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, the main row left to 
     CHECK (orderOf (body.ring (ids::lowCutId)) < orderOf (body.labelledKnob (ids::distanceId)));
     CHECK (orderOf (body.labelledKnob (ids::shimmerId)) < orderOf (body.ring (ids::shimmerPitchId)));
     CHECK (orderOf (body.ring (ids::shimmerPitchId)) < orderOf (body.labelledKnob (ids::sizeId)));
-    CHECK (orderOf (body.labelledKnob (ids::modulationId)) < orderOf (body.labelledKnob (ids::gateHoldId)));
+    CHECK (orderOf (body.labelledKnob (ids::characterId)) < orderOf (body.labelledKnob (ids::gateHoldId)));
 
     // The traversal itself: Decay, Pre-delay and Mix, Mix's », then the open panel's controls, then Color.
     body.mainRow().showPanel (body.mixControl(), true, false);
@@ -1108,7 +1105,7 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     writeShot (host, "tail-default");
 
     // A vocal plate, the advanced row open: Decay 1.6 s, Pre-delay 40 ms, Mix 20%, Tone 9 kHz, Distance 30%, Duck 30%,
-    // Size 90%, Low Cut 150 Hz, Diffusion 90%, Low Decay x1.0, High Decay x0.7.
+    // Size 90%, Low Cut 150 Hz, Character 15%, Low Decay x1.0, High Decay x0.7.
     footer.spaceSelector().chip().pick (static_cast<int> (reverb1::Space::plate));
     host.set (ids::decayId, 1.6f);
     host.set (ids::preDelayId, 40.0f);
@@ -1118,7 +1115,7 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     host.set (ids::duckId, 30.0f);
     host.set (ids::sizeId, 90.0f);
     host.set (ids::lowCutId, 150.0f);
-    host.set (ids::diffusionId, 90.0f);
+    host.set (ids::characterId, 15.0f);
     host.set (ids::lowDecayId, 1.0f);
     host.set (ids::highDecayId, 0.7f);
     body.setExpanded (true);

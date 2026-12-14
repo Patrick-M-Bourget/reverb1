@@ -134,12 +134,13 @@ void Engine::apply (bool snap)
     tank.setDecayMultipliers (current.lowDecay, current.highDecay);
     tank.setHighCut (current.toneHz);
     tank.setLossless (current.freeze || infinite);
-    tank.setModulation (current.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
+    const auto character = characterVoicing (current.character);
+    tank.setModulation (character.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
     tank.setFeedbackShare (current.shimmer);
-    diffuser.setDiffusion (current.diffusion);
-    diffuser.setModulation (current.modulation * plugkit::maxDiffuserModulationMs * v.modulationScale);
+    diffuser.setDiffusion (character.diffusion);
+    diffuser.setModulation (character.modulation * plugkit::maxDiffuserModulationMs * v.modulationScale);
     shifter.setSemitones (current.shimmerSemitones);
-    early.setLevel (earlyLevelScale * (1.0 - std::clamp (current.distance, 0.0, 1.0)));
+    early.setLevel (earlyLevelScale * std::pow (10.0, character.reflectionGainDb / 20.0) * (1.0 - std::clamp (current.distance, 0.0, 1.0)));
     freeze.setFrozen (current.freeze);
     freeze.setBypassed (current.globalBypass);
     preDelay.setTarget (preDelayTarget());

@@ -44,8 +44,8 @@ TEST_CASE ("A saved session restores every parameter in a new instance, with Fre
         { ids::toneId, 2500.0f },        { ids::distanceId, 70.0f },      { ids::shimmerId, 40.0f },
         { ids::duckId, 35.0f },          { ids::gateId, 1.0f },           { ids::gateThresholdId, -22.5f },
         { ids::sizeId, 150.0f },         { ids::lowCutId, 300.0f },
-        { ids::lowDecayId, 1.8f },       { ids::highDecayId, 0.3f },      { ids::modulationId, 55.0f },
-        { ids::diffusionId, 45.0f },     { ids::widthId, 120.0f },        { ids::shimmerPitchId, 4.0f },
+        { ids::lowDecayId, 1.8f },       { ids::highDecayId, 0.3f },      { ids::characterId, 55.0f },
+        { ids::widthId, 120.0f },        { ids::shimmerPitchId, 4.0f },
         { ids::gateHoldId, 500.0f },     { ids::gateReleaseId, 400.0f },  { ids::keySourceId, 1.0f },
         { ids::outputGainId, -7.5f },    { ids::globalBypassId, 1.0f },
     };

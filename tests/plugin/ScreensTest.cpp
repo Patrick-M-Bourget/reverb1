@@ -70,8 +70,8 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     playHits (host, 1.2);
     shot (host, "advanced-open");
 
-    // The rings set: Width on Mix, Low Cut on Tone (the band from Low Cut up to Tone), Shimmer Pitch on Shimmer and
-    // Diffusion on Size.
+    // The rings set: Width on Mix, Low Cut on Tone (the band from Low Cut up to Tone), Shimmer Pitch on
+    // Shimmer.
     host.set (reverb1::parameters::widthId, 60.0f);
     host.set (reverb1::parameters::lowCutId, 300.0f);
     host.set (reverb1::parameters::shimmerId, 40.0f);
