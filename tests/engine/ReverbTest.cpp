@@ -180,6 +180,36 @@ TEST_CASE ("Far away the tail starts later and the early reflections are darker;
     CHECK (farthest < farther * 0.9);
 }
 
+TEST_CASE ("A darker Tone shortens the high band's RT60, and High Decay still trims it")
+{
+    // Brightness: Tone's factor on High Decay is 1 at 20 kHz (and Off) and 0.5 at 1 kHz, log-spaced.
+    CHECK (std::abs (brightnessDecayFactor (20000.0) - 1.0) < 1.0e-12);
+    CHECK (std::abs (brightnessDecayFactor (0.0) - 1.0) < 1.0e-12);
+    CHECK (std::abs (brightnessDecayFactor (1000.0) - 0.5) < 1.0e-12);
+    CHECK (std::abs (brightnessDecayFactor (std::sqrt (20000.0 * 1000.0)) - 0.75) < 1.0e-12);
+
+    // The highs measured above 4 kHz, the tank's high crossover, at 96 kHz as in the High Decay test: Tone's own cut
+    // darkens what rings there too, so each step is compared by its RT60, not its level.
+    constexpr double rate = 96000.0;
+    constexpr double decay = 2.4;
+    const auto highRt60 = [&] (double toneHz, double highDecay)
+    {
+        auto settings = plainTail (Space::hall, decay);
+        settings.toneHz = toneHz;
+        settings.highDecay = highDecay;
+        auto engine = prepared (settings, rate);
+        const auto response = impulseResponse (*engine, rate, decay + 0.5);
+        return plugkit::test::rt60 (band (response, 4500.0, 9000.0, rate), rate);
+    };
+    const double bright = highRt60 (20000.0, 1.0), mid = highRt60 (8000.0, 1.0), dark = highRt60 (5000.0, 1.0);
+    const double trimmed = highRt60 (8000.0, 0.5);
+    INFO ("high band RT60: Tone 20 kHz " << bright << " s, 8 kHz " << mid << " s, 5 kHz " << dark << " s, 8 kHz with High Decay x0.5 " << trimmed << " s");
+    CHECK (mid < bright * 0.95);
+    CHECK (dark < mid * 0.95);
+    // Near the crossover the trim only partly applies, so x0.5 shows as about x0.8 in this band.
+    CHECK (trimmed < mid * 0.85);
+}
+
 TEST_CASE ("The echoes are dense by 100 ms in Hall and by 10 ms in Plate")
 {
     // Each Space at its defaults but all wet, near (Distance 0, so the tail starts with the early reflections) and with

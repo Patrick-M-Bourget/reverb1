@@ -17,7 +17,7 @@
 //   Character (characterVoicing) plus a little more as Distance moves away. It reads the pre-delay line up to 20 ms
 //   later than the early reflections do, as far away the tail builds up later (distanceVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
-//   multipliers, Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
+//   multipliers (High Decay times Tone's brightnessDecayFactor), Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
 // - Shimmer: plugkit's PitchShifter at Shimmer Pitch, run as the tank's feedback stage, its share Shimmer. At 0 the
 //   tank plays bit for bit as with no stage.
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at

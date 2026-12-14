@@ -62,7 +62,7 @@ Body::Body (PluginProcessor& p)
     characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob);
     shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Rising octaves", smallKnob);
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob);
-    toneKnob = &addKnob (ids::toneId, "Tone", "Dark to bright", mediumKnob);
+    toneKnob = &addKnob (ids::toneId, "Tone", "Dark to bright; darker highs also die sooner", mediumKnob);
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space", smallKnob);
     widthKnob = &addKnob (ids::widthId, "Width", "Stereo size", smallKnob);
     mixKnob = &addKnob (ids::mixId, "Mix", "How much space you hear", smallKnob);
