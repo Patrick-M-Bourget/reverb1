@@ -42,6 +42,26 @@ void removeFormerFreeze (juce::ValueTree& state)
     }
 }
 
+// Auto Gate came in on by default: a state, or A/B Compare's other side in it, saved with the Gate on before then keeps
+// the threshold it was set to, with Gate Auto off. One saved with the Gate off takes the default.
+void keepManualGate (juce::ValueTree& state)
+{
+    bool gateOn = false, hasGateAuto = false;
+    for (const auto& child : state)
+    {
+        if (! child.hasType ("PARAM"))
+            continue;
+        const auto id = child.getProperty ("id").toString();
+        gateOn = gateOn || (id == parameters::gateId && static_cast<float> (child.getProperty ("value")) >= 0.5f);
+        hasGateAuto = hasGateAuto || id == parameters::gateAutoId;
+    }
+    if (gateOn && ! hasGateAuto)
+        state.appendChild (juce::ValueTree ("PARAM", { { "id", parameters::gateAutoId }, { "value", 0.0f } }), nullptr);
+    for (auto child : state)
+        if (! child.hasType ("PARAM"))
+            keepManualGate (child);
+}
+
 // Brings a saved state, or a Preset, from an older version up to stateVersion, one version at a time.
 void migrate (juce::ValueTree& state)
 {
@@ -53,6 +73,13 @@ void migrate (juce::ValueTree& state)
     {
         state.appendChild (plugkit::ui::ABCompare::initialState(), nullptr);
         state.setProperty (versionProperty, 2, nullptr);
+    }
+    // 2 to 3: Gate Auto, Gate Hold Sync and Input. Missing parameters take their defaults, except Gate Auto where the
+    // Gate was on.
+    if (version < 3)
+    {
+        keepManualGate (state);
+        state.setProperty (versionProperty, 3, nullptr);
     }
     // Freeze was a host parameter until it became the button's alone: a Preset file or a session saved then still
     // holds it, A/B Compare's other side too, which nothing reads now, so it goes.

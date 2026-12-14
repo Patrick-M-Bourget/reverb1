@@ -38,7 +38,8 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
                                             "gate",       "gate_threshold", "size",           "low_cut",
                                             "low_decay",  "high_decay", "character",     "width",
-                                            "shimmer_pitch", "gate_hold", "gate_release", "key_source", "duck_gate_bypass",    "output_gain",
+                                            "shimmer_pitch", "gate_hold", "gate_release", "key_source", "duck_gate_bypass", "gate_auto",
+                                            "gate_hold_sync", "gate_hold_note", "input_gain", "input_pan", "output_gain",
                                             "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
     std::set<juce::String> ids;
     for (auto* p : processor.getParameters())
@@ -77,7 +78,12 @@ TEST_CASE ("A new instance holds the Engine's default Settings")
     CHECK (held.shimmerSemitones == defaults.shimmerSemitones);
     CHECK (near (held.gateHoldMs, defaults.gateHoldMs));
     CHECK (near (held.gateReleaseMs, defaults.gateReleaseMs));
+    CHECK (held.gateHoldSync == defaults.gateHoldSync);
+    CHECK (held.gateHoldNote == defaults.gateHoldNote);
+    CHECK (held.gateAuto == defaults.gateAuto);
     CHECK (held.keySource == defaults.keySource);
+    CHECK (near (held.inputGainDb, defaults.inputGainDb));
+    CHECK (near (held.inputPan, defaults.inputPan));
     CHECK (near (held.output.gainDb, defaults.output.gainDb));
     CHECK (held.globalBypass == defaults.globalBypass);
 }
@@ -94,6 +100,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     set (processor, ids::characterId, 100.0f);
     set (processor, ids::widthId, 150.0f);
     set (processor, ids::sizeId, 50.0f);
+    set (processor, ids::inputPanId, -25.0f);
     const auto settings = processor.heldSettings();
     const auto near = [] (double a, double b) { return std::abs (a - b) < 1.0e-5; };
     CHECK (near (settings.mix, 0.5));
@@ -103,6 +110,7 @@ TEST_CASE ("Percent controls reach the Engine as shares")
     CHECK (near (settings.character, 1.0));
     CHECK (near (settings.width, 1.5));
     CHECK (near (settings.size, 0.5));
+    CHECK (near (settings.inputPan, -0.25));
 }
 
 TEST_CASE ("Decay reads Infinite at its top, Low Cut switches off at its bottom, and Tone stays on at its top")
