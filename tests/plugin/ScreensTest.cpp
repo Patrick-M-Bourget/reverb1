@@ -1,6 +1,6 @@
 // The editor at its default size, at 2x, with a hall ringing, for a design review: the advanced row closed, opened by
 // the footer's Advanced, and Freeze on; then each view (Tail, Room, Field) ringing and frozen; then the help strip
-// saying what Tone does with the pointer on it, and eq1's output popover open from the footer. Hidden; run it alone with REVERB1_SCREENS set.
+// saying what Tone does with the pointer on it, and eq1's output popover open from the footer; and Tail's LOWS and HIGHS handles at rest, hovered and stretched. Hidden; run it alone with REVERB1_SCREENS set.
 
 #include "PluginEditor.h"
 #include "TemporaryProcessor.h"
@@ -127,4 +127,38 @@ TEST_CASE ("Screens for review: the advanced row closed, open, and Freeze on", "
     editor.footer().outputReadout().onClick();
     playHits (host, 0.6);
     shot (host, "output-popover");
+}
+
+TEST_CASE ("Screens for review: Tail's LOWS and HIGHS handles, at rest, hovered and stretched", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    body.setView (reverb1::PluginProcessor::View::tail);
+    host.settle();
+    playHits (host, 1.2);
+    shot (host, "tail-band-handles");
+
+    // The pointer over the LOWS handle: its readout's pill in place of its label.
+    auto& picture = body.visualizer();
+    const auto hover = [&] (juce::Point<float> at, bool on) {
+        if (auto* handle = picture.getComponentAt (at.toInt()); handle != nullptr && handle != &picture)
+        {
+            const auto local = handle->getLocalPoint (&picture, at);
+            if (on)
+                handle->mouseEnter (harness::mouseEvent (*handle, local, {}, local));
+            else
+                handle->mouseExit (harness::mouseEvent (*handle, local, {}, local));
+        }
+    };
+    const auto lows = picture.lowDecayPoint();
+    hover (lows, true);
+    playHits (host, 0.6);
+    shot (host, "tail-low-decay-hovered");
+    hover (lows, false);
+
+    // Longer lows and shorter highs: Low Decay x1.8, High Decay x0.3.
+    host.set (reverb1::parameters::lowDecayId, 1.8f);
+    host.set (reverb1::parameters::highDecayId, 0.3f);
+    playHits (host, 1.2);
+    shot (host, "tail-band-handles-stretched");
 }
