@@ -26,12 +26,10 @@ Footer::Footer (PluginProcessor& p)
       processor (p),
       bypass (p.parameterState(), parameters::globalBypassId),
       space (*p.parameterState().getParameter (parameters::spaceId), p.session().editHistory(), "Space"),
-      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), "Key"),
       popover (p, p.parameterState(), outputPopoverOptions()),
       uiScale (p.session())
 {
     setName ("Footer");
-    staple::setHelp (key, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
     // "Bypassed" fades in beside the power button, and the selectors move over to make room for it.
     bypass.onChange = [this] (bool) {
         tick (0.0);
@@ -44,7 +42,7 @@ Footer::Footer (PluginProcessor& p)
     popover.attachTo (output, *this);
     int order = 0;
     for (juce::Component* child : { static_cast<juce::Component*> (&bypass), static_cast<juce::Component*> (&space),
-                                    static_cast<juce::Component*> (&key), static_cast<juce::Component*> (&advanced),
+                                    static_cast<juce::Component*> (&advanced),
                                     static_cast<juce::Component*> (&output), static_cast<juce::Component*> (&uiScale) })
     {
         addAndMakeVisible (*child);
@@ -80,7 +78,7 @@ void Footer::resized()
     row.removeFromRight (footer::gap);
     advanced.setBounds (row.removeFromRight (advanced.getIdealWidth()));
     row.removeFromRight (footer::gap);
-    for (auto* selector : { &space, &key })
+    for (auto* selector : { &space })
     {
         selector->setBounds (row.removeFromLeft (std::min (row.getWidth(), selector->getIdealWidth())));
         row.removeFromLeft (footer::gap);

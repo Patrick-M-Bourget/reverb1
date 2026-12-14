@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <tuple>
 
 namespace reverb1
 {
@@ -43,8 +44,6 @@ Body::Body (PluginProcessor& p)
     : plugkit::ui::EditorTick::Client (static_cast<juce::Component&> (*this)),
       processor (p),
       picture (p),
-      key (parameter (ids::gateThresholdId), [&p] { return p.heldSettings().gateOn; },
-           [&p] { return p.heldSettings().keySource == KeySource::sidechain; }),
       output (p),
       decayHero ("Decay", "How long it rings", staple::tokens::knob::gain),
       preDelayHero ("Pre-delay", preDelayHint, staple::tokens::knob::gain),
@@ -54,15 +53,15 @@ Body::Body (PluginProcessor& p)
       shimmerPitch ("Shimmer Pitch", intervalNames(), [this] (int choice) {
           if (shimmerPitchAttachment != nullptr)
               shimmerPitchAttachment->setValueAsCompleteGesture (static_cast<float> (choice));
-      })
+      }),
+      duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Duck", "Duck", "Gate Release", "Release"),
+      keyChip (parameter (ids::keySourceId), p.session().editHistory(), {})
 {
     setName ("Body");
-    for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&key),
-                                static_cast<juce::Component*> (&keyLabel), static_cast<juce::Component*> (&output),
+    for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&output),
                                 static_cast<juce::Component*> (&outputLabel), static_cast<juce::Component*> (&slab),
-                                static_cast<juce::Component*> (&decayHero), static_cast<juce::Component*> (&preDelayHero),
-                                static_cast<juce::Component*> (&mixHero), static_cast<juce::Component*> (&sync),
-                                static_cast<juce::Component*> (&freeze), static_cast<juce::Component*> (&gateOn), static_cast<juce::Component*> (&shimmerPitch) })
+                                static_cast<juce::Component*> (&heroRow), static_cast<juce::Component*> (&sync),
+                                static_cast<juce::Component*> (&freeze), static_cast<juce::Component*> (&shimmerPitch) })
         addAndMakeVisible (*c);
 
     // The heroes' knobs carry their parameters' names, as the small knobs do, so a screen reader and a test find them
@@ -77,8 +76,6 @@ Body::Body (PluginProcessor& p)
     toneKnob = &addKnob (ids::toneId, "Tone", "Dark to bright");
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far");
     shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Rising octaves");
-    duckKnob = &addKnob (ids::duckId, "Duck", "Dip while you play");
-    gateKnob = &addKnob (ids::gateThresholdId, "Gate", "Stop with the key");
     sizeKnob = &addKnob (ids::sizeId, "Size", "Room size");
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space");
     diffusionKnob = &addKnob (ids::diffusionId, "Diffusion", "Echoes to wash");
@@ -87,11 +84,7 @@ Body::Body (PluginProcessor& p)
     highDecayKnob = &addKnob (ids::highDecayId, "High Decay", "Treble length");
     modulationKnob = &addKnob (ids::modulationId, "Modulation", "Movement");
     holdKnob = &addKnob (ids::gateHoldId, "Hold", "Stays open");
-    releaseKnob = &addKnob (ids::gateReleaseId, "Release", "How fast it closes");
-    duckKnob->setAccent (colour::dynRange);
-    for (auto* k : { gateKnob, holdKnob, releaseKnob })
-        k->setAccent (colour::dynRange);
-    gateKnob->off = [this] { return ! processor.heldSettings().gateOn; };
+    holdKnob->setAccent (colour::dynRange);
 
     shimmerPitchAttachment = std::make_unique<juce::ParameterAttachment> (parameter (ids::shimmerPitchId), [this] (float value) {
         shimmerPitch.setChosen (juce::roundToInt (value));
@@ -118,27 +111,72 @@ Body::Body (PluginProcessor& p)
     gateOn.setLitColour (colour::dynRange);
     gateAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateId), gateOn);
 
-    // Tab goes as the eye does: the view and Freeze on its top bar, the main row left to right, then the advanced row.
+    // Decay, Pre-delay and Mix in plugkit's HeroRow, with Duck & Gate as eq1's slide-out panel on Mix, as delay1's: the
+    // Gate's threshold fader over the key's level, its on switch at the top, the Key choice under it, and Duck and the
+    // Gate's release as the panel's knobs. Its » lights while Duck is up or the Gate is on, closed or open.
+    for (auto* hero : { &decayHero, &preDelayHero })
+        heroRow.add (*hero);
+    heroRow.add (mixHero, &duckGate, "Duck & Gate", "Opens Duck and the Gate: dip the space while you play, or stop it with the key");
+    heroRow.setSectionOn (
+        mixHero, [this] {
+            const auto settings = processor.heldSettings();
+            return settings.duck > 0.0 || settings.gateOn;
+        },
+        colour::dynRange);
+    heroRow.onWidthChange = [this] { resized(); };
+    heroRow.onPanelShown = [this] (HeroControl&, bool open) { processor.setDuckGateOpen (open); };
+    auto& fader = duckGate.threshold();
+    gateThresholdAttachment = std::make_unique<staple::ThresholdAttachment> (fader, parameter (ids::gateThresholdId), nullptr,
+                                                                            &processor.session().editHistory());
+    fader.readLevel = [this] { return keyDb; };
+    fader.setName (parameter (ids::gateThresholdId).getName (64));
+    fader.setTitle (parameter (ids::gateThresholdId).getName (64));
+    staple::setHelp (fader, "Stop with the key: the space stops when the key falls under this. The bar is the key's level", "Gate Threshold");
+    duckGate.setIcons (nullptr, &gateOn);
+    duckGate.setMiddle (&keyChip);
+    staple::setHelp (keyChip, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
+    duckGate.setAccentColour (colour::dynRange);
+    const std::tuple<staple::Knob*, const char*, const char*> panelKnobs[] = {
+        { &duckGate.firstKnob(), ids::duckId, "Dip while you play" },
+        { &duckGate.secondKnob(), ids::gateReleaseId, "How fast it closes" },
+    };
+    for (const auto& [dial, id, help] : panelKnobs)
+    {
+        dial->setBipolar (false);
+        const juce::String parameterId (id);
+        dial->setName (parameter (parameterId).getName (64));
+        dial->setTitle (parameter (parameterId).getName (64));
+        staple::setHelp (*dial, help, parameter (parameterId).getName (64));
+    }
+    duckAttachment = std::make_unique<juce::SliderParameterAttachment> (parameter (ids::duckId), duckGate.firstKnob());
+    releaseAttachment = std::make_unique<juce::SliderParameterAttachment> (parameter (ids::gateReleaseId), duckGate.secondKnob());
+    for (const auto& [dial, id, help] : panelKnobs)
+    {
+        const juce::String parameterId (id);
+        dial->textFromValueFunction = [parameterId] (double plain) { return readoutText (parameterId, plain); };
+    }
+
+    // Tab goes as the eye does: the view and Freeze on its top bar, Sync, the main row left to right (the HeroRow orders
+    // its knobs, Mix's » and the open panel inside it), then the advanced row.
     // The footer's Advanced, which opens it, is the footer's.
     int order = 0;
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
-                                static_cast<juce::Component*> (&decayHero.knob()),
-                                static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&preDelayHero.knob()),
-                                static_cast<juce::Component*> (&mixHero.knob()), static_cast<juce::Component*> (&toneKnob->knob()),
+                                static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&heroRow),
+                                static_cast<juce::Component*> (&toneKnob->knob()),
                                 static_cast<juce::Component*> (&distanceKnob->knob()), static_cast<juce::Component*> (&shimmerKnob->knob()),
-                                static_cast<juce::Component*> (&duckKnob->knob()), static_cast<juce::Component*> (&gateOn),
-                                static_cast<juce::Component*> (&gateKnob->knob()), static_cast<juce::Component*> (&sizeKnob->knob()),
+                                static_cast<juce::Component*> (&sizeKnob->knob()),
                                 static_cast<juce::Component*> (&lowCutKnob->knob()), static_cast<juce::Component*> (&diffusionKnob->knob()),
                                 static_cast<juce::Component*> (&widthKnob->knob()), static_cast<juce::Component*> (&lowDecayKnob->knob()),
                                 static_cast<juce::Component*> (&highDecayKnob->knob()), static_cast<juce::Component*> (&modulationKnob->knob()),
-                                static_cast<juce::Component*> (&shimmerPitch), static_cast<juce::Component*> (&holdKnob->knob()),
-                                static_cast<juce::Component*> (&releaseKnob->knob()) })
+                                static_cast<juce::Component*> (&shimmerPitch), static_cast<juce::Component*> (&holdKnob->knob()) })
         c->setExplicitFocusOrder (++order);
 
     picture.onViewPicked = [this] (int choice) { setView (viewAt (choice)); };
     attachPreDelay (processor.heldSettings());
     setView (processor.view());
     setExpanded (processor.expandedView());
+    if (processor.duckGateOpen())
+        heroRow.showPanel (mixHero, true, false);
     tick (0.0);
 }
 
@@ -189,7 +227,7 @@ void Body::setExpanded (bool expanded)
 {
     processor.setExpandedView (expanded);
     expandedShown = expanded;
-    for (auto* k : { sizeKnob, lowCutKnob, diffusionKnob, widthKnob, lowDecayKnob, highDecayKnob, modulationKnob, holdKnob, releaseKnob })
+    for (auto* k : { sizeKnob, lowCutKnob, diffusionKnob, widthKnob, lowDecayKnob, highDecayKnob, modulationKnob, holdKnob })
         k->setVisible (expanded);
     shimmerPitch.setVisible (expanded);
     resized();
@@ -216,7 +254,7 @@ void Body::tick (double seconds)
 
     const auto levels = processor.readLevels();
     picture.update (levels, seconds);
-    key.update (levels.keyDb, seconds);
+    keyDb = levels.keyDb;
 
     const auto settings = processor.heldSettings();
     if (freeze.getToggleState() != settings.freeze)
@@ -226,9 +264,11 @@ void Body::tick (double seconds)
     preDelayHero.setValueText (settings.preDelaySync ? valueText::noteValue (settings.preDelayNote) : valueText::time (settings.preDelayMs));
     mixHero.setValueText (readoutText (ids::mixId, settings.mix * parameters::percent));
 
-    // What does nothing now is greyed: the Gate's knob, Hold and Release while it is off.
-    for (auto* k : { gateKnob, holdKnob, releaseKnob })
-        k->setAccent (settings.gateOn ? colour::dynRange : colour::text3.withMultipliedAlpha (staple::tokens::readout::offAlpha));
+    // What does nothing now is greyed: the Gate's Hold, and its fader and Release in the panel, while it is off.
+    holdKnob->setAccent (settings.gateOn ? colour::dynRange : colour::text3.withMultipliedAlpha (staple::tokens::readout::offAlpha));
+    for (juce::Component* c : { static_cast<juce::Component*> (&duckGate.threshold()), static_cast<juce::Component*> (&duckGate.secondKnob()) })
+        if (c->isEnabled() != settings.gateOn)
+            c->setEnabled (settings.gateOn);
     if (! (settings == shown))
     {
         for (auto& k : knobs)
@@ -267,14 +307,16 @@ void Body::resized()
     using layout::captionHeight, layout::advancedGap, layout::groupGap;
     auto area = getLocalBounds();
     const bool expanded = isExpanded();
-    const int heroRow = decayHero.idealHeight();
+    const int heroHeight = heroRow.idealHeight();
     const int smallRow = toneKnob->idealHeight();
-    const int mainRow = std::max (heroRow, captionHeight + smallRow);
+    // Sync and Color's caption on the caption line, the knobs under it with their names on one line along the bottom.
+    const int captionRow = std::max (captionHeight, syncHeight);
+    const int mainRow = captionRow + std::max (heroHeight, smallRow);
     const int advancedRow = expanded ? captionHeight + smallRow + advancedGap : 0;
-    // The rows' groups at their natural widths: the main row's Decay, Pre-delay and Mix, Color, and Duck & Gate; the
-    // advanced row's Space, Tail and Gate.
-    const std::vector<int> mainGroups { 3 * heroWidth, 3 * layout::controlColumn, 2 * gateColumn };
-    const std::vector<int> advancedGroups { 4 * layout::controlColumn, 3 * layout::controlColumn + shimmerPitchWidth, 2 * layout::controlColumn };
+    // The rows' groups at their natural widths: the main row's HeroRow (Decay, Pre-delay and Mix, wider while the Duck
+    // & Gate panel is open) and Color; the advanced row's Space, Tail and Gate.
+    const std::vector<int> mainGroups { heroRow.idealWidth(), 3 * layout::controlColumn };
+    const std::vector<int> advancedGroups { 4 * layout::controlColumn, 3 * layout::controlColumn + shimmerPitchWidth, layout::controlColumn };
     const auto rowWidth = [] (const std::vector<int>& groups) {
         return std::accumulate (groups.begin(), groups.end(), 0) + groupGap * static_cast<int> (groups.size() - 1);
     };
@@ -285,17 +327,16 @@ void Body::resized()
     const auto slabBounds = ControlSlab::floatingBounds (area, contentWidth, advancedRow + mainRow);
     slab.setBounds (slabBounds);
 
-    // The visualizer, down behind the bell, and the Key and Output meters at its right, ending above the slab.
+    // The visualizer, down behind the bell, and the Output meter at its right, ending above the slab. The key's level
+    // shows in the Gate's fader in the Duck & Gate panel.
     auto top = area.withBottom (ControlSlab::displayBottom (slabBounds));
-    auto meters = top.removeFromRight (keyMeterWidth + layout::gap + outputMeterWidth).withBottom (slabBounds.getY());
+    auto meters = top.removeFromRight (outputMeterWidth).withBottom (slabBounds.getY());
     top.removeFromRight (layout::gap);
     const auto placeMeter = [&meters] (juce::Component& meter, juce::Component& label, int width) {
         auto strip = meters.removeFromLeft (width);
         label.setBounds (strip.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
         meter.setBounds (strip);
     };
-    placeMeter (key, keyLabel, keyMeterWidth);
-    meters.removeFromLeft (layout::gap);
     placeMeter (output, outputLabel, outputMeterWidth);
     picture.setBounds (top);
     // The part of the visualizer the slab covers, which it keeps its picture above.
@@ -362,7 +403,6 @@ void Body::resized()
         }
         caption ("Gate", x = lefts[2]);
         place (holdKnob);
-        place (releaseKnob);
         // A hairline between the advanced row and the main row.
         dividers.push_back (toSlab ({ content.getX(), content.getY() - advancedGap / 2, content.getWidth(), 1 }));
     }
@@ -373,19 +413,14 @@ void Body::resized()
     const auto caption = [&] (const juce::String& name, int x) { words.push_back ({ name, { x + 6, y, 200, captionHeight }, Words::Kind::caption }); };
     const int knobTop = y + (mainRow - smallRow);
 
-    // Decay, Pre-delay and Mix, their knobs level with each other.
+    // Decay, Pre-delay and Mix in the HeroRow, their names on the row's name line.
     int x = lefts[0];
-    for (auto* hero : { &decayHero, &preDelayHero, &mixHero })
+    heroRow.setBounds (x, y + mainRow - heroHeight, w (mainGroups[0]), heroHeight);
     {
-        hero->setBounds (x, y + (mainRow - heroRow) / 2, w (heroWidth), heroRow);
-        x += w (heroWidth);
-    }
-    {
-        // Sync, a small pill on Pre-delay's name line, under its knob, right of its name.
-        const auto hero = preDelayHero.getBounds();
-        const int nameWidth = staple::textWidth (staple::readoutValueFont(), "Pre-delay");
-        const int nameLine = hero.getY() + preDelayHero.titleTop() + HeroControl::titleHeight / 2;
-        sync.setBounds (juce::Rectangle<int> (syncWidth, syncHeight).withPosition (hero.getCentreX() + nameWidth / 2 + 8, nameLine - syncHeight / 2));
+        // Sync, a small pill on the caption line over Pre-delay, centred on it (the 92 px column leaves no room right
+        // of its name).
+        const auto hero = getLocalArea (&heroRow, preDelayHero.getBounds());
+        sync.setBounds (juce::Rectangle<int> (syncWidth, syncHeight).withCentre ({ hero.getCentreX(), y + captionRow / 2 }));
     }
     caption ("Color", x = lefts[1]);
     for (auto* k : { toneKnob, distanceKnob, shimmerKnob })
@@ -393,15 +428,6 @@ void Body::resized()
         k->setBounds (x, knobTop, w (layout::controlColumn), smallRow);
         x += w (layout::controlColumn);
     }
-    caption ("Duck & Gate", x = lefts[2]);
-    for (auto* k : { duckKnob, gateKnob })
-    {
-        k->setBounds (x, knobTop, w (gateColumn), smallRow);
-        x += w (gateColumn);
-    }
-    // The Gate's on switch beside its name, under its knob.
-    gateOn.setBounds (juce::Rectangle<int> (gateButtonSize, gateButtonSize)
-                          .withCentre ({ gateKnob->getBounds().getCentreX() + gateButtonOffset, knobTop + gateKnob->labelTop() + LabelledKnob::labelHeight / 2 }));
 
     slab.setDividers (std::move (dividers));
 }
