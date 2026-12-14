@@ -122,6 +122,7 @@ TEST_CASE ("With the Gate on, the tail plays while the key is over Gate Threshol
 {
     auto settings = wetHall();
     settings.gateOn = true;
+    settings.gateAuto = false;
     settings.gateThresholdDb = -30.0;
     settings.gateHoldMs = 250.0;
     settings.gateReleaseMs = 40.0;
@@ -141,6 +142,56 @@ TEST_CASE ("With the Gate on, the tail plays while the key is over Gate Threshol
     // After Gate Hold and Gate Release the ungated tail rings on and the gated one is silent.
     CHECK (peak (reference[0], 48000, 96000) > 0.01f);
     CHECK (peak (audio[0], 48000, 96000) < 1.0e-6f);
+}
+
+TEST_CASE ("Auto Gate opens on a key at any level, where Gate Threshold set at the top would keep it shut, and closes after Gate Hold")
+{
+    // A tone for half a second, faded out over 20 ms, then silence.
+    const auto toneThenSilence = [] (float level) {
+        auto audio = tone (96000, level, 1000.0);
+        for (auto& channel : audio)
+            for (std::size_t i = 23040; i < channel.size(); ++i)
+                channel[i] *= i < 24000 ? static_cast<float> (24000 - i) / 960.0f : 0.0f;
+        return audio;
+    };
+    auto settings = wetHall();
+    settings.gateOn = true;
+    settings.gateThresholdDb = 0.0;
+    settings.gateHoldMs = 250.0;
+    for (const float level : { 0.5f, 0.06f, 0.008f })
+    {
+        CAPTURE (level);
+        auto audio = toneThenSilence (level), reference = audio;
+        auto gated = prepared (settings);
+        auto open = prepared (wetHall());
+        play (*gated, audio);
+        play (*open, reference);
+        // While the key plays the tail comes through as it would ungated, then closes after Gate Hold.
+        CHECK (std::abs (ratioDb (audio[0], reference[0], 12000, 24000)) < 0.5);
+        CHECK (peak (reference[0], 48000, 96000) > 0.001f * level);
+        CHECK (peak (audio[0], 48000, 96000) < 1.0e-6f);
+    }
+    // With Auto off the same Gate Threshold at the top shuts it once Gate Hold and Gate Release from the start are over.
+    settings.gateAuto = false;
+    auto audio = toneThenSilence (0.2f);
+    auto shut = prepared (settings);
+    play (*shut, audio);
+    CHECK (peak (audio[0], 20000, 24000) < 1.0e-6f);
+}
+
+TEST_CASE ("Gate Hold synced is its Note Value's length at the tempo, within Gate Hold's range")
+{
+    reverb1::Settings settings;
+    settings.gateHoldMs = 120.0;
+    CHECK (std::abs (reverb1::gateHoldSeconds (settings, 120.0) - 0.12) < 1.0e-9);
+    settings.gateHoldSync = true;
+    settings.gateHoldNote = { plugkit::NoteLength::eighth, plugkit::NoteFeel::straight };
+    CHECK (std::abs (reverb1::gateHoldSeconds (settings, 120.0) - 0.25) < 1.0e-9);
+    settings.gateHoldNote = { plugkit::NoteLength::quarter, plugkit::NoteFeel::straight };
+    CHECK (std::abs (reverb1::gateHoldSeconds (settings, 60.0) - 1.0) < 1.0e-9);
+    // A half note at 60 bpm is 2 s: Gate Hold's top, 1 s.
+    settings.gateHoldNote = { plugkit::NoteLength::half, plugkit::NoteFeel::straight };
+    CHECK (std::abs (reverb1::gateHoldSeconds (settings, 60.0) - 1.0) < 1.0e-9);
 }
 
 TEST_CASE ("Key Source Sidechain: the Sidechain keys Duck and the Gate, stereo or mono, and with none connected Duck doesn't duck and the Gate stays open")

@@ -100,6 +100,7 @@ std::map<juce::String, reverb1::Settings> specSettings()
               s.space = Space::plate;
               s.decaySeconds = 2.0;
               s.gateOn = true;
+              s.gateAuto = false;
               s.gateThresholdDb = -30.0;
               s.gateHoldMs = 250.0;
               s.gateReleaseMs = 40.0;
@@ -170,6 +171,7 @@ void checkSettings (const reverb1::Settings& held, const reverb1::Settings& want
     checkClose (held.shimmer, wanted.shimmer);
     checkClose (held.duck, wanted.duck);
     CHECK (held.gateOn == wanted.gateOn);
+    CHECK (held.gateAuto == wanted.gateAuto);
     checkClose (held.gateThresholdDb, wanted.gateThresholdDb);
     CHECK (held.freeze == wanted.freeze);
     checkClose (held.size, wanted.size);
