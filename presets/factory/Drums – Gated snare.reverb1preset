@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<reverb1 version="2">
+<reverb1 version="3">
   <PARAM id="space" value="3.0"/>
   <PARAM id="decay" value="2.0"/>
   <PARAM id="gate" value="1.0"/>
+  <PARAM id="gate_auto" value="0.0"/>
   <PARAM id="gate_threshold" value="-30.0"/>
   <PARAM id="gate_hold" value="250.0"/>
   <PARAM id="gate_release" value="40.0"/>

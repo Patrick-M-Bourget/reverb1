@@ -6,6 +6,8 @@
 //
 // A stereo algorithmic reverb built from plugkit's pieces (the spec's Signal flow). The dry input is kept aside by
 // plugkit's DryWet; the rest happens on the wet path:
+// - Input: plugkit's InputStage, Input Gain and Input Pan, on the whole input before anything else (the dry
+//   signal and Auto Gain's measurement too); under Global Bypass it glides to where it changes nothing.
 // - Input fade: plugkit's Freeze fades the input into the reverb out under Freeze or Global Bypass (plugkit's
 //   docs/adr/0005), so the tail rings on and nothing new enters.
 // - Low Cut: a one-pole high-pass (plugkit's OnePole) on what enters, its corner gliding in octaves.
@@ -23,7 +25,7 @@
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at
 //   (1 + Distance) / 2. At Distance 0 the onset, the high cut and the added Diffusion are nothing.
 // - Width: mid/side on the wet signal (plugkit's Placement), Side scaled by Width.
-// - Duck and the Gate: plugkit's Ducker and wet Gate on the wet signal, after the tank so the tail can't hold them
+// - Duck and the Gate: plugkit's Ducker and wet Gate (with Auto Gate, plugkit's, by default) on the wet signal, after the tank so the tail can't hold them
 //   open, keyed by Key Source: the dry input, or the Sidechain (with none connected Duck doesn't duck and the Gate
 //   stays open). At Duck 0 and Gate Off the wet passes bit for bit.
 // - Out: Mix (plugkit's DryWet, dry 1 - Mix and wet Mix), then the Output section (plugkit's OutputStage): Output
@@ -57,6 +59,7 @@
 #include "plugkit/KeySource.h"
 #include "plugkit/MeasuredAutoGain.h"
 #include "plugkit/OnePole.h"
+#include "plugkit/InputStage.h"
 #include "plugkit/OutputStage.h"
 #include "plugkit/PitchShifter.h"
 #include "plugkit/ReverbTank.h"
@@ -146,6 +149,8 @@ private:
     double preDelayTarget() const;
     // The tail's read: preDelayTarget plus Distance's onset in whole samples.
     double tailDelayTarget() const;
+    // Duck and the Gate's settings, Gate Hold at the host's tempo when synced.
+    void applyDuckGate (bool snap);
 
     Settings current;
     plugkit::Transport transport;
@@ -177,6 +182,7 @@ private:
     double tankEnergyCoefficient = 0.0;
     plugkit::Smoother width;
     plugkit::DryWet dryWet;
+    plugkit::InputStage inputStage;
     plugkit::OutputStage output;
     plugkit::MeasuredAutoGain autoGain;
     std::atomic<double> autoGainNow { 0.0 };

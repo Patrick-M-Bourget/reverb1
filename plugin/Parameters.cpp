@@ -1,5 +1,6 @@
 #include "Parameters.h"
 
+#include "plugkit/InputStage.h"
 #include "plugkit/ui/ValueText.h"
 
 #include <algorithm>
@@ -191,7 +192,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 floatParameter (gateHoldId, "Gate Hold", logRange (ranges::gateHoldMs), defaults.gateHoldMs, withText (0, "ms")),
                 floatParameter (gateReleaseId, "Gate Release", logRange (ranges::gateReleaseMs), defaults.gateReleaseMs, withText (0, "ms")),
                 choiceParameter (keySourceId, "Key Source", keySources, keySourceName, defaults.keySource),
-                onOff (duckGateBypassId, "Duck & Gate Bypass", defaults.duckGateBypass));
+                onOff (duckGateBypassId, "Duck & Gate Bypass", defaults.duckGateBypass),
+                onOff (gateAutoId, "Gate Auto", defaults.gateAuto),
+                onOff (gateHoldSyncId, "Gate Hold Sync", defaults.gateHoldSync),
+                std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { gateHoldNoteId, 1 }, "Gate Hold Note Value", noteValueNames(),
+                                                              plugkit::noteValueIndex (defaults.gateHoldNote, noteValueCount)),
+                floatParameter (inputGainId, "Input Gain", linearRange ({ plugkit::inputGainLowDb, plugkit::inputGainHighDb }),
+                                defaults.inputGainDb, withText (1, "dB")),
+                floatParameter (inputPanId, "Input Pan", linearRange ({ plugkit::inputPanLowPercent, plugkit::inputPanHighPercent }),
+                                defaults.inputPan * percent, withText (1, "%")));
     plugkit::ui::addOutputParameters (layout);
     layout.add (onOff (globalBypassId, "Global Bypass", false));
     return layout;
@@ -221,6 +230,11 @@ SettingsReader::SettingsReader (juce::AudioProcessorValueTreeState& parameters)
       gateRelease (parameters.getRawParameterValue (gateReleaseId)),
       keySource (parameters.getRawParameterValue (keySourceId)),
       duckGateBypass (parameters.getRawParameterValue (duckGateBypassId)),
+      gateAuto (parameters.getRawParameterValue (gateAutoId)),
+      gateHoldSync (parameters.getRawParameterValue (gateHoldSyncId)),
+      gateHoldNote (parameters.getRawParameterValue (gateHoldNoteId)),
+      inputGain (parameters.getRawParameterValue (inputGainId)),
+      inputPan (parameters.getRawParameterValue (inputPanId)),
       output (parameters),
       globalBypass (parameters.getRawParameterValue (globalBypassId))
 {
@@ -257,9 +271,14 @@ Settings SettingsReader::read() const
              .width = shareOf (width),
              .shimmerSemitones = shimmerIntervals[static_cast<std::size_t> (interval)],
              .gateHoldMs = plainOf (gateHold),
+             .gateHoldSync = isOn (gateHoldSync),
+             .gateHoldNote = plugkit::noteValueAt (indexOf (gateHoldNote), noteValueCount),
+             .gateAuto = isOn (gateAuto),
              .gateReleaseMs = plainOf (gateRelease),
              .keySource = choiceOf (keySource, keySources),
              .output = output.read(),
+             .inputGainDb = plainOf (inputGain),
+             .inputPan = plainOf (inputPan) / percent,
              .autoGain = output.autoGain(),
              .globalBypass = isOn (globalBypass) };
 }

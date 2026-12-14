@@ -104,6 +104,13 @@ CharacterVoicing characterVoicing (double character)
 
 bool isInfinite (const Settings& settings) { return std::isinf (settings.decaySeconds); }
 
+double gateHoldSeconds (const Settings& settings, double bpm)
+{
+    const auto& range = parameterRanges::gateHoldMs;
+    const double ms = settings.gateHoldSync ? plugkit::noteSeconds (settings.gateHoldNote, bpm) * 1000.0 : settings.gateHoldMs;
+    return std::clamp (ms, range.low, range.high) / 1000.0;
+}
+
 double preDelaySeconds (const Settings& settings, double bpm)
 {
     const double seconds = settings.preDelaySync ? plugkit::noteSeconds (settings.preDelayNote, bpm) : settings.preDelayMs / 1000.0;

@@ -3,6 +3,7 @@
 reverb1's own terms. The terms it shares with every plugin on plugkit (Engine, Plugin Shell, Global Bypass, Output Gain, Preset, A/B Compare, the dynamics kit's Threshold, Ratio, Transfer Curve, Gate and the rest) are defined in plugkit's GLOSSARY.md, at the `PLUGKIT_TAG` in `plugkit.conf` (`.deps/plugkit-src/GLOSSARY.md` once built). Define a term here only where reverb1 narrows or adds to one.
 
 - **Output Gain**: plugkit's Output Gain, eq1's: from -inf to +36 dB, in the footer's Output readout and its popover.
+- **Input**: plugkit's InputStage, first of all: Input Gain (-24 to +24 dB) and Input Pan (a balance), set in the output popover beside the Output section. The dry signal carries it too.
 - **Output section**: plugkit's and eq1's, last of all: Output Gain, Output Pan in its Pan Mode (L/R or M/S), Phase Invert and Auto Gain, set in the output popover the footer's Output readout opens.
 - **Auto Gain**: plugkit's measured Auto Gain: the output brought back to the input's loudness, so turning the reverb up or down is heard without a loudness bias. It measures only while Global Bypass is off. Off by default.
 - **Global Bypass**: plugkit's Global Bypass, under which the tail rings out (plugkit's ADR 0005). The input into the reverb fades out, the Dry signal plays whole with the Output section gliding back to where it changes nothing, and the tail already in the Reverb tank plays on over it at the Mix it had. A Freeze that holds stays held. The host's bypass plays the same way. Cmd-B, the host's bypass and the power button at the footer's far left (plugkit's FooterBypass, with "Bypassed" beside it while on) switch it.
@@ -10,7 +11,7 @@ reverb1's own terms. The terms it shares with every plugin on plugkit (Engine, P
 
 ## The sound (`engine/`)
 
-The signal flow, in order: the input (each side, or a mono track on both) has the Freeze input share faded in, then Low Cut, then Pre-delay. Early Reflections play from what Pre-delay sends; the Diffuser smears it into the Reverb tank, whose Feedback stage is Shimmer's Pitch Shifter. Early Reflections and the tail sum, at their Distance levels, into the wet signal, which takes Width, then the Wet Gate and the Ducker, keyed by Key Source, before Mix sums it with the Dry signal, and the Output section (Output Gain with Auto Gain, Output Pan and Phase Invert) comes last.
+The signal flow, in order: the input (each side, or a mono track on both) takes Input Gain and Input Pan, then has the Freeze input share faded in, then Low Cut, then Pre-delay. Early Reflections play from what Pre-delay sends; the Diffuser smears it into the Reverb tank, whose Feedback stage is Shimmer's Pitch Shifter. Early Reflections and the tail sum, at their Distance levels, into the wet signal, which takes Width, then the Wet Gate and the Ducker, keyed by Key Source, before Mix sums it with the Dry signal, and the Output section (Output Gain with Auto Gain, Output Pan and Phase Invert) comes last.
 
 - **Space**: which kind of reverb plays: Room, Chamber, Hall (the default) or Plate. Each sets the Reverb tank's shortest and longest line, the Reflection Pattern (Plate has None), and how far the Diffuser and Character's wobble reach, so Decay, Size and the rest read the same in every Space. A change of Space resizes the tank, so a tail playing jumps.
 - **Decay**: plugkit's Decay, from 0.2 s to 20 s. Its top reads **Infinite**.
@@ -28,7 +29,8 @@ The signal flow, in order: the input (each side, or a mono track on both) has th
 - **Width**: the wet signal's stereo width, 0% (mono) to 150%, on its Mid and Side.
 - **Mix**: plugkit's Dry and Wet balance, 0% to 100%: the Dry signal at 1 less Mix and the Wet at Mix. Lock Mix keeps it while a Preset loads.
 - **Duck**: plugkit's Duck Depth as a share, 0% to 100% of 24 dB, on the wet signal, keyed by Key Source.
-- **Gate**: plugkit's Wet Gate on the wet signal, keyed by Key Source, with its on switch, Gate Threshold (-60 to 0 dB), Gate Hold and Gate Release (10 ms to 1 s each).
+- **Gate**: plugkit's Wet Gate on the wet signal, keyed by Key Source, with its on switch, Gate Threshold (-60 to 0 dB), Gate Hold and Gate Release (10 ms to 1 s each). Gate Hold can sync to the host's tempo as a Note Value (**Gate Hold Sync**).
+- **Gate Auto**: plugkit's Auto Gate: Gate Threshold follows the key (18 dB under its peak of the last 300 ms) and Gate Release follows Gate Hold, so the Gate fits any level with only Gate Hold to set. On for a new instance; a session or Preset saved with the Gate on before Gate Auto existed loads with it off.
 - **Key Source**: plugkit's Key Source for Duck and the Gate, chosen on the Duck & Gate card: Input (the default) or Sidechain.
 - **Wet level**: the tail's level is set so that a Hall at its defaults, all wet, plays pink noise about 3 dB under the input, and stays near it across Size and Decay; Early Reflections play under it, and Distance sets the balance. Output Gain is the one control of the overall level.
 
