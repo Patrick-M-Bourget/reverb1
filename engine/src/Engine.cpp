@@ -131,7 +131,7 @@ void Engine::apply (bool snap)
 
     tank.setDecay (infinite ? parameterRanges::decaySeconds.high
                             : std::clamp (current.decaySeconds, parameterRanges::decaySeconds.low, parameterRanges::decaySeconds.high));
-    tank.setDecayMultipliers (current.lowDecay, current.highDecay);
+    tank.setDecayMultipliers (current.lowDecay, effectiveHighDecay (current));
     tank.setHighCut (current.toneHz);
     tank.setLossless (current.freeze || infinite);
     const auto character = characterVoicing (current.character);

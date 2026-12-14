@@ -57,6 +57,18 @@ SpaceVoicing voicing (Space space)
     return voicing (Space::hall);
 }
 
+double brightnessDecayFactor (double toneHz)
+{
+    const auto& range = parameterRanges::toneHz;
+    // Off (0, which only the Engine's own tests ask for) is its brightest.
+    if (toneHz <= 0.0)
+        return 1.0;
+    const double hz = std::clamp (toneHz, range.low, range.high);
+    return 1.0 - 0.5 * std::log (range.high / hz) / std::log (range.high / range.low);
+}
+
+double effectiveHighDecay (const Settings& settings) { return settings.highDecay * brightnessDecayFactor (settings.toneHz); }
+
 CharacterVoicing characterVoicing (double character)
 {
     struct Point

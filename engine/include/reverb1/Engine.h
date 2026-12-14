@@ -15,7 +15,7 @@
 // - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, its density from
 //   Character (characterVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
-//   multipliers, Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
+//   multipliers (High Decay times Tone's brightnessDecayFactor), Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
 // - Shimmer: plugkit's PitchShifter at Shimmer Pitch, run as the tank's feedback stage, its share Shimmer. At 0 the
 //   tank plays bit for bit as with no stage.
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at
