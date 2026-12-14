@@ -185,3 +185,31 @@ TEST_CASE ("Screens for review: each view with the pointer away (no hints) and o
         shot (host, juce::String (name) + "-pointer-over");
     }
 }
+
+TEST_CASE ("Screens for review: MOCKUP of the reworked controls", "[.mockup]")
+{
+    Editor host;
+    auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
+    auto& body = editor.body();
+    host.settle();
+    playHits (host, 1.6);
+    shot (host, "mockup-01-closed");
+    host.set (reverb1::parameters::duckId, 40.0f);
+    host.set (reverb1::parameters::distanceId, 60.0f);
+    playHits (host, 1.2);
+    shot (host, "mockup-02-duck-set-icons-shown");
+    host.set (reverb1::parameters::gateId, 1.0f);
+    body.mainRow().showPanel (body.mixControl(), false, false);
+    body.duckGatePanel();
+    body.setExpanded (false);
+    // open Mix's panel
+    for (auto* c : body.getChildren())
+        juce::ignoreUnused (c);
+    host.processor.setDuckGateOpen (true);
+    body.openDuckGateForMockup();
+    playHits (host, 1.2);
+    shot (host, "mockup-03-duck-gate-open");
+    body.setExpanded (true);
+    playHits (host, 1.2);
+    shot (host, "mockup-04-advanced-open");
+}

@@ -75,6 +75,7 @@ public:
     HeroControl& mixControl() { return mixHero; }
     // Decay, Pre-delay and Mix, with the Duck & Gate panel on Mix.
     staple::HeroRow& mainRow() { return heroRow; }
+    void openDuckGateForMockup() { mixRow.showPanel (mixHero, true, false); }
     staple::SlideOutPanel& duckGatePanel() { return duckGate; }
     staple::ChoiceChip& keyChoice() { return keyChip; }
     // The small knob on the host parameter with this ID (Tone, Distance, Shimmer, Size, Low Decay, High Decay,
@@ -130,6 +131,15 @@ private:
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment, gateAttachment;
     staple::HeroRow heroRow;
+    // MOCKUP (Pat, Dec 14): Color | Mix | Pre-delay, Decay, Size. Mix alone in its own row, the time and space heroes in
+    // another; X, power and » above Mix as eq1's above a Band's Gain.
+    staple::HeroRow mixRow;
+    HeroControl sizeHero;
+    juce::SliderParameterAttachment sizeAttachment;
+    staple::IconButton clearIcon { "Clear Duck & Gate", staple::Icon::close }, bypassIcon { "Duck & Gate Bypass", staple::Icon::power },
+        openIcon { "Duck & Gate", staple::Icon::dynamicsOpen };
+    std::unique_ptr<staple::ParameterRing> duckRing, distanceRing;
+    LabelledKnob *lowCutKnob = nullptr, *diffusionKnob = nullptr, *widthKnob = nullptr;
     staple::SlideOutPanel duckGate;
     staple::ChoiceChip keyChip;
     std::unique_ptr<staple::ThresholdAttachment> gateThresholdAttachment;
