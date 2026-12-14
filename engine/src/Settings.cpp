@@ -57,6 +57,14 @@ SpaceVoicing voicing (Space space)
     return voicing (Space::hall);
 }
 
+DistanceVoicing distanceVoicing (double distance)
+{
+    const double d = std::clamp (distance, 0.0, 1.0);
+    if (d <= 0.0)
+        return { 0.0, 0.0, 0.0 };
+    return { maxTailOnsetMs * d, 12000.0 * std::pow (5000.0 / 12000.0, d), maxExtraDiffusion * d };
+}
+
 double brightnessDecayFactor (double toneHz)
 {
     const auto& range = parameterRanges::toneHz;
