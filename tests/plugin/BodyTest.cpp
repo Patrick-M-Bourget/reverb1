@@ -1097,3 +1097,14 @@ TEST_CASE ("The editor's snapshots: Tail, advanced, Room on a Hall and a Plate, 
     playHits (host, 1.6);
     writeShot (host, "duck-on-tail");
 }
+
+TEST_CASE ("The main row has no group captions, as eq1's panel has none; the advanced row keeps Space, Tail and Gate")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    host.settle();
+    CHECK (body.captions().isEmpty());
+    body.setExpanded (true);
+    host.settle();
+    CHECK (body.captions() == juce::StringArray { "Space", "Tail", "Gate" });
+}
