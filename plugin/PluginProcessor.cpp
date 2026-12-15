@@ -90,17 +90,10 @@ void migrate (juce::ValueTree& state)
 // "Group – Name" and lists as Name in its group (Factory/Group in the Preset browser), the groups and their Presets in
 // the spec's order by job, each with its one-line Try note, shown under the browser's list while it is highlighted.
 // A name no file can take (it has a colon, which Windows refuses and macOS's Finder shows as a slash) gives the
-// file's name after "Group – " as file.
-struct FactoryPresetInfo
+// file's whole name as file.
+const std::vector<plugkit::ui::PresetLibrary::FactoryPresetInfo>& factoryPresetInfo()
 {
-    const char* group;
-    const char* name;
-    const char* hint;
-    const char* file = nullptr; // where it isn't name
-};
-const std::vector<FactoryPresetInfo>& factoryPresetInfo()
-{
-    static const std::vector<FactoryPresetInfo> info {
+    static const std::vector<plugkit::ui::PresetLibrary::FactoryPresetInfo> info {
         { "Vocals", "Vocal plate", "Try: Lead vocals that stay upfront." },
         { "Vocals", "Ducked hall", "Try: Slow songs, tail blooms in the gaps." },
         { "Drums", "Drum room", "Try: Room mics without the room." },
@@ -111,30 +104,17 @@ const std::vector<FactoryPresetInfo>& factoryPresetInfo()
         { "Ambient", "Endless", "Try: Drones; play a chord and press Freeze." },
         { "Ambient", "Dark cave", "Try: Sound design, cinematic hits." },
         { "Utility", "Tiny ambience", "Try: Dry mixes that need a little air." },
-        { "Utility", "Send: hall 100% wet", "Try: On an aux send.", "Send hall 100% wet" },
+        { "Utility", "Send: hall 100% wet", "Try: On an aux send.", "Utility \xe2\x80\x93 Send hall 100% wet" },
     };
     return info;
 }
 
 std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> factoryPresets (const juce::String& fileExtension)
 {
-    const auto dash = juce::String::fromUTF8 (" \xe2\x80\x93 ");
-    std::map<juce::String, plugkit::ui::PresetLibrary::FactoryPresetData> files; // by file name, without the extension
-    for (int i = 0; i < FactoryPresets::namedResourceListSize; ++i)
-    {
-        int size = 0;
-        const auto* data = FactoryPresets::getNamedResource (FactoryPresets::namedResourceList[i], size);
-        const auto fileName = juce::String::fromUTF8 (FactoryPresets::originalFilenames[i]).upToLastOccurrenceOf (fileExtension, false, false);
-        files[fileName] = { fileName, data, size };
-    }
-    std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> presets;
-    for (const auto& [group, name, hint, file] : factoryPresetInfo())
-        if (const auto found = files.extract (juce::String (group) + dash + (file != nullptr ? file : name)))
-            presets.push_back ({ name, found.mapped().data, found.mapped().size, group, hint });
-    // Default, and any file the table doesn't name, in Factory itself.
-    for (const auto& [fileName, data] : files)
-        presets.push_back (data);
-    return presets;
+    return plugkit::ui::PresetLibrary::bundledFactoryPresets (
+        { FactoryPresets::namedResourceListSize, FactoryPresets::namedResourceList, FactoryPresets::originalFilenames, FactoryPresets::getNamedResource },
+        fileExtension,
+        factoryPresetInfo());
 }
 
 // freezeOff turns Freeze off: Freeze never comes back on, so a Preset always plays when it loads, and a restored
