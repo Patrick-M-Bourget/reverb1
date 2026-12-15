@@ -84,7 +84,8 @@ Body::Body (PluginProcessor& p)
 
     // Decay's wheel: Size on its rim, the Space as its dots (Space left the footer).
     wheel.setSatellite (parameter (ids::sizeId), "Size", [] (double plain) { return readoutText (ids::sizeId, plain); }, "Room size");
-    wheel.setChoiceDots (parameter (ids::spaceId), "The kind of space: Room, Chamber, Hall or Plate");
+    wheel.setStopDots (parameter (ids::spaceId), parameters::spaceNames(),
+                       "The kind of space: Room, Chamber, Hall or Plate. Click one, or drag between them to blend");
     wheel.setLook (staple::Knob::Look::refined);
 
     // The multi-function knobs: Shimmer Pitch on Shimmer's ring (a detent per interval), Duck on Mix's (Pat's point 3).

@@ -308,6 +308,19 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     history.undo();
     host.settle();
     CHECK (dots.chosen() == static_cast<int> (reverb1::Space::hall));
+
+    // A drag from Hall's dot half way to Plate's blends them, one more undo step.
+    REQUIRE (dots.hasStops());
+    const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
+    const auto hall = dots.centreOf (2), between = hall + (dots.centreOf (3) - hall) * 0.5f;
+    dots.mouseDown (harness::mouseEvent (dots, hall, left));
+    const auto drag = harness::mouseEvent (dots, between, left, hall);
+    dots.mouseDrag (drag);
+    dots.mouseUp (drag);
+    host.settle();
+    CHECK (host.processor.heldSettings().space == reverb1::Space::hall);
+    CHECK (std::abs (host.processor.heldSettings().spaceMorph - 0.5) < 0.02);
+    CHECK (history.undoSteps() == steps + 1);
 }
 
 TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is on; X in its card puts both back as one undo step; power bypasses them")

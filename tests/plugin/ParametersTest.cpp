@@ -140,15 +140,40 @@ TEST_CASE ("Decay reads Infinite at its top, Low Cut switches off at its bottom,
     CHECK (std::abs (settings.toneHz - 4000.0) < 0.1);
 }
 
+TEST_CASE ("Space between two stops reaches the Engine as the lower Space and a morph toward the next")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    namespace ids = reverb1::parameters;
+    set (processor, ids::spaceId, 2.4f);
+    auto settings = processor.heldSettings();
+    CHECK (settings.space == reverb1::Space::hall);
+    CHECK (std::abs (settings.spaceMorph - 0.4) < 1.0e-5);
+    set (processor, ids::spaceId, 3.0f);
+    settings = processor.heldSettings();
+    CHECK (settings.space == reverb1::Space::plate);
+    CHECK (settings.spaceMorph == 0.0);
+    set (processor, ids::spaceId, 1.0f);
+    CHECK (processor.heldSettings().spaceMorph == 0.0);
+}
+
 TEST_CASE ("The choices read as their names: Spaces, Note Values, Shimmer Pitch and Key Source")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
     namespace ids = reverb1::parameters;
-    auto* space = dynamic_cast<juce::AudioParameterChoice*> (&parameter (processor, ids::spaceId));
-    REQUIRE (space != nullptr);
-    CHECK (space->choices == juce::StringArray { "Room", "Chamber", "Hall", "Plate" });
-    CHECK (space->getCurrentChoiceName() == "Hall");
+    // Space is stepless: its stops read as the Spaces' names, and between them as a blend, and read back.
+    CHECK (reverb1::parameters::spaceNames() == juce::StringArray { "Room", "Chamber", "Hall", "Plate" });
+    auto& space = parameter (processor, ids::spaceId);
+    CHECK (space.getCurrentValueAsText() == "Hall");
+    for (const auto& [value, text] : { std::pair { 0.0f, "Room" }, std::pair { 1.0f, "Chamber" }, std::pair { 2.4f, "Hall 40% Plate" },
+                                       std::pair { 0.75f, "Room 75% Chamber" }, std::pair { 3.0f, "Plate" }, std::pair { 1.999f, "Hall" } })
+    {
+        CAPTURE (value);
+        CHECK (reverb1::parameters::spaceText (value) == text);
+        CHECK (reverb1::parameters::spaceText (reverb1::parameters::spaceFromText (text)) == text);
+    }
+    CHECK (reverb1::parameters::spaceFromText ("hall 40% plate") == 2.4f);
 
     const auto notes = reverb1::parameters::noteValueNames();
     REQUIRE (notes.size() == reverb1::noteValueCount);
