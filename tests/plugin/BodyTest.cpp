@@ -308,6 +308,19 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     history.undo();
     host.settle();
     CHECK (dots.chosen() == static_cast<int> (reverb1::Space::hall));
+
+    // A drag from Hall's dot half way to Plate's blends them, one more undo step.
+    REQUIRE (dots.hasStops());
+    const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
+    const auto hall = dots.centreOf (2), between = hall + (dots.centreOf (3) - hall) * 0.5f;
+    dots.mouseDown (harness::mouseEvent (dots, hall, left));
+    const auto drag = harness::mouseEvent (dots, between, left, hall);
+    dots.mouseDrag (drag);
+    dots.mouseUp (drag);
+    host.settle();
+    CHECK (host.processor.heldSettings().space == reverb1::Space::hall);
+    CHECK (std::abs (host.processor.heldSettings().spaceMorph - 0.5) < 0.02);
+    CHECK (history.undoSteps() == steps + 1);
 }
 
 TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is on; X in its card puts both back as one undo step; power bypasses them")
@@ -404,6 +417,25 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     host.settle();
     CHECK_FALSE (card.threshold().isAuto (card.threshold().getValue()));
     CHECK (card.firstKnob().isEnabled());
+
+    // Sync, a note over Release, puts Gate Hold in Note Values: the ring then sets the Note Value.
+    auto& sync = body.holdSyncButton();
+    CHECK (card.isParentOf (&sync));
+    CHECK (sync.getBounds().getCentreX() == card.firstKnob().getBounds().getCentreX());
+    CHECK (sync.getBottom() <= card.firstKnob().getY() + 8);
+    CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
+    sync.setToggleState (true, juce::sendNotificationSync);
+    host.settle();
+    CHECK (host.processor.heldSettings().gateHoldSync);
+    CHECK (body.ring (ids::gateHoldNoteId).getParentComponent() == &card);
+    CHECK (body.ring (ids::gateHoldNoteId).getBounds() == card.firstKnob().getBounds());
+    CHECK (body.ring (ids::gateHoldId).getParentComponent() == nullptr);
+    auto& noteRing = body.ring (ids::gateHoldNoteId);
+    noteRing.setValue (noteRing.getMaximum(), juce::sendNotificationSync);
+    CHECK_THAT (host.parameter (ids::gateHoldNoteId).getValue(), WithinAbs (1.0, 1.0e-6));
+    sync.setToggleState (false, juce::sendNotificationSync);
+    host.settle();
+    CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
 
     // It stays open as the editor closes and opens again, though no Preset or session holds it.
     reopen (host);

@@ -88,6 +88,7 @@ public:
     staple::SectionTab& syncTab() { return sync; }
     PillButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
+    staple::IconButton& holdSyncButton() { return holdSync; }
 
     // The strip's small knobs and its two a step larger (Distance and Tone, Pro-R 2's), and the Output meter's column.
     static constexpr float smallKnob = staple::tokens::knob::refined::small, mediumKnob = staple::tokens::knob::refined::medium;
@@ -121,11 +122,14 @@ private:
     staple::IconButton clear { "Clear Duck & Gate", staple::Icon::close };
     PillButton freeze { "Freeze", staple::tokens::colour::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
-    std::unique_ptr<juce::ButtonParameterAttachment> gateAttachment;
+    staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
+    std::unique_ptr<juce::ButtonParameterAttachment> gateAttachment, holdSyncAttachment;
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
                  *lowCutKnob = nullptr, *widthKnob = nullptr, *mixKnob = nullptr;
-    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing;
+    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing, holdNoteRing;
+    // Puts Hold's ring on Release: its time, or its Note Value while Gate Hold Sync is on.
+    void attachHold (const Settings& settings);
     staple::SectionTab duckGateRow { "Duck & Gate" };
     staple::SlideOutPanel duckGate;
     staple::ChoiceChip keyChip;
