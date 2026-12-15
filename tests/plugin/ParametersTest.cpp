@@ -37,7 +37,7 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
     std::set<juce::String> expected { "space",      "decay",      "pre_delay",     "pre_delay_sync", "pre_delay_note",
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
                                             "gate",       "gate_threshold", "size",           "low_cut",
-                                            "low_decay",  "high_decay", "character",     "width",
+                                            "low_decay",  "high_decay", "low_decay_frequency", "high_decay_frequency", "character",     "width",
                                             "shimmer_pitch", "gate_hold", "gate_release", "key_source", "duck_gate_bypass", "gate_auto",
                                             "gate_hold_sync", "gate_hold_note", "input_gain", "input_pan", "output_gain",
                                             "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
@@ -77,6 +77,8 @@ TEST_CASE ("A new instance holds the Engine's default Settings")
     CHECK (near (held.lowCutHz, defaults.lowCutHz));
     CHECK (near (held.lowDecay, defaults.lowDecay));
     CHECK (near (held.highDecay, defaults.highDecay));
+    CHECK (near (held.lowDecayHz, defaults.lowDecayHz));
+    CHECK (near (held.highDecayHz, defaults.highDecayHz));
     CHECK (near (held.character, defaults.character));
     CHECK (near (held.width, defaults.width));
     CHECK (held.shimmerSemitones == defaults.shimmerSemitones);

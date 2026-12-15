@@ -33,6 +33,9 @@ inline constexpr const char* sizeId = "size";
 inline constexpr const char* lowCutId = "low_cut";
 inline constexpr const char* lowDecayId = "low_decay";
 inline constexpr const char* highDecayId = "high_decay";
+// Where Low Decay and High Decay take over: the Decay EQ's shelves' Frequencies on the Frequency view.
+inline constexpr const char* lowDecayFrequencyId = "low_decay_frequency";
+inline constexpr const char* highDecayFrequencyId = "high_decay_frequency";
 inline constexpr const char* characterId = "character";
 inline constexpr const char* widthId = "width";
 inline constexpr const char* shimmerPitchId = "shimmer_pitch";
@@ -109,6 +112,8 @@ private:
     std::atomic<float>* lowCut;
     std::atomic<float>* lowDecay;
     std::atomic<float>* highDecay;
+    std::atomic<float>* lowDecayFrequency;
+    std::atomic<float>* highDecayFrequency;
     std::atomic<float>* character;
     std::atomic<float>* width;
     std::atomic<float>* shimmerPitch;

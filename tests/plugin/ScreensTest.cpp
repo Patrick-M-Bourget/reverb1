@@ -114,6 +114,15 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
         playHits (host, 1.2);
         shot (host, "frequency-band");
         eq.display().selectBand (0);
+        // The Decay EQ: Low Decay and High Decay as shelves, the low one selected with its card.
+        body.visualizer().showDecayEq (true);
+        body.visualizer().decayEqLayer().display().selectBand (1);
+        playHits (host, 1.2);
+        shot (host, "frequency-decay-eq");
+        body.visualizer().decayEqLayer().display().selectBand (0);
+        playHits (host, 0.4);
+        shot (host, "frequency-decay-eq-rest");
+        body.visualizer().showDecayEq (false);
     }
 
     auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);

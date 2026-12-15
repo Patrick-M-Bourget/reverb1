@@ -7,7 +7,12 @@
 // Analyzer shows the input (as eq1's pre-EQ) and the reverb after the post EQ (as its post-EQ), from the Engine's
 // analysis taps, while the Frequency view shows; the taps are drained whatever shows.
 //
-// The Visualizer owns it: the display is a child of the Visualizer over its plot (a control of the Time-effect View),
+// The Decay EQ is the same display on a second layer, picked beside the Post EQ: Low Decay and High Decay as two fixed
+// shelves, a Low Shelf at Low Decay Frequency and a High Shelf at High Decay Frequency, each as high as its multiplier
+// (20 log10 of it, in the display's dB), so a drag up makes that end ring longer and one sideways moves the tank's
+// crossover. Its Analyzer is the Post EQ's spectra, drawn under it.
+//
+// The Visualizer owns both: the display is a child of the Visualizer over its plot (a control of the Time-effect View),
 // the Band panel a card floating over the display's bottom while a Band is selected.
 
 #include "PluginProcessor.h"
@@ -26,17 +31,27 @@ namespace reverb1
 class FrequencyEq final : public plugkit::ui::eq::EqHost
 {
 public:
-    static constexpr int slots = 6, lowCutSlot = 1, brightnessSlot = 6;
+    enum class Layer
+    {
+        post,
+        decay,
+    };
+    static constexpr int postSlots = 6, lowCutSlot = 1, brightnessSlot = 6;
+    static constexpr int decaySlots = 2, lowDecaySlot = 1, highDecaySlot = 2;
 
-    explicit FrequencyEq (PluginProcessor& processor);
+    FrequencyEq (PluginProcessor& processor, Layer layer);
     ~FrequencyEq() override;
 
-    // The parameter ID behind a Band's field, or "" where the Band has none: Low Cut's and Tone's Frequency for Bands
-    // 1 and 6, eq1's for Bands 2 to 5.
-    static juce::String idOf (int slot, const juce::String& field);
-    // The fixed Bands' look beyond their Frequency: one-pole cuts, as the Engine runs them.
+    Layer layer() const { return kind; }
+    // The parameter ID behind a Band's field, or "" where the Band has none. Post EQ: Low Cut's and Tone's Frequency for
+    // Bands 1 and 6, eq1's for Bands 2 to 5. Decay EQ: each shelf's Frequency and its multiplier as Gain.
+    static juce::String postIdOf (int slot, const juce::String& field);
+    static juce::String decayIdOf (int slot, const juce::String& field);
+    // The fixed Bands' look beyond what their parameters set: one-pole cuts, as the Engine runs them, and the shelves.
     static plugkit::BandSettings lowCutBand();
     static plugkit::BandSettings brightnessBand();
+    static plugkit::BandSettings lowDecayBand();
+    static plugkit::BandSettings highDecayBand();
 
     plugkit::ui::eq::EqDisplay& display() { return eqDisplay; }
     const plugkit::ui::eq::EqDisplay& display() const { return eqDisplay; }
@@ -60,6 +75,7 @@ public:
     int analysisCapacity() const override;
 
 private:
+    Layer kind;
     class CardGround final : public juce::Component, private juce::ComponentListener
     {
     public:

@@ -96,6 +96,14 @@ double brightnessDecayFactor (double toneHz)
 
 double effectiveHighDecay (const Settings& settings) { return settings.highDecay * brightnessDecayFactor (settings.toneHz); }
 
+std::pair<double, double> tankCrossovers (const Settings& settings)
+{
+    namespace ranges = parameterRanges;
+    const double low = std::clamp (settings.lowDecayHz, ranges::lowDecayHz.low, ranges::lowDecayHz.high);
+    const double high = std::clamp (settings.highDecayHz, ranges::highDecayHz.low, ranges::highDecayHz.high);
+    return { low, std::max (high, low * ranges::minCrossoverRatio) };
+}
+
 CharacterVoicing characterVoicing (double character)
 {
     struct Point

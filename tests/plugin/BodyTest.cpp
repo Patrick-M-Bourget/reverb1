@@ -1282,24 +1282,47 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         CHECK (eq.panel().shownSlot() == 2);
     }
 
-    // Low Decay up: longer lows; High Decay down: shorter highs.
+    // The Decay EQ tab: Low Decay and High Decay as shelves, each as high as its multiplier, at its crossover.
     CHECK (picture.decaySecondsAt (reverb1::Visualizer::lowDecayHz) > picture.decaySecondsAt (reverb1::Visualizer::highDecayHz));
-    for (const auto at : { picture.frequencyLowDecayPoint(), picture.frequencyHighDecayPoint() })
-        CHECK (picture.hitTest (juce::roundToInt (at.x), juce::roundToInt (at.y)));
+    CHECK (picture.postEqTab().isVisible());
+    picture.decayEqTab().face().onClick();
+    host.settle (50);
+    auto& decayEq = picture.decayEqLayer();
+    CHECK (picture.isDecayEqShown());
+    CHECK (decayEq.display().isVisible());
+    CHECK_FALSE (display.isVisible());
     {
-        host.settle (100);
+        auto& shelves = decayEq.editing();
+        const auto low = shelves.band (1).eq, high = shelves.band (2).eq;
+        CHECK (low.shape == plugkit::Shape::LowShelf);
+        CHECK (high.shape == plugkit::Shape::HighShelf);
+        CHECK_THAT (low.frequency, Catch::Matchers::WithinRel (250.0, 1.0e-4));
+        CHECK_THAT (high.frequency, Catch::Matchers::WithinRel (4000.0, 1.0e-4));
+        CHECK_THAT (low.gain, Catch::Matchers::WithinAbs (20.0 * std::log10 (static_cast<double> (host.value (ids::lowDecayId))), 1.0e-3));
+        CHECK_FALSE (shelves.canDelete (1));
+
+        // Up 6 dB on the low shelf doubles Low Decay (within its range); sideways moves the crossover. One undo step.
         const double before = host.value (ids::lowDecayId);
-        const auto at = picture.frequencyLowDecayPoint();
-        drag (picture, at, at.translated (0.0f, -15.0f));
-        CHECK (host.value (ids::lowDecayId) > before);
+        const int steps = history.undoSteps();
+        shelves.beginDrag ({ 1 });
+        shelves.dragBy (0.5, 20.0 * std::log10 (1.5));
+        shelves.endDrag();
+        CHECK_THAT (static_cast<double> (host.value (ids::lowDecayId)), Catch::Matchers::WithinRel (before * 1.5, 0.01));
+        CHECK_THAT (static_cast<double> (host.value (ids::lowDecayFrequencyId)), Catch::Matchers::WithinRel (125.0, 0.01));
+        CHECK (history.undoSteps() == steps + 1);
+        host.settle (50);
+        CHECK_THAT (host.processor.heldSettings().lowDecayHz, Catch::Matchers::WithinRel (125.0, 0.01));
+        // Down on the high shelf: shorter highs.
+        const double highBefore = host.value (ids::highDecayId);
+        shelves.beginDrag ({ 2 });
+        shelves.dragBy (1.0, -3.0);
+        shelves.endDrag();
+        CHECK (host.value (ids::highDecayId) < highBefore);
     }
-    {
-        host.settle (100);
-        const double before = host.value (ids::highDecayId);
-        const auto at = picture.frequencyHighDecayPoint();
-        drag (picture, at, at.translated (0.0f, 15.0f));
-        CHECK (host.value (ids::highDecayId) < before);
-    }
+    picture.postEqTab().face().onClick();
+    host.settle (50);
+    CHECK (display.isVisible());
+    CHECK_FALSE (decayEq.display().isVisible());
 
     // Another view hides the EQ and its card.
     body.viewSelector().pick (0);

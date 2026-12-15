@@ -56,6 +56,7 @@
 #include "plugkit/ui/InputHistory.h"
 #include "plugkit/ui/LevelBallistics.h"
 #include "plugkit/ui/TimeEffectView.h"
+#include "plugkit/ui/staple/controls/SectionTab.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -118,11 +119,15 @@ public:
     float swirlHalfWidth (double character) const;
     // "Character · 30%".
     juce::String characterReadout() const;
-    // Frequency: the EQ (eq1's display and Band panel over the post EQ's six Bands), and where the Low Decay and High
-    // Decay handles stand on the decay curve, in its own coordinates; and the frequencies they sit at.
-    FrequencyEq& eq() { return frequencyEq; }
-    juce::Point<float> frequencyLowDecayPoint() const;
-    juce::Point<float> frequencyHighDecayPoint() const;
+    // Frequency: the Post EQ (eq1's display and Band panel over the post EQ's six Bands) and the Decay EQ (Low Decay
+    // and High Decay as shelves), one shown at a time, picked by the tabs at the top right; and two frequencies in the
+    // lows and the highs, for a test of the decay curve.
+    FrequencyEq& eq() { return postEq; }
+    FrequencyEq& decayEqLayer() { return decayEq; }
+    void showDecayEq (bool decay);
+    bool isDecayEqShown() const { return decayShown; }
+    staple::SectionTab& postEqTab() { return postTab; }
+    staple::SectionTab& decayEqTab() { return decayTab; }
     static constexpr double lowDecayHz = 60.0, highDecayHz = 12000.0;
     // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows, and the decay time at hz.
     const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const;
@@ -151,8 +156,6 @@ public:
 private:
     void paintView (juce::Graphics& g) override;
     void paintOverFades (juce::Graphics& g) override;
-    // Frequency's decay handles, over the EQ display.
-    void paintOverChildren (juce::Graphics& g) override;
     // The floating slab covers a new share of the view's bottom (setCoveredBottom): each view keeps its picture above it.
     void openAreaChanged() override;
     // Reads the settings and the tempo, picks the span, and places the handles for the view.
@@ -165,7 +168,7 @@ private:
     void paintField (juce::Graphics& g);
     // The Frequency view: the EQ display over the view's open area, and the decay curve drawn under its Bands' curves,
     // from its 20 Hz to its 20 kHz (frequencyArea, in the view's coordinates).
-    void paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape);
+    void paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape, bool edited);
     juce::Rectangle<float> eqArea() const;
     juce::Rectangle<float> frequencyArea() const;
     void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
@@ -231,14 +234,16 @@ private:
     plugkit::ui::DecayResponse decayCurve;
     // The Frequency view's EQ, whose display reads the analysis taps on the editor's tick (drained while another view
     // shows, analysed only while Frequency does).
-    FrequencyEq frequencyEq { processor };
+    FrequencyEq postEq { processor, FrequencyEq::Layer::post }, decayEq { processor, FrequencyEq::Layer::decay };
+    staple::SectionTab postTab { "Post EQ" }, decayTab { "Decay EQ" };
+    bool decayShown = false;
 
     double shownSpan = 5.0;            // the span drawn, easing to the one wanted
     std::optional<double> heldSpan;    // the span a drag started with, held until it ends
     bool layingOut = false;
 
     Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle,
+        &highDecayHandle, &roomDecayHandle, &onsetHandle,
         &swirlHandle;
 };
 

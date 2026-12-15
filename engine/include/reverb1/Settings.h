@@ -10,6 +10,7 @@
 
 #include <array>
 #include <limits>
+#include <utility>
 
 namespace reverb1
 {
@@ -43,6 +44,11 @@ inline constexpr ParameterRange postSlope { 6.0, 96.0 };
 // Low Decay and High Decay: what Decay is multiplied by below and above the tank's crossovers.
 inline constexpr ParameterRange lowDecay { 0.5, 2.0 };
 inline constexpr ParameterRange highDecay { 0.2, 1.0 };
+// Where Low Decay and High Decay take over, in Hz: the tank's crossovers. The high one stays above the low one
+// (minCrossoverRatio).
+inline constexpr ParameterRange lowDecayHz { 50.0, 1000.0 };
+inline constexpr ParameterRange highDecayHz { 1000.0, 16000.0 };
+inline constexpr double minCrossoverRatio = 1.25;
 // Width, as the wet signal's Side against its Mid (1 is 100%, as it is).
 inline constexpr ParameterRange width { 0.0, 1.5 };
 // Gate Threshold, in dBFS, and Gate Hold and Gate Release, in ms.
@@ -128,6 +134,9 @@ struct Settings
     double lowDecay = 1.2;
     // High Decay: a trim on the highs' decay, which Tone shortens as well (effectiveHighDecay).
     double highDecay = 0.6;
+    // The crossovers where Low Decay and High Decay take over (the Decay EQ's shelves on the Frequency view).
+    double lowDecayHz = 250.0;
+    double highDecayHz = 4000.0;
     // Character: clean (0) to lively to a chorus-like wash (1), one knob for Modulation, Diffusion and how firm the early
     // reflections sound (characterVoicing). 30% plays as Modulation 30% and Diffusion 80% did.
     double character = 0.3;
@@ -216,6 +225,9 @@ DistanceVoicing distanceVoicing (double distance);
 double brightnessDecayFactor (double toneHz);
 // What the tank's highs ring for, as a multiplier of Decay: High Decay, a trim, times brightnessDecayFactor of Tone.
 double effectiveHighDecay (const Settings& settings);
+// The tank's crossovers for the settings: Low Decay's and High Decay's frequencies in their ranges, the high one at least
+// minCrossoverRatio above the low one.
+std::pair<double, double> tankCrossovers (const Settings& settings);
 
 // Gate Hold in seconds: with Sync on its Note Value's length at bpm, else gateHoldMs, within Gate Hold's range.
 double gateHoldSeconds (const Settings& settings, double bpm);

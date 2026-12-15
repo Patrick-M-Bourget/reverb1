@@ -1,4 +1,5 @@
-// The post EQ (the Frequency view's Bands 2 to 5): eq1's Bands on the wet signal before Width, through plugkit's BandEq.
+// The Frequency view's EQs: the post EQ (Bands 2 to 5, eq1's Bands on the wet signal before Width, through plugkit's
+// BandEq), and the Decay EQ's crossovers, where Low Decay and High Decay take over in the tank.
 
 #include "Play.h"
 
@@ -58,4 +59,19 @@ TEST_CASE ("A Bell in the post EQ lifts the reverb at its Frequency by its Gain,
     const double liftedAt250 = laterLevelDb (played (settings, 250.0));
     CHECK (std::abs (liftedAt2k - plainAt2k - 12.0) < 1.0);
     CHECK (std::abs (liftedAt250 - plainAt250) < 0.5);
+}
+
+TEST_CASE ("The Decay EQ's crossovers move where High Decay takes over, and the high one stays above the low one")
+{
+    // High Decay 0.2: a 2 kHz tone rings shorter, so it sustains lower, once the high crossover is moved below it.
+    reverb1::Settings settings { .mix = 1.0, .highDecay = 0.2, .highDecayHz = 16000.0 };
+    const double above = laterLevelDb (played (settings, 2000.0));
+    settings.highDecayHz = 1000.0;
+    const double below = laterLevelDb (played (settings, 2000.0));
+    CHECK (below < above - 2.0);
+
+    // The defaults are the tank's own, so a session from before plays the same.
+    CHECK (reverb1::tankCrossovers ({}) == std::pair { 250.0, 4000.0 });
+    const auto held = reverb1::tankCrossovers ({ .lowDecayHz = 1000.0, .highDecayHz = 1000.0 });
+    CHECK (held.second >= held.first * reverb1::parameterRanges::minCrossoverRatio);
 }

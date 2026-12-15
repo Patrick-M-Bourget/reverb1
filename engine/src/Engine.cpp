@@ -54,6 +54,7 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
     tank.prepare (sampleRate, maxChannels, voicing (Space::hall).longestLineSeconds * parameterRanges::size.high + 0.01);
     shifter.prepare (sampleRate, maxChannels);
     shapedSize = 0.0;
+    shapedCrossovers = {};
 
     // Every glide at plugkit's time constant, settled once within a millionth.
     const double timeConstant = plugkit::glideTimeConstantSeconds * sampleRate;
@@ -151,6 +152,12 @@ void Engine::apply (bool snap)
     tank.setDecay (infinite ? parameterRanges::decaySeconds.high
                             : std::clamp (current.decaySeconds, parameterRanges::decaySeconds.low, parameterRanges::decaySeconds.high));
     tank.setDecayMultipliers (current.lowDecay, effectiveHighDecay (current));
+    // The crossovers change at once (a one-pole's corner), so only when they move.
+    if (const auto crossovers = tankCrossovers (current); crossovers != shapedCrossovers)
+    {
+        tank.setCrossovers (crossovers.first, crossovers.second);
+        shapedCrossovers = crossovers;
+    }
     tank.setHighCut (current.toneHz);
     tank.setLossless (current.freeze || infinite);
     const auto character = characterVoicing (current.character);
