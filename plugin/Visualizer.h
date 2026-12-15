@@ -95,6 +95,7 @@ public:
     juce::String distanceReadout() const;
     juce::String widthReadout() const;
     juce::String gateReadout() const;
+    double gateReleaseSeconds() const;
     // Where the Gate closes, in seconds after your input, while it is on.
     std::optional<double> gateClosesAt() const;
 

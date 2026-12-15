@@ -11,12 +11,15 @@ namespace reverb1
 
 namespace
 {
-// eq1's output popover, with no Output Meter toggle (reverb1's meter always shows), and Auto Gain's tooltip for a
-// reverb.
+// eq1's output popover, with no Output Meter toggle (reverb1's meter always shows), Auto Gain's tooltip for a reverb,
+// and Input.
 plugkit::ui::OutputPopover::Options outputPopoverOptions()
 {
     plugkit::ui::OutputPopover::Options options;
     options.autoGainTooltip = "Auto Gain: brings the output back to the input's loudness, so the reverb is heard without a loudness bias";
+    // Input Gain with Input Pan on its ring, before Output Gain (Pro-R 2's Input).
+    options.input = { parameters::inputGainId, parameters::inputPanId,
+                      "Input Gain: the level into the reverb and the dry signal, before anything else. Double-click for 0 dB" };
     return options;
 }
 } // namespace
