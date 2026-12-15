@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "Parameters.h"
 #include "plugkit/EarlyReflections.h"
+#include "plugkit/Gate.h"
 #include "plugkit/ui/DuckBand.h"
 #include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Fonts.h"
@@ -361,7 +362,7 @@ double Visualizer::wantedSpan() const
     const double pre = preDelaySeconds();
     double end = std::isinf (settings.decaySeconds) ? 10.0 : pre + settings.decaySeconds * 1.15;
     if (const auto closes = gateClosesAt())
-        end = std::min (end, *closes + settings.gateReleaseMs / 1000.0 * 2.0 + 0.1);
+        end = std::min (end, *closes + gateReleaseSeconds() * 2.0 + 0.1);
     for (const double step : spanSteps)
         if (step >= end)
             return step;
@@ -396,7 +397,7 @@ double Visualizer::tailDb (double seconds, double rt60) const
     db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / bloomSeconds())));
     if (const auto closes = gateClosesAt(); closes && ! settings.freeze)
         if (const double past = preDelaySeconds() + seconds - *closes; past > 0.0)
-            db -= 60.0 * past / std::max (0.005, settings.gateReleaseMs / 1000.0);
+            db -= 60.0 * past / std::max (0.005, gateReleaseSeconds());
     return db;
 }
 
@@ -648,15 +649,24 @@ juce::String Visualizer::distanceReadout() const
 
 juce::String Visualizer::widthReadout() const { return "Width" + middleDot + readoutText (ids::widthId, settings.width * parameters::percent); }
 
-juce::String Visualizer::gateReadout() const { return "Gate closes" + middleDot + "hold " + valueText::time (settings.gateHoldMs); }
+juce::String Visualizer::gateReadout() const
+{
+    return (settings.gateAuto ? "Auto Gate closes" : "Gate closes") + middleDot + "hold " + valueText::time (settings.gateHoldMs);
+}
+
+// Auto Gate's release follows Gate Hold, as the Engine's does.
+double Visualizer::gateReleaseSeconds() const
+{
+    return (settings.gateAuto ? plugkit::dynamics::autoGateReleaseMs (settings.gateHoldMs) : settings.gateReleaseMs) / 1000.0;
+}
 
 float Visualizer::hazeDim() const
 {
     float dim = 1.0f;
     // Duck pulls the tail down while the key plays.
     dim *= 1.0f - 0.7f * static_cast<float> (settings.duck * share60 (keyLevelDb));
-    // A closed Gate: the key under Gate Threshold.
-    if (settings.gateOn && ! settings.freeze && keyLevelDb < settings.gateThresholdDb)
+    // A closed Gate: the key under Gate Threshold. Auto's threshold follows the key, so it shows none.
+    if (settings.gateOn && ! settings.gateAuto && ! settings.freeze && keyLevelDb < settings.gateThresholdDb)
         dim *= 0.35f;
     return dim;
 }

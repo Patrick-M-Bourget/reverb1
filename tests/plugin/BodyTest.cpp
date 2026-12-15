@@ -365,6 +365,8 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     host.settle (300);
     auto& icons = body.duckGateTab();
     auto& card = body.duckGatePanel();
+    // Release shows with Auto Gate off (Auto, a new instance's, sets it from Hold).
+    host.set (ids::gateAutoId, 0.0f);
     icons.setOpen (true);
     host.settle();
     REQUIRE (card.isCard());
@@ -387,6 +389,20 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     CHECK_FALSE (card.firstKnob().isEnabled());
     host.set (ids::gateId, 1.0f);
     host.settle();
+    CHECK (card.firstKnob().isEnabled());
+
+    // Auto Gate is the fader's top step, and greys Release, which then follows Hold; Hold stays lit.
+    REQUIRE (card.threshold().hasAuto());
+    host.set (ids::gateAutoId, 1.0f);
+    host.settle();
+    CHECK (card.threshold().isAuto (card.threshold().getValue()));
+    CHECK (card.threshold().isEnabled());
+    CHECK_FALSE (card.firstKnob().isEnabled());
+    CHECK (body.ring (ids::gateHoldId).isEnabled());
+    host.set (ids::gateAutoId, 0.0f);
+    host.set (ids::gateThresholdId, -30.0f);
+    host.settle();
+    CHECK_FALSE (card.threshold().isAuto (card.threshold().getValue()));
     CHECK (card.firstKnob().isEnabled());
 
     // It stays open as the editor closes and opens again, though no Preset or session holds it.
@@ -828,6 +844,23 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     host.processor.setFreeze (false);
     host.settleUntil ([&] { return ! picture.isFrozen(); });
     CHECK_FALSE (picture.isFrozen());
+}
+
+TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
+{
+    Editor host;
+    auto& freeze = bodyOf (host).freezeButton();
+    host.settle();
+    CHECK (freeze.hasMomentaryHold());
+    // A quick click: on at the press, and still on after the release.
+    const auto centre = freeze.getLocalBounds().getCentre().toFloat();
+    const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
+    freeze.mouseDown (harness::mouseEvent (freeze, centre, left));
+    CHECK (host.processor.freezeOn());
+    freeze.mouseUp (harness::mouseEvent (freeze, centre, left));
+    host.settle();
+    CHECK (host.processor.freezeOn());
+    host.processor.setFreeze (false);
 }
 
 TEST_CASE ("Freeze's caption sits at the bottom right of the view")
