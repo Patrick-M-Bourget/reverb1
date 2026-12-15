@@ -7,6 +7,8 @@
 
 #include "plugkit/ui/OutputParameters.h"
 
+#include "plugkit/ui/ValueText.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
@@ -68,7 +70,7 @@ juce::StringArray spaceNames();
 juce::String spaceText (float value);
 float spaceFromText (const juce::String& text);
 // The Note Value choices in their order, each as plugkit's ValueText writes it ("1/16 dotted").
-juce::StringArray noteValueNames();
+inline juce::StringArray noteValueNames() { return plugkit::ui::valueText::noteValueNames (noteValueCount); }
 // The text a Shimmer Pitch interval reads as, "+12 st"; the choices in their order.
 juce::String intervalText (int semitones);
 juce::StringArray intervalNames();
