@@ -263,6 +263,7 @@ TEST_CASE ("Screens for review: Character's handles, Tail's onset knee and Field
             playHits (host, 1.2);
             shot (host, juce::String (name) + "-character-" + juce::String (juce::roundToInt (percent)));
         }
+    }
 }
 
 TEST_CASE ("Snapshots: the help strip under the pointer on the controls that gained a line", "[.screens]")
