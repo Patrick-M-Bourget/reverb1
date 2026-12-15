@@ -143,6 +143,40 @@ double plainOf (const std::atomic<float>* value) { return static_cast<double> (v
 } // namespace
 
 
+juce::String spaceText (float value)
+{
+    const float clamped = std::clamp (value, 0.0f, static_cast<float> (spaces.size() - 1));
+    const int lower = static_cast<int> (clamped);
+    const int percent = juce::roundToInt ((clamped - static_cast<float> (lower)) * 100.0f);
+    if (percent == 0)
+        return spaceName (spaces[static_cast<std::size_t> (lower)]);
+    if (percent == 100)
+        return spaceName (spaces[static_cast<std::size_t> (lower + 1)]);
+    return juce::String (spaceName (spaces[static_cast<std::size_t> (lower)])) + " " + juce::String (percent) + "% "
+           + spaceName (spaces[static_cast<std::size_t> (lower + 1)]);
+}
+
+float spaceFromText (const juce::String& text)
+{
+    // The first Space named, then a percent toward the next where one is written ("Hall 40% Plate").
+    const auto words = juce::StringArray::fromTokens (text.trim(), " ", "");
+    for (std::size_t i = 0; i < spaces.size(); ++i)
+        if (words.size() > 0 && words[0].equalsIgnoreCase (spaceName (spaces[i])))
+        {
+            const float toward = words.size() > 1 && words[1].endsWithChar ('%') ? words[1].getFloatValue() / 100.0f : 0.0f;
+            return std::clamp (static_cast<float> (i) + toward, 0.0f, static_cast<float> (spaces.size() - 1));
+        }
+    return text.getFloatValue();
+}
+
+juce::StringArray spaceNames()
+{
+    juce::StringArray names;
+    for (const auto space : spaces)
+        names.add (spaceName (space));
+    return names;
+}
+
 juce::StringArray noteValueNames()
 {
     juce::StringArray names;
@@ -168,7 +202,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     // The choices are each enum's, the Note Values' and the intervals', in their order, which sessions save by index:
     // it never changes.
-    layout.add (choiceParameter (spaceId, "Space", spaces, spaceName, defaults.space),
+    // Space is stepless (Pro-R 2's Space knob): 0 Room to 3 Plate, each whole value a Space and between them a morph
+    // (Settings::spaceMorph). A session saved while it was a choice holds the same values.
+    layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { spaceId, 1 }, "Space",
+                                                             juce::NormalisableRange<float> { 0.0f, static_cast<float> (spaces.size() - 1) },
+                                                             static_cast<float> (defaults.space),
+                                                             juce::AudioParameterFloatAttributes()
+                                                                 .withStringFromValueFunction ([] (float value, int) { return spaceText (value); })
+                                                                 .withValueFromStringFunction (spaceFromText)),
                 floatParameter (decayId, "Decay", logRange (ranges::decaySeconds), defaults.decaySeconds, decayAttributes()),
                 floatParameter (preDelayId, "Pre-delay", squareRootRange (ranges::preDelayMs), defaults.preDelayMs, withText (1, "ms")),
                 onOff (preDelaySyncId, "Pre-delay Sync", defaults.preDelaySync),
@@ -247,7 +288,10 @@ Settings SettingsReader::read() const
     const double lowCutHz = plainOf (lowCut);
     const double toneHz = plainOf (tone);
     const auto interval = std::clamp (indexOf (shimmerPitch), 0, static_cast<int> (shimmerIntervals.size()) - 1);
-    return { .space = choiceOf (space, spaces),
+    const float spacePosition = std::clamp (space->load(), 0.0f, static_cast<float> (spaces.size() - 1));
+    const auto lower = std::min (static_cast<std::size_t> (spacePosition), spaces.size() - 1);
+    return { .space = spaces[lower],
+             .spaceMorph = static_cast<double> (spacePosition) - static_cast<double> (lower),
              // Infinite at the top of Decay's range, Off at the bottom of Low Cut's. Tone never turns off: its top is its
              // brightest, 20 kHz.
              .decaySeconds = decaySeconds >= ranges::decaySeconds.high ? infiniteDecay : decaySeconds,

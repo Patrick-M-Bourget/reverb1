@@ -75,6 +75,12 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     host.set (reverb1::parameters::duckId, 0.0f);
     host.set (reverb1::parameters::shimmerId, 0.0f);
 
+    // Space between two stops: Hall 40% of the way to Plate, both dots part lit.
+    host.set (reverb1::parameters::spaceId, 2.4f);
+    playHits (host, 1.2);
+    shot (host, "space-between");
+    host.set (reverb1::parameters::spaceId, 2.0f);
+
     click (body.freezeButton());
     playHits (host, 0.8);
     shot (host, "frozen");
