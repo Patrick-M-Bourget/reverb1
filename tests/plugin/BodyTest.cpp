@@ -912,8 +912,11 @@ TEST_CASE ("Input hits light Room and Field: one hit per onset, each lighting a 
     click (body.viewSwitch().segment (1));
     settleSpan (host);
     CHECK (picture.hits().empty());
+    // Each tick hands over one audio block's 20 ms, however slowly the runner plays them: a hit's age and the input's
+    // fall between hits then follow the audio played, not the machine's speed.
+    host.fixTickSeconds (0.02);
 
-    // Hits every 0.5 s for 1.2 s: three onsets, three hits, the newest youngest (ages run on the tick's real time).
+    // Hits every 0.5 s for 1.2 s: three onsets, three hits, the newest youngest.
     playHits (host, 1.2);
     REQUIRE (picture.hits().size() == 3);
     CHECK (picture.hits().back() < picture.hits().front());
