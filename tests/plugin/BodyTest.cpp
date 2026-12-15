@@ -802,6 +802,60 @@ TEST_CASE ("In Room, dragging the back corner sideways sets Size and the listene
     CHECK (picture.hitTest (juce::roundToInt (plate.x), juce::roundToInt (plate.y)));
 }
 
+TEST_CASE ("In Room, dragging the outer echo ring outward lengthens Decay, to Infinite at the floor's edge, one undo step")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    host.settle();
+    click (body.viewSwitch().segment (1));
+    host.settle();
+    auto& picture = body.visualizer();
+    REQUIRE (picture.view() == View::room);
+    const auto ring = picture.roomDecayPoint();
+    CHECK (picture.hitTest (juce::roundToInt (ring.x), juce::roundToInt (ring.y)));
+    // On the rings' centre line, right of your sound, clear of the listener's handle.
+    CHECK (ring.y == picture.ringCentre().y);
+    CHECK (ring.x > picture.ringCentre().x);
+    CHECK (ring.getDistanceFrom (picture.listenerPoint()) > 30.0f);
+
+    int steps = host.processor.session().editHistory().undoSteps();
+    drag (picture, ring, ring.translated (40.0f, 0.0f));
+    CHECK (host.value (ids::decayId) > 3.0f);
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+    host.settle();
+    CHECK (picture.roomDecayPoint().x > ring.x + 30.0f);
+
+    // Inward shortens it; a double-click sets it back to 2.4 s.
+    const auto longer = picture.roomDecayPoint();
+    drag (picture, longer, longer.translated (-120.0f, 0.0f));
+    CHECK (host.value (ids::decayId) < 2.4f);
+    host.settle();
+    picture.mouseDoubleClick (harness::mouseEvent (picture, picture.roomDecayPoint(), juce::ModifierKeys::leftButtonModifier));
+    CHECK_THAT (host.value (ids::decayId), WithinAbs (2.4, 0.01));
+
+    // To the floor's edge: Infinite.
+    host.settle();
+    const auto at = picture.roomDecayPoint();
+    drag (picture, at, at.translated (2000.0f, 0.0f));
+    CHECK (host.value (ids::decayId) >= static_cast<float> (reverb1::parameterRanges::decaySeconds.high));
+    host.settle();
+    CHECK (picture.roomDecayPoint().x < static_cast<float> (picture.getWidth()));
+
+    // Freeze holds the tail: no Decay handle. A Plate keeps its rings on the floor under the sheet.
+    click (body.freezeButton());
+    host.settle();
+    const auto frozen = picture.roomDecayPoint();
+    CHECK_FALSE (picture.hitTest (juce::roundToInt (frozen.x), juce::roundToInt (frozen.y)));
+    click (body.freezeButton());
+    host.set (ids::decayId, 2.4f);
+    host.set (ids::spaceId, static_cast<float> (reverb1::Space::plate));
+    host.settle();
+    const auto plate = picture.roomDecayPoint();
+    CHECK (picture.hitTest (juce::roundToInt (plate.x), juce::roundToInt (plate.y)));
+    drag (picture, plate, plate.translated (30.0f, 0.0f));
+    CHECK (host.value (ids::decayId) > 2.6f);
+}
+
 TEST_CASE ("In Field, dragging the first reflection farther lengthens Pre-delay, the haze's far edge sets Decay, and the edge arrows set Width")
 {
     Editor host;

@@ -44,6 +44,15 @@ constexpr float inputFadeOut = 96.0f;
 constexpr float roomTop = 44.0f, roomSide = 16.0f, roomBottom = 10.0f;
 // Field: how deep the span's end stands on the floor.
 constexpr double spanDepth = 8.0;
+// Room's echo rings: how many, and Decay's share of its range on a log scale (Infinite at the top).
+constexpr int echoRingCount = 5;
+double decayShare (double seconds)
+{
+    if (std::isinf (seconds) || seconds >= parameterRanges::decaySeconds.high)
+        return 1.0;
+    const auto& range = parameterRanges::decaySeconds;
+    return std::clamp (std::log (seconds / range.low) / std::log (range.high / range.low), 0.0, 1.0);
+}
 // Tail: where along Decay the Tone handle stands, as a share of it.
 constexpr double toneAt = 0.3;
 // How far along its band each of the Low Decay and High Decay handles stands, and the highs' band's height (inside
@@ -214,7 +223,21 @@ Visualizer::Visualizer (PluginProcessor& p)
                                          const double now = decaySecondsAt (highDecayHz);
                                          const double to = decayCurve.draggedSeconds (now, -pixels, fine); // the view's pixels count up
                                          return std::clamp (from * to / std::max (now, 1.0e-3), static_cast<double> (range.start), static_cast<double> (range.end));
-                                     }))
+                                     })),
+      // Room's: the outer echo ring sideways, the farther it reaches the longer the room rings; at the floor's edge,
+      // Infinite.
+      roomDecayHandle (addHandle (decay, "Decay", Handle::Axis::horizontal,
+                                  [this] (double from, float pixels, bool fine) {
+                                      const auto range = decay.getNormalisableRange();
+                                      const float shortest = shortestReach(), longest = longestReach();
+                                      const float reach = ringReach (from) + pixels * (fine ? 0.25f : 1.0f);
+                                      if (reach >= longest - 1.0f)
+                                          return static_cast<double> (range.end);
+                                      const double share = std::clamp (static_cast<double> ((reach - shortest) / std::max (1.0f, longest - shortest)), 0.0, 1.0);
+                                      const auto& seconds = parameterRanges::decaySeconds;
+                                      return std::clamp (seconds.low * std::pow (seconds.high / seconds.low, share), static_cast<double> (range.start),
+                                                         static_cast<double> (range.end) * 0.999);
+                                  }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -239,8 +262,9 @@ Visualizer::Visualizer (PluginProcessor& p)
     staple::setHelp (frequencyHighDecay, "Drag up or down: how long the highs ring", "High Decay");
     staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
     staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
+    staple::setHelp (roomDecayHandle, "Drag the outer ring left or right: the further it reaches, the longer the room rings", "Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay })
+                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle })
     {
         h->onValueChange = [this] {
             layOut();
@@ -504,6 +528,8 @@ void Visualizer::placeHandles()
     highDecayHandle.setVisible (tail && ! held && ! closes);
     sizeHandle.setVisible (room);
     distanceHandle.setVisible (room);
+    // Freeze holds the tail: the rings stay, but no Decay to drag.
+    roomDecayHandle.setVisible (room && ! settings.freeze);
     const bool frequency = shown == View::frequency;
     // The Frequency view's curves are rebuilt only while it shows: other views move these settings often.
     if (frequency)
@@ -533,6 +559,7 @@ void Visualizer::placeHandles()
     highDecayHandle.place (highDecayPoint());
     sizeHandle.place (sizePoint());
     distanceHandle.place (listenerPoint());
+    roomDecayHandle.place (roomDecayPoint());
     for (auto* arrow : { &widthLeft, &widthRight })
     {
         const bool right = arrow == &widthRight;
@@ -604,6 +631,58 @@ juce::Point<float> Visualizer::sizePoint() const
 }
 
 juce::Point<float> Visualizer::listenerPoint() const { return { soundPoint().x + backHalfWidth (settings.size) * 0.62f, listenerY (settings.distance) }; }
+
+juce::Point<float> Visualizer::ringCentre() const
+{
+    // Round your sound in a room; on the floor under where the plate is struck.
+    if (settings.space == Space::plate)
+    {
+        const auto area = openArea().withTrimmedTop (roomTop).withTrimmedBottom (roomBottom).reduced (roomSide, 0.0f);
+        return { area.getCentreX() - backHalfWidth (settings.size) * 0.05f, area.getBottom() - area.getHeight() * 0.09f };
+    }
+    return soundPoint();
+}
+
+float Visualizer::ringAspect() const { return settings.space == Space::plate ? 0.16f : 0.3f; }
+
+float Visualizer::shortestReach() const { return backHalfWidth (settings.size) * (settings.space == Space::plate ? 0.6f : 0.85f); }
+
+float Visualizer::longestReach() const
+{
+    // To the floor's right edge, clear of it by a handle.
+    const auto area = openArea().reduced (roomSide, 0.0f);
+    return std::max (shortestReach() + 40.0f, area.getRight() - 2.0f * handleRadius - ringCentre().x);
+}
+
+float Visualizer::ringReach (double decaySeconds) const
+{
+    const float shortest = shortestReach();
+    return shortest + (longestReach() - shortest) * static_cast<float> (decayShare (decaySeconds));
+}
+
+juce::Point<float> Visualizer::roomDecayPoint() const { return ringCentre().translated (ringReach (settings.decaySeconds), 0.0f); }
+
+void Visualizer::paintEchoRings (juce::Graphics& g)
+{
+    // Rings spread across the floor, evenly out to the outer one, fading as they go: the longer Decay, the farther.
+    const auto tint = accent();
+    const auto centre = ringCentre();
+    const float reach = ringReach (settings.decaySeconds), aspect = ringAspect();
+    for (int k = 1; k <= echoRingCount; ++k)
+    {
+        const float share = static_cast<float> (k) / static_cast<float> (echoRingCount);
+        const float r = reach * share;
+        g.setColour (tint.withAlpha (0.5f - 0.32f * share));
+        g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r * aspect).withCentre (centre), k == echoRingCount ? 1.4f : 1.0f);
+    }
+    if (! roomDecayHandle.isVisible())
+        return;
+    const auto handle = roomDecayPoint();
+    g.setColour (tint);
+    g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+    g.drawText (leftArrow, juce::Rectangle<float> (handle.x - 30.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+    g.drawText (rightArrow, juce::Rectangle<float> (handle.x + 14.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+}
 
 juce::Point<float> Visualizer::widthArrow (bool right) const { return floor.widthArrow (right); }
 
@@ -1045,6 +1124,8 @@ void Visualizer::paintRoom (juce::Graphics& g)
         g.drawLine (juce::Line<float> (corner (depth, false, false), corner (depth, true, false)), 1.0f);
     }
 
+    paintEchoRings (g);
+
     // The early reflections: each a ray from your sound to a wall, the ceiling, the floor or the back, and on to you,
     // later ones farther out, louder ones brighter; nearer for less Distance.
     const auto sound = soundPoint();
@@ -1107,6 +1188,11 @@ void Visualizer::paintRoom (juce::Graphics& g)
         g.drawText (upDownArrow, juce::Rectangle<float> (listener.x + 12.0f, listener.y - 10.0f, 16.0f, 20.0f), juce::Justification::centred, false);
         paintPill (g, listener.translated (22.0f, 0.0f), distanceReadout(), distanceHandle.isLit());
     }
+    if (roomDecayHandle.isVisible())
+    {
+        paintHandle (g, roomDecayHandle);
+        paintPill (g, roomDecayPoint(), decayReadout(), roomDecayHandle.isLit());
+    }
 }
 
 void Visualizer::paintPlate (juce::Graphics& g)
@@ -1128,6 +1214,7 @@ void Visualizer::paintPlate (juce::Graphics& g)
         g.drawLine (juce::Line<float> ({ centre.x + s * half, area.getBottom() - area.getHeight() * 0.18f }, { centre.x + s * area.getWidth() / 2.0f, area.getBottom() }), 1.0f);
     }
     g.drawLine (juce::Line<float> ({ area.getX(), area.getBottom() - area.getHeight() * 0.18f }, { area.getRight(), area.getBottom() - area.getHeight() * 0.18f }), 1.0f);
+    paintEchoRings (g);
 
     // The sheet, hung by two wires from its top corners.
     juce::Path sheet;
@@ -1199,6 +1286,11 @@ void Visualizer::paintPlate (juce::Graphics& g)
     g.setFont (staple::font (size::fs3, staple::Weight::semiBold));
     g.drawText (upDownArrow, juce::Rectangle<float> (listener.x + 12.0f, listener.y - 10.0f, 16.0f, 20.0f), juce::Justification::centred, false);
     paintPill (g, listener.translated (22.0f, 0.0f), distanceReadout(), distanceHandle.isLit());
+    if (roomDecayHandle.isVisible())
+    {
+        paintHandle (g, roomDecayHandle);
+        paintPill (g, roomDecayPoint(), decayReadout(), roomDecayHandle.isLit());
+    }
 }
 
 void Visualizer::paintField (juce::Graphics& g)
