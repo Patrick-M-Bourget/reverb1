@@ -76,6 +76,7 @@
 #include "plugkit/WetGate.h"
 
 #include <array>
+#include <utility>
 #include <atomic>
 
 namespace reverb1
@@ -214,6 +215,7 @@ private:
     Space shapedSpace = Space::hall;
     double shapedMorph = 0.0;
     double shapedSize = 0.0;
+    std::pair<double, double> shapedCrossovers {}; // the tank's, as last set
 
     // A piece's buffers: the dry input kept as the Input key, the wet signal, the early reflections and the tank's
     // output, both channels each, and the early and late sum through the post EQ.

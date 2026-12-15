@@ -2,6 +2,7 @@
 // the footer's Advanced, and Freeze on; then each view (Tail, Room, Field) ringing and frozen; then the help strip
 // saying what Tone does with the pointer on it, and eq1's output popover open from the footer; Tail's LOWS and HIGHS handles at rest, hovered and stretched; and each view with and without the pointer over it. Hidden; run it alone with REVERB1_SCREENS set.
 
+#include "FrequencyEq.h"
 #include "PluginEditor.h"
 #include "TemporaryProcessor.h"
 #include "plugkit/test/EditorHarness.h"
@@ -48,6 +49,26 @@ void click (juce::Component& target)
     const auto at = target.getLocalBounds().toFloat().getCentre();
     target.mouseDown (harness::mouseEvent (target, at, juce::ModifierKeys::leftButtonModifier, at));
     target.mouseUp (harness::mouseEvent (target, at, {}, at));
+}
+
+// The pointer resting on the EQ display's node at hz and db (its Display Range 12 dB), and leaving it.
+void restOn (Editor& host, reverb1::FrequencyEq& eq, double hz, double db)
+{
+    auto& display = eq.display();
+    const plugkit::ui::display::DisplayGeometry shape { .width = display.getWidth(), .height = display.getHeight() };
+    const juce::Point<float> at { shape.xOf (hz), shape.yOf (db) };
+    // The card shows once the pointer has rested a moment.
+    for (int i = 0; i < 40; ++i)
+    {
+        display.mouseMove (harness::mouseEvent (display, at, {}, at));
+        host.settle (20);
+    }
+}
+
+void leave (reverb1::FrequencyEq& eq)
+{
+    auto& display = eq.display();
+    display.mouseExit (harness::mouseEvent (display, {}, {}, {}));
 }
 
 void shot (Editor& host, const juce::String& name)
@@ -105,15 +126,28 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
         playHits (host, 1.2);
         shot (host, name);
     }
-    // Frequency with a Bell added in Band 2, +4 dB at 2.5 kHz, selected: its card floats over the display.
+    // Frequency with a Bell added in Band 2, +4 dB at 2.5 kHz, the pointer resting on it: its floating node card.
     {
         auto& eq = body.visualizer().eq();
         body.setView (reverb1::PluginProcessor::View::frequency);
         if (const auto slot = eq.editing().add (2500.0, 4.0))
             eq.display().selectBand (*slot);
         playHits (host, 1.2);
+        restOn (host, eq, 2500.0, 4.0);
         shot (host, "frequency-band");
         eq.display().selectBand (0);
+        leave (eq);
+        // The Decay EQ: Low Decay and High Decay as shelves, the pointer resting on the low one.
+        body.visualizer().showDecayEq (true);
+        auto& decay = body.visualizer().decayEqLayer();
+        const auto low = decay.editing().band (1).eq;
+        playHits (host, 1.2);
+        restOn (host, decay, low.frequency, low.gain);
+        shot (host, "frequency-decay-eq");
+        leave (decay);
+        playHits (host, 0.4);
+        shot (host, "frequency-decay-eq-rest");
+        body.visualizer().showDecayEq (false);
     }
 
     auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);

@@ -210,23 +210,6 @@ Visualizer::Visualizer (PluginProcessor& p)
                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (lowDecay, lowsAt, 1.0, from, pixels, fine); })),
       highDecayHandle (addHandle (highDecay, "High Decay", Handle::Axis::horizontal,
                                   [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, brightnessDecayFactor (settings.toneHz), from, pixels, fine); })),
-      // Frequency's: Low Decay and High Decay up and down the decay curve's time scale at its shelves (Low Cut and
-      // Brightness are the EQ's Bands 1 and 6).
-      frequencyLowDecay (addHandle (lowDecay, "Low Decay", Handle::Axis::vertical,
-                                    [this] (double from, float pixels, bool fine) {
-                                        // The shelf's time moves with the drag; Low Decay is that time over Decay.
-                                        const auto range = lowDecay.getNormalisableRange();
-                                        const double now = decaySecondsAt (lowDecayHz);
-                                        const double to = decayCurve.draggedSeconds (now, -pixels, fine); // the view's pixels count up
-                                        return std::clamp (from * to / std::max (now, 1.0e-3), static_cast<double> (range.start), static_cast<double> (range.end));
-                                    })),
-      frequencyHighDecay (addHandle (highDecay, "High Decay", Handle::Axis::vertical,
-                                     [this] (double from, float pixels, bool fine) {
-                                         const auto range = highDecay.getNormalisableRange();
-                                         const double now = decaySecondsAt (highDecayHz);
-                                         const double to = decayCurve.draggedSeconds (now, -pixels, fine); // the view's pixels count up
-                                         return std::clamp (from * to / std::max (now, 1.0e-3), static_cast<double> (range.start), static_cast<double> (range.end));
-                                     })),
       // Room's: the outer echo ring sideways, the farther it reaches the longer the room rings; at the floor's edge,
       // Infinite.
       roomDecayHandle (addHandle (decay, "Decay", Handle::Axis::horizontal,
@@ -277,15 +260,13 @@ Visualizer::Visualizer (PluginProcessor& p)
     for (auto* h : { &widthLeft, &widthRight })
         staple::setHelp (*h, "Drag outward to spread the reverb wider; inward narrows it.", "Width");
     // The Frequency view's handles.
-    staple::setHelp (frequencyLowDecay, "Drag up or down: how long the lows ring", "Low Decay");
-    staple::setHelp (frequencyHighDecay, "Drag up or down: how long the highs ring", "High Decay");
     staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
     staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
     staple::setHelp (onsetHandle, "Drag left or right: an early knee starts hard and dense, a late one swells in", "Character");
     staple::setHelp (swirlHandle, "Drag the cloud's edge left or right: wider swirls are denser and move more", "Character");
     staple::setHelp (roomDecayHandle, "Drag the outer ring left or right: the further it reaches, the longer the room rings", "Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-                     &highDecayHandle, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle, &swirlHandle })
+                     &highDecayHandle, &roomDecayHandle, &onsetHandle, &swirlHandle })
     {
         h->onValueChange = [this] {
             layOut();
@@ -299,19 +280,33 @@ Visualizer::Visualizer (PluginProcessor& p)
             repaint();
         };
     }
-    // The Frequency view's EQ: the display behind the handles (the decay handles lie over it), the Band panel's card
-    // over the display.
-    frequencyEq.analyzerShown = [this] { return view() == View::frequency; };
-    frequencyEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
-        paintDecayCurve (g, shape);
+    // The Frequency view's EQs, each a display with eq1's floating node card (no Band panel), one shown at a time (the tabs pick
+    // it). The Post EQ's display reads the Analyzer's taps, and the Decay EQ draws its spectra.
+    postEq.analyzerShown = [this] { return view() == View::frequency; };
+    postEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
+        paintDecayCurve (g, shape, false);
     };
-    // Each control goes behind the ones before it: the card first, so it lies over the display.
-    addControl (frequencyEq.panel());
-    addControl (frequencyEq.cardGround());
-    addControl (frequencyEq.display());
-    // Hidden until layOut finds the Frequency view up.
-    frequencyEq.display().setVisible (false);
-    frequencyEq.panel().setVisible (false);
+    decayEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
+        plugkit::ui::display::paintAnalyzer (g, shape, { .settings = postEq.analyzerSettings(),
+                                                         .preEq = postEq.display().spectrum (plugkit::ui::eq::Tap::preEq),
+                                                         .postEq = postEq.display().spectrum (plugkit::ui::eq::Tap::postEq) });
+        paintDecayCurve (g, shape, true);
+    };
+    for (auto* layer : { &postEq, &decayEq })
+    {
+        addControl (layer->display());
+        // Hidden until layOut finds the Frequency view up.
+        layer->display().setVisible (false);
+    }
+    for (auto* tab : { &postTab, &decayTab })
+    {
+        const bool decayTabbed = tab == &decayTab;
+        tab->face().onClick = [this, decayTabbed] { showDecayEq (decayTabbed); };
+        tab->isOn = [this, decayTabbed] { return decayShown == decayTabbed; };
+        addChildComponent (*tab);
+    }
+    staple::setHelp (postTab.face(), "EQ the reverb: Low Cut, Brightness and up to four of eq1's Bands", "Post EQ");
+    staple::setHelp (decayTab.face(), "How long each end rings: the Low Decay and High Decay shelves and where they take over", "Decay EQ");
     settings = processor.heldSettings();
     bpm = processor.tempo();
     shownSpan = wantedSpan();
@@ -320,9 +315,18 @@ Visualizer::Visualizer (PluginProcessor& p)
 
 Visualizer::~Visualizer()
 {
-    removeControl (frequencyEq.panel());
-    removeControl (frequencyEq.cardGround());
-    removeControl (frequencyEq.display());
+    for (auto* layer : { &postEq, &decayEq })
+    {
+        removeControl (layer->display());
+    }
+}
+
+void Visualizer::showDecayEq (bool decay)
+{
+    decayShown = decay;
+    layOut();
+    postTab.repaint();
+    decayTab.repaint();
 }
 
 View Visualizer::view() const { return processor.view(); }
@@ -622,21 +626,20 @@ void Visualizer::placeHandles()
         decayCurve.setSize (juce::roundToInt (area.getWidth()), juce::roundToInt (area.getHeight()));
         decayCurve.setDecay ([this] (double hz) { return decaySecondsAt (hz); });
     }
-    frequencyEq.setBounds (eqArea().toNearestInt());
-    if (frequency != frequencyEq.display().isVisible())
+    for (auto* layer : { &postEq, &decayEq })
     {
-        frequencyEq.display().setVisible (frequency);
-        // The card shows the selected Band while the view does.
-        const auto& picked = frequencyEq.display().selection();
-        frequencyEq.panel().show (frequency && ! picked.empty() ? *picked.begin() : 0);
+        layer->setBounds (eqArea().toNearestInt());
+        const bool shows = frequency && decayShown == (layer == &decayEq);
+        layer->display().setVisible (shows);
     }
-    // The decay handles only while the tail falls: a held tail rings the same at every Frequency.
-    frequencyLowDecay.setVisible (frequency && ! held);
-    frequencyHighDecay.setVisible (frequency && ! held);
-    if (frequency)
+    // The tabs at the right of the top row, over the display's right edge.
+    float right = eqArea().getRight();
+    for (auto* tab : { &decayTab, &postTab })
     {
-        frequencyLowDecay.place (frequencyLowDecayPoint());
-        frequencyHighDecay.place (frequencyHighDecayPoint());
+        const auto w = static_cast<float> (tab->idealWidth()), h = static_cast<float> (staple::SectionTab::idealHeight());
+        tab->setBounds (juce::Rectangle<float> (right - w, topRow().getCentreY() - h / 2.0f, w, h).toNearestInt());
+        tab->setVisible (frequency);
+        right -= w + 8.0f;
     }
     preDelayHandle.place (preDelayPoint());
     decayHandle.place (decayPoint());
@@ -832,25 +835,28 @@ double Visualizer::decaySecondsAt (double hz) const
     // A held tail (Freeze, Infinite) rings the same everywhere: drawn at the scale's top.
     if (settings.freeze || std::isinf (settings.decaySeconds))
         return 50.0;
-    return plugkit::ui::DecayResponse::tankDecaySeconds (hz, settings.decaySeconds, settings.lowDecay, effectiveHighDecay (settings));
+    const auto [low, high] = tankCrossovers (settings);
+    return plugkit::ui::DecayResponse::tankDecaySeconds (hz, settings.decaySeconds, settings.lowDecay, effectiveHighDecay (settings), low, high);
 }
 
-juce::Point<float> Visualizer::frequencyLowDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (lowDecayHz); }
-juce::Point<float> Visualizer::frequencyHighDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (highDecayHz); }
-
-void Visualizer::paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape)
+void Visualizer::paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape, bool edited)
 {
+    // Faint behind the Post EQ, where it only shows what rings; full on the Decay EQ, which edits it.
     // The decay time per Frequency in the Lows' blue (band-01), after Pro-R 2's Decay Rate display, from the display's
     // 20 Hz to its 20 kHz, under the EQ's curves.
     const float left = shape.xOf (plugkit::ui::DecayResponse::lowestHz);
     juce::Graphics::ScopedSaveState state (g);
     g.setOrigin (juce::Point<float> (left, 0.0f).roundToInt());
+    if (! edited)
+        g.beginTransparencyLayer (0.45f);
     decayCurve.paint (g, staple::tokens::band[0]);
+    if (! edited)
+        g.endTransparencyLayer();
 }
 
 const plugkit::ui::AnalyzerSpectrum& Visualizer::analyzerSpectrum (AnalysisTap tap) const
 {
-    return frequencyEq.display().spectrum (tap == AnalysisTap::input ? plugkit::ui::eq::Tap::preEq : plugkit::ui::eq::Tap::postEq);
+    return postEq.display().spectrum (tap == AnalysisTap::input ? plugkit::ui::eq::Tap::preEq : plugkit::ui::eq::Tap::postEq);
 }
 
 juce::String Visualizer::preDelayReadout() const
@@ -916,23 +922,6 @@ void Visualizer::paintView (juce::Graphics& g)
             break;
         case View::field: paintField (g); break;
         case View::frequency: break; // the EQ display draws it
-    }
-}
-
-void Visualizer::paintOverChildren (juce::Graphics& g)
-{
-    TimeEffectView::paintOverChildren (g);
-    // The decay shelves' handles, over the EQ display (a child, which covers the view's own painting), with their
-    // readouts while lit.
-    if (view() != View::frequency || ! frequencyLowDecay.isVisible())
-        return;
-    for (const auto* handle : { &frequencyLowDecay, &frequencyHighDecay })
-    {
-        const bool lows = handle == &frequencyLowDecay;
-        // Hollow rings, so they read apart from the EQ's Bands (filled discs).
-        paintRing (g, handle->centre(), handle->isLit(), true);
-        if (handle->isLit())
-            paintPill (g, lows ? frequencyLowDecayPoint() : frequencyHighDecayPoint(), lows ? lowDecayReadout() : highDecayReadout(), true, lows);
     }
 }
 
