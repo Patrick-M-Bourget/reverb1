@@ -195,6 +195,40 @@ TEST_CASE ("Screens for review: each view with the pointer away (no hints) and o
     }
 }
 
+TEST_CASE ("Screens for review: Room's echo rings and their Decay handle, at rest, hovered, longer and on a Plate", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    auto& picture = body.visualizer();
+    body.setView (reverb1::PluginProcessor::View::room);
+    host.settle();
+    playHits (host, 1.2);
+    shot (host, "room-decay-rings");
+
+    // The pointer over the outer ring's handle: its readout's pill.
+    const auto ring = picture.roomDecayPoint();
+    auto* handle = picture.getComponentAt (ring.toInt());
+    REQUIRE (handle != nullptr);
+    REQUIRE (handle != &picture);
+    const auto local = handle->getLocalPoint (&picture, ring);
+    handle->mouseEnter (harness::mouseEvent (*handle, local, {}, local));
+    playHits (host, 0.6);
+    shot (host, "room-decay-hovered");
+    handle->mouseExit (harness::mouseEvent (*handle, local, {}, local));
+
+    // A long Decay reaches farther, a short one stays close; a Plate's rings spread on the floor under the sheet.
+    host.set (reverb1::parameters::decayId, 9.0f);
+    playHits (host, 1.2);
+    shot (host, "room-decay-long");
+    host.set (reverb1::parameters::decayId, 0.5f);
+    playHits (host, 1.2);
+    shot (host, "room-decay-short");
+    host.set (reverb1::parameters::decayId, 2.4f);
+    host.set (reverb1::parameters::spaceId, static_cast<float> (reverb1::Space::plate));
+    playHits (host, 1.2);
+    shot (host, "plate-decay-rings");
+}
+
 TEST_CASE ("Snapshots: the help strip under the pointer on the controls that gained a line", "[.screens]")
 {
     Editor host;

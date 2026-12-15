@@ -14,8 +14,10 @@
 //
 // Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
 // glowing dot for your sound, a listener's dot, the early reflections as rays off its walls and the tail as a haze; a
-// Plate draws as a hanging sheet with ripples. Two handles: the back corner (or the plate's) sideways sets Size, and the
-// listener up and down sets Distance, nearer the sound up.
+// Plate draws as a hanging sheet with ripples. Echo rings spread across the floor from your sound (under the plate's
+// strike), fading as they go, reaching farther the longer Decay rings. Three handles: the back corner (or the plate's)
+// sideways sets Size, the listener up and down sets Distance, nearer the sound up, and the outer echo ring sideways sets
+// Decay (hidden while Freeze holds the tail; at the floor's edge for an Infinite Decay).
 //
 // Field: plugkit's stereo floor (FieldFloor), depth being time after your input. The early reflections land as pixel
 // clusters left and right, the tail as a haze of pixels that spreads as it widens and thins as it fades. Three moves,
@@ -87,6 +89,9 @@ public:
     juce::Point<float> highDecayPoint() const;
     juce::Point<float> sizePoint() const;
     juce::Point<float> listenerPoint() const;
+    // Room: the outer echo ring's handle, where the ring meets the floor at its right; and the rings' centre on the floor.
+    juce::Point<float> roomDecayPoint() const;
+    juce::Point<float> ringCentre() const;
     juce::Point<float> widthArrow (bool right) const;
     // Frequency: where the Low Cut and Tone handles stand on the post EQ's curve, and the Low Decay and High Decay
     // handles on the decay curve, in its own coordinates; and the frequencies the decay handles sit at.
@@ -173,6 +178,13 @@ private:
     float backHalfWidth (double size) const;
     float listenerY (double distance) const;
     juce::Point<float> soundPoint() const;
+    // Room's echo rings: how far the outer ring reaches sideways for a Decay in seconds (Infinite reaching the floor's
+    // edge), the shortest and longest reach, and the rings' height over their width on the floor.
+    float ringReach (double decaySeconds) const;
+    float shortestReach() const;
+    float longestReach() const;
+    float ringAspect() const;
+    void paintEchoRings (juce::Graphics& g);
     // How much the haze is dimmed now: by Duck as the key plays, and by a closed Gate.
     float hazeDim() const;
     // Field's depth for a time.
@@ -203,7 +215,7 @@ private:
     bool layingOut = false;
 
     Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay;
+        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle;
 };
 
 } // namespace reverb1
