@@ -3,6 +3,7 @@
 #include "plugkit/InputStage.h"
 #include "plugkit/ui/ParameterTable.h"
 #include "plugkit/ui/ValueText.h"
+#include "plugkit/ui/eq/BandParameters.h"
 
 #include <algorithm>
 #include <cmath>
@@ -86,6 +87,8 @@ juce::StringArray intervalNames()
     return names;
 }
 
+juce::String postBandId (int slot, const char* field) { return "band" + juce::String (slot) + "_" + field; }
+
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     namespace ranges = parameterRanges;
@@ -133,6 +136,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             table::Float { inputPanId, "Input Pan", table::linear (plugkit::inputPanLowPercent, plugkit::inputPanHighPercent), defaults.inputPan * percent,
                            table::fixedText (1, "%") },
         });
+    // The post EQ's Bands 2 to 5, out of use until added on the Frequency view, so an older session plays as it did.
+    const plugkit::BandSettings band;
+    for (int slot = firstPostBand; slot <= lastPostBand; ++slot)
+    {
+        namespace field = plugkit::ui::eq::field;
+        const auto id = [slot] (const char* name) { return postBandId (slot, name); };
+        const auto name = "Band " + juce::String (slot) + " ";
+        table::addTo (layout,
+                      {
+                          table::Bool { id (field::inUse), name + "In Use", band.inUse },
+                          table::Bool { id (field::bypass), name + "Bypass", band.bypass },
+                          table::Choice { id (field::shape), name + "Shape", plugkit::ui::eq::shapeNames(), static_cast<int> (band.shape) },
+                          table::Float { id (field::frequency), name + "Frequency", table::logarithmic (ranges::postFrequencyHz), band.frequency,
+                                         table::fixedText (1, "Hz") },
+                          table::Float { id (field::gain), name + "Gain", table::linear (ranges::postGainDb), band.gain, table::fixedText (2, "dB") },
+                          table::Float { id (field::q), name + "Q", table::logarithmic (ranges::postQ), band.q, table::fixedText (3, "") },
+                          table::Float { id (field::slope), name + "Slope", table::linear (ranges::postSlope), band.slope, table::fixedText (1, "dB/oct") },
+                      });
+    }
     plugkit::ui::addOutputParameters (layout);
     table::addTo (layout, { table::Bool { globalBypassId, "Global Bypass", false } });
     return layout;
@@ -165,6 +187,17 @@ SettingsReader::SettingsReader (juce::AudioProcessorValueTreeState& parameters)
       gateAuto (parameters.getRawParameterValue (gateAutoId)),
       gateHoldSync (parameters.getRawParameterValue (gateHoldSyncId)),
       gateHoldNote (parameters.getRawParameterValue (gateHoldNoteId)),
+      postBands ([&parameters] {
+          std::array<PostBand, 4> bands {};
+          for (int slot = firstPostBand; slot <= lastPostBand; ++slot)
+          {
+              namespace field = plugkit::ui::eq::field;
+              const auto raw = [&parameters, slot] (const char* name) { return parameters.getRawParameterValue (postBandId (slot, name)); };
+              bands[static_cast<std::size_t> (slot - firstPostBand)] = { raw (field::inUse), raw (field::bypass), raw (field::shape), raw (field::frequency),
+                                                                         raw (field::gain), raw (field::q), raw (field::slope) };
+          }
+          return bands;
+      }()),
       inputGain (parameters.getRawParameterValue (inputGainId)),
       inputPan (parameters.getRawParameterValue (inputPanId)),
       output (parameters),
@@ -179,6 +212,18 @@ Settings SettingsReader::read() const
     const double lowCutHz = table::plainOf (lowCut);
     const double toneHz = table::plainOf (tone);
     const auto interval = std::clamp (table::indexOf (shimmerPitch), 0, static_cast<int> (shimmerIntervals.size()) - 1);
+    std::array<plugkit::BandSettings, 4> postBandSettings {};
+    for (std::size_t b = 0; b < postBands.size(); ++b)
+    {
+        const auto& band = postBands[b];
+        postBandSettings[b] = { .inUse = table::isOn (band.inUse),
+                                .bypass = table::isOn (band.bypass),
+                                .shape = static_cast<plugkit::Shape> (std::clamp (table::indexOf (band.shape), 0, plugkit::ui::eq::shapeNames().size() - 1)),
+                                .frequency = table::plainOf (band.frequency),
+                                .gain = table::plainOf (band.gain),
+                                .q = table::plainOf (band.q),
+                                .slope = table::plainOf (band.slope) };
+    }
     const float spacePosition = std::clamp (space->load(), 0.0f, static_cast<float> (spaces.size() - 1));
     const auto lower = std::min (static_cast<std::size_t> (spacePosition), spaces.size() - 1);
     return { .space = spaces[lower],
@@ -200,6 +245,7 @@ Settings SettingsReader::read() const
              .freeze = freeze.load(),
              .size = table::shareOfPercent (size),
              .lowCutHz = lowCutHz <= ranges::lowCutHz.low ? 0.0 : lowCutHz,
+             .postBands = postBandSettings,
              .lowDecay = table::plainOf (lowDecay),
              .highDecay = table::plainOf (highDecay),
              .character = table::shareOfPercent (character),

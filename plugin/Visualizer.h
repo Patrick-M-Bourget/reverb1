@@ -47,12 +47,12 @@
 // Every drag is one gesture, one undo step (Shift for fine), and a double-click sets the setting back to its default; a
 // screen reader reads the handles as sliders.
 
+#include "FrequencyEq.h"
 #include "PluginProcessor.h"
 #include "plugkit/ui/AnalyzerSettings.h"
 #include "plugkit/ui/AnalyzerSpectrum.h"
 #include "plugkit/ui/DecayResponse.h"
 #include "plugkit/ui/FieldFloor.h"
-#include "plugkit/ui/LoopFilterResponse.h"
 #include "plugkit/ui/InputHistory.h"
 #include "plugkit/ui/LevelBallistics.h"
 #include "plugkit/ui/TimeEffectView.h"
@@ -118,17 +118,14 @@ public:
     float swirlHalfWidth (double character) const;
     // "Character · 30%".
     juce::String characterReadout() const;
-    // Frequency: where the Low Cut and Tone handles stand on the post EQ's curve, and the Low Decay and High Decay
-    // handles on the decay curve, in its own coordinates; and the frequencies the decay handles sit at.
-    juce::Point<float> frequencyLowCutPoint() const;
-    juce::Point<float> frequencyTonePoint() const;
+    // Frequency: the EQ (eq1's display and Band panel over the post EQ's six Bands), and where the Low Decay and High
+    // Decay handles stand on the decay curve, in its own coordinates; and the frequencies they sit at.
+    FrequencyEq& eq() { return frequencyEq; }
     juce::Point<float> frequencyLowDecayPoint() const;
     juce::Point<float> frequencyHighDecayPoint() const;
     static constexpr double lowDecayHz = 60.0, highDecayHz = 12000.0;
-    // The post EQ's magnitude at hz (Low Cut's and Tone's one-poles), and the decay time there.
-    double postMagnitude (double hz) const;
-    // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows.
-    const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const { return tap == AnalysisTap::input ? inputSpectrum : wetSpectrum; }
+    // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows, and the decay time at hz.
+    const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const;
     double decaySecondsAt (double hz) const;
     // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
     // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
@@ -154,6 +151,8 @@ public:
 private:
     void paintView (juce::Graphics& g) override;
     void paintOverFades (juce::Graphics& g) override;
+    // Frequency's decay handles, over the EQ display.
+    void paintOverChildren (juce::Graphics& g) override;
     // The floating slab covers a new share of the view's bottom (setCoveredBottom): each view keeps its picture above it.
     void openAreaChanged() override;
     // Reads the settings and the tempo, picks the span, and places the handles for the view.
@@ -164,10 +163,10 @@ private:
     void paintRoom (juce::Graphics& g);
     void paintPlate (juce::Graphics& g);
     void paintField (juce::Graphics& g);
-    // The Frequency view: the post EQ (Low Cut and Tone) in amber and the decay time per Frequency in blue, on one
-    // Frequency axis, after Pro-R 2's Decay Rate display.
-    void paintFrequency (juce::Graphics& g);
-    // The area Frequency draws in.
+    // The Frequency view: the EQ display over the view's open area, and the decay curve drawn under its Bands' curves,
+    // from its 20 Hz to its 20 kHz (frequencyArea, in the view's coordinates).
+    void paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape);
+    juce::Rectangle<float> eqArea() const;
     juce::Rectangle<float> frequencyArea() const;
     void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
 
@@ -218,7 +217,7 @@ private:
     juce::Point<float> fieldPoint (double seconds, double pan) const;
 
     PluginProcessor& processor;
-    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &character, &size, &distance, &width, &lowDecay, &highDecay, &lowCut;
+    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &character, &size, &distance, &width, &lowDecay, &highDecay;
     Settings settings;
     double bpm = plugkit::fallbackBpm;
 
@@ -229,22 +228,17 @@ private:
     std::vector<double> hitAges;
     double inputFollowDb = plugkit::levelFloorDb, sinceHit = 1.0;
     plugkit::ui::FieldFloor floor;
-    plugkit::ui::LoopFilterResponse post;
     plugkit::ui::DecayResponse decayCurve;
-    // The Frequency view's Analyzer, as eq1's: the input's spectrum and the wet signal's, read from the processor's
-    // taps on every tick (drained while another view shows, analysed only while Frequency does).
-    plugkit::ui::AnalyzerSettings analyzer;
-    plugkit::ui::AnalyzerSpectrum inputSpectrum, wetSpectrum;
-    std::vector<float> tapSamples;
-    bool analyzerShown = false;
-    void updateAnalyzer (double seconds);
+    // The Frequency view's EQ, whose display reads the analysis taps on the editor's tick (drained while another view
+    // shows, analysed only while Frequency does).
+    FrequencyEq frequencyEq { processor };
 
     double shownSpan = 5.0;            // the span drawn, easing to the one wanted
     std::optional<double> heldSpan;    // the span a drag started with, held until it ends
     bool layingOut = false;
 
     Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle,
+        &highDecayHandle, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle,
         &swirlHandle;
 };
 

@@ -28,6 +28,7 @@ target_sources(reverb1 PRIVATE
     Parameters.cpp
     PluginEditor.cpp
     PluginProcessor.cpp
+    FrequencyEq.cpp
     Visualizer.cpp)
 
 # The Factory Presets, bundled into the plugin: every file in presets/factory, found again at each build

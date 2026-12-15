@@ -3,6 +3,7 @@
 // What the Engine plays with: the settings the Plugin Shell reads from its host parameters once per block and hands to
 // the audio thread, and what each Space sets inside the reverb. Plain C++, as the whole Engine is.
 
+#include "plugkit/Band.h"
 #include "plugkit/EarlyReflections.h"
 #include "plugkit/NoteValue.h"
 #include "plugkit/OutputStage.h"
@@ -34,6 +35,11 @@ inline constexpr ParameterRange toneHz { 1000.0, 20000.0 };
 inline constexpr ParameterRange size { 0.5, 2.0 };
 // Low Cut, in Hz: its bottom end is Off.
 inline constexpr ParameterRange lowCutHz { 20.0, 1000.0 };
+// The post EQ's Bands 2 to 5, as eq1's Bands: Frequency in Hz, Gain in dB, Q, and Slope in dB/oct.
+inline constexpr ParameterRange postFrequencyHz { 10.0, 30000.0 };
+inline constexpr ParameterRange postGainDb { -30.0, 30.0 };
+inline constexpr ParameterRange postQ { 0.025, 40.0 };
+inline constexpr ParameterRange postSlope { 6.0, 96.0 };
 // Low Decay and High Decay: what Decay is multiplied by below and above the tank's crossovers.
 inline constexpr ParameterRange lowDecay { 0.5, 2.0 };
 inline constexpr ParameterRange highDecay { 0.2, 1.0 };
@@ -114,8 +120,11 @@ struct Settings
     // Freeze: the input into the reverb fades out and the tank holds what rings, losing nothing.
     bool freeze = false;
     double size = 1.0;
-    // Low Cut on what enters the reverb, in Hz; 0 is Off.
+    // Low Cut on what enters the reverb, in Hz; 0 is Off. The Frequency view shows it as the post EQ's Band 1.
     double lowCutHz = 80.0;
+    // The post EQ's Bands 2 to 5 (Band 1 is Low Cut, Band 6 Brightness, which keep their own stages): eq1's Bands on the
+    // wet signal before Width, each out of use until added.
+    std::array<plugkit::BandSettings, 4> postBands {};
     double lowDecay = 1.2;
     // High Decay: a trim on the highs' decay, which Tone shortens as well (effectiveHighDecay).
     double highDecay = 0.6;
