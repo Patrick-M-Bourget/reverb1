@@ -284,3 +284,21 @@ TEST_CASE ("Snapshots: the help strip under the pointer on the controls that gai
         harness::writeSnapshot (*host.editor, juce::String ("help-") + juce::String (title).toLowerCase().replace (" ", "-"), {}, 2.0f);
     }
 }
+
+TEST_CASE ("Screens for review: Room and Field playing the input, just after a hit and later in its tail", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    host.settle();
+    for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::room, "room" },
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+    {
+        body.setView (view);
+        // Hits at 0, 0.5 and 1 s: taken 0.12 s and 0.4 s after the last, as the tick left them (no settling).
+        for (const auto [seconds, when] : { std::pair { 1.12, "hit" }, std::pair { 1.4, "later" } })
+        {
+            playHits (host, seconds);
+            harness::writeSnapshot (*host.editor, juce::String (name) + "-live-" + when, {}, 2.0f);
+        }
+    }
+}
