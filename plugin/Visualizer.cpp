@@ -246,6 +246,22 @@ Visualizer::Visualizer (PluginProcessor& p)
     // The left arrow is the right one's twin: one Width for a screen reader and for Tab.
     widthLeft.setAccessible (false);
     widthLeft.setWantsKeyboardFocus (false);
+    // What the view switch and each handle say in the help strip.
+    staple::setHelp (viewSwitch(), "What the display shows: the Tail, the Room, the Field, or the decay and tone across Frequency", "View");
+    staple::setHelp (decayHandle, "Drag right for a longer tail; left for a shorter one.", "Decay");
+    staple::setHelp (toneHandle, "Drag down to darken the tail; its highs die sooner too.", "Brightness");
+    staple::setHelp (preDelayHandle, "Drag right to start the reverb later after the sound.", "Pre-delay");
+    staple::setHelp (sizeHandle, "Drag right for a bigger space; Decay keeps its time.", "Size");
+    staple::setHelp (distanceHandle, "Drag down to move the space farther away: fewer early reflections, more tail.", "Distance");
+    for (auto* h : { &widthLeft, &widthRight })
+        staple::setHelp (*h, "Drag outward to spread the reverb wider; inward narrows it.", "Width");
+    // The Frequency view's handles.
+    staple::setHelp (frequencyLowCut, "Drag left or right: cuts the lows below this Frequency", "Low Cut");
+    staple::setHelp (frequencyTone, "Drag left or right: darkens the highs above this Frequency", "Brightness");
+    staple::setHelp (frequencyLowDecay, "Drag up or down: how long the lows ring", "Low Decay");
+    staple::setHelp (frequencyHighDecay, "Drag up or down: how long the highs ring", "High Decay");
+    staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
+    staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
     staple::setHelp (roomDecayHandle, "Drag the outer ring left or right: the further it reaches, the longer the room rings", "Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
                      &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle })
