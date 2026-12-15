@@ -27,6 +27,12 @@
 // floor's edges set Width. Character swirls the haze: its grains drift and smear more as it rises, with swirl arcs
 // round the cloud, and a handle on the arcs' right edge sideways sets Character, wider for more.
 //
+// Room and Field play the audio. Each input hit (a rise of the input's level over its recent level) flashes your sound
+// in Room, lights the reflection rays in the order they arrive, and sends an echo ring outward across the floor that
+// fades over the decay; in Field it starts a bright front at 0 ms that travels back through the time-depth at real time,
+// lighting the grains as their delay comes up. Both glow with the tail's level and fade as it dies (full while frozen).
+// No new work on the audio thread: hits come from the level feed the tick already reads.
+//
 // In every view Shimmer shows as sparks rising off the tail, Duck dims the haze while it pulls the tail down, and a
 // closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, its caption at the bottom right; there is
 // no State Light and no Space name in the corner (the Freeze button and the footer's Space selector show both). With Key on Sidechain and no Sidechain
@@ -52,6 +58,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <optional>
+#include <vector>
 
 namespace reverb1
 {
@@ -64,8 +71,15 @@ public:
 
     // The level feed's latest reading, seconds after the one before, and the settings now: what the next paint draws.
     void update (const PluginProcessor::Levels& levels, double seconds);
-    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, or the span easing.
+    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, a hit still travelling, or the span
+    // easing.
     bool isMoving() const;
+    // The input hits still showing, each its age in seconds, newest last.
+    const std::vector<double>& hits() const { return hitAges; }
+    // How lit a moment seconds after your input is by the hits now: 1 as a hit's sound arrives there, fading after.
+    float litAt (double seconds) const;
+    // How bright your sound flashes in Room now, 0 to 1.
+    float sourceFlash() const;
 
     // The view (the processor's, which the switch shows).
     PluginProcessor::View view() const;
@@ -208,6 +222,8 @@ private:
     plugkit::ui::LevelBallistics tailBallistics, keyBallistics;
     double tailLevelDb = plugkit::levelFloorDb, keyLevelDb = plugkit::levelFloorDb;
     double sparkPhase = 0.0;
+    std::vector<double> hitAges;
+    double inputFollowDb = plugkit::levelFloorDb, sinceHit = 1.0;
     plugkit::ui::FieldFloor floor;
     plugkit::ui::LoopFilterResponse post;
     plugkit::ui::DecayResponse decayCurve;

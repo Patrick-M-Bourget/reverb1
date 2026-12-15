@@ -64,6 +64,11 @@ constexpr double toneAt = 0.3;
 // the lows'): apart from each other and from Tone's handle on the top edge.
 constexpr double lowsAt = 0.6, highsAt = 0.35;
 constexpr float highsScale = 0.82f;
+// Live signal: a hit is the input rising this far over its recent level (which falls at followFall dB a second), at
+// least this loud and this long after the last; at most this many travel at once; and a moment stays lit after a hit's
+// sound arrives there for about litSeconds.
+constexpr double hitRiseDb = 6.0, hitFloorDb = -50.0, hitGapSeconds = 0.08, followFall = 30.0, litSeconds = 0.2;
+constexpr std::size_t mostHits = 8;
 // The Gate: how long the picture's hit keeps the key over Gate Threshold before Gate Hold starts.
 constexpr double hitSeconds = 0.05;
 
@@ -312,6 +317,21 @@ void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)
     keyLevelDb = keyBallistics.update (levels.keyDb, seconds);
     if (! settings.freeze)
         sparkPhase = std::fmod (sparkPhase + seconds, 1000.0);
+    // Hits: the input rising over its recent level. Frozen, the input doesn't reach the tail, so none start.
+    for (auto& age : hitAges)
+        age += seconds;
+    const double lasts = std::min (longestSpan, preDelaySeconds() + shownDecay() + 0.5);
+    std::erase_if (hitAges, [lasts] (double age) { return age > lasts; });
+    sinceHit += seconds;
+    inputFollowDb = std::max (plugkit::levelFloorDb, inputFollowDb - followFall * seconds);
+    if (! settings.freeze && levels.inputDb > hitFloorDb && levels.inputDb > inputFollowDb + hitRiseDb && sinceHit > hitGapSeconds)
+    {
+        if (hitAges.size() >= mostHits)
+            hitAges.erase (hitAges.begin());
+        hitAges.push_back (0.0);
+        sinceHit = 0.0;
+    }
+    inputFollowDb = std::max (inputFollowDb, levels.inputDb);
     // The span eases to the one the settings ask for, unless a drag holds it.
     if (! heldSpan)
     {
@@ -324,8 +344,28 @@ void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)
     repaint();
 }
 
+float Visualizer::sourceFlash() const
+{
+    // The newest hit's flash, or the input's level, whichever is brighter; capped so a hit lights, never strobes.
+    float flash = static_cast<float> (share60 (history.shownInputDb())) * 0.6f;
+    for (const double age : hitAges)
+        flash = std::max (flash, static_cast<float> (std::exp (-age / 0.12)));
+    return std::min (flash, 1.0f);
+}
+
+float Visualizer::litAt (double seconds) const
+{
+    float lit = 0.0f;
+    for (const double age : hitAges)
+        if (age >= seconds)
+            lit = std::max (lit, static_cast<float> (std::exp (-(age - seconds) / litSeconds)));
+    return lit;
+}
+
 bool Visualizer::isMoving() const
 {
+    if (! hitAges.empty())
+        return true;
     if (history.shownInputDb() > -70.0 || tailLevelDb > -70.0 || keyLevelDb > -70.0)
         return true;
     if (! heldSpan && std::abs (wantedSpan() - shownSpan) > 0.0)
@@ -696,6 +736,18 @@ void Visualizer::paintEchoRings (juce::Graphics& g)
         const float r = reach * share;
         g.setColour (tint.withAlpha (0.5f - 0.32f * share));
         g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r * aspect).withCentre (centre), k == echoRingCount ? 1.4f : 1.0f);
+    }
+    // Each hit sends a ring outward from Pre-delay on, reaching the outer ring as its Decay ends, fading as it goes.
+    const double pre = preDelaySeconds(), decaySeconds = std::max (0.05, shownDecay());
+    for (const double age : hitAges)
+    {
+        const double travelled = (age - pre) / decaySeconds;
+        if (travelled <= 0.0 || travelled >= 1.0)
+            continue;
+        const auto r = reach * static_cast<float> (travelled);
+        const auto fade = static_cast<float> (std::pow (1.0 - travelled, 1.5));
+        g.setColour (tint.interpolatedWith (colour::text1, 0.35f).withAlpha (0.75f * fade));
+        g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r * aspect).withCentre (centre), 1.0f + 1.2f * fade);
     }
     if (! roomDecayHandle.isVisible())
         return;
@@ -1167,7 +1219,8 @@ void Visualizer::paintRoom (juce::Graphics& g)
     // The haze filling the room: a glow from the back, and the tail's dust, more of it the longer the Space rings. The
     // glow runs out to the view's own edges, where the fades dissolve it into the window: never a cut-off box.
     {
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.16f * dim), centre.x, centre.y + halfHeight * 0.4f, tint.withAlpha (0.0f),
+        // Brighter as the tail rings, dying away with it.
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (static_cast<float> (0.05 + 0.2 * ringing) * dim), centre.x, centre.y + halfHeight * 0.4f, tint.withAlpha (0.0f),
                                                  centre.x + half * 2.2f, centre.y, true));
         g.fillRect (getLocalBounds().toFloat());
         const double decayShare = std::isinf (settings.decaySeconds) ? 1.0 : std::clamp (std::log2 (settings.decaySeconds / 0.2) / std::log2 (100.0), 0.0, 1.0);
@@ -1233,15 +1286,26 @@ void Visualizer::paintRoom (juce::Graphics& g)
         g.drawLine (juce::Line<float> (sound, wall), 1.0f + static_cast<float> (r.gain));
         g.drawLine (juce::Line<float> (wall, listener), 0.6f + static_cast<float> (r.gain));
         g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (wall));
+        // A hit lights the ray as its reflection arrives, and it fades.
+        if (const float lit = litAt (preDelaySeconds() + r.seconds) * early; lit > 0.01f)
+        {
+            const auto bright = tint.interpolatedWith (colour::text1, 0.55f);
+            g.setColour (bright.withAlpha (0.85f * lit));
+            g.drawLine (juce::Line<float> (sound, wall), 1.6f + static_cast<float> (r.gain));
+            g.drawLine (juce::Line<float> (wall, listener), 1.0f + static_cast<float> (r.gain));
+            g.fillEllipse (juce::Rectangle<float> (6.0f + 6.0f * lit, 6.0f + 6.0f * lit).withCentre (wall));
+        }
         ++index;
     }
 
     paintSparks (g, juce::Rectangle<float> (sound.x - half * 0.8f, back.getY() - 10.0f, half * 1.6f, sound.y - back.getY() + 10.0f), 1.0f);
 
-    // Your sound: a glowing dot, and its label.
+    // Your sound: a glowing dot, flashing with each hit and glowing with the input's level, and its label.
     {
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + 36.0f, sound.y, true));
-        g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
+        const float flash = sourceFlash();
+        const float glow = 36.0f * (1.0f + 0.7f * flash);
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f + 0.4f * flash), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + glow, sound.y, true));
+        g.fillEllipse (juce::Rectangle<float> (2.0f * glow, 2.0f * glow).withCentre (sound));
         g.setColour (colour::text1);
         g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
         g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
@@ -1342,8 +1406,12 @@ void Visualizer::paintPlate (juce::Graphics& g)
     g.setColour (tint.withAlpha (0.8f));
     g.drawLine (juce::Line<float> (sound, strike), 1.2f);
     g.drawLine (juce::Line<float> (strike, listener), 1.2f);
-    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + 36.0f, sound.y, true));
-    g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
+    {
+        const float flash = sourceFlash();
+        const float glow = 36.0f * (1.0f + 0.7f * flash);
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f + 0.4f * flash), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + glow, sound.y, true));
+        g.fillEllipse (juce::Rectangle<float> (2.0f * glow, 2.0f * glow).withCentre (sound));
+    }
     g.setColour (colour::text1);
     g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
     g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
@@ -1432,9 +1500,12 @@ void Visualizer::paintField (juce::Graphics& g)
             const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level)
                                + static_cast<float> (swirlAmount * 14.0 * scale * std::cos (orbit));
             const float cell = std::max (1.2f, 4.6f * static_cast<float> (scale) * (0.45f + 0.55f * scatter (i, 45)));
+            // A hit's front lights the grain as it passes, then it fades back to its resting glow.
+            const float lit = litAt (t);
             const auto c = (scatter (i, 46) < 0.25f ? heldColour.interpolatedWith (colour::text1, 0.5f) : heldColour)
-                               .withAlpha (static_cast<float> ((0.25 + 0.6 * level) * (0.4 + 0.6 * ringing)) * dim);
-            pixel (onFloor.translated (0.0f, -lift), cell, c);
+                               .interpolatedWith (colour::text1, 0.6f * lit)
+                               .withAlpha (std::min (1.0f, static_cast<float> ((0.25 + 0.6 * level) * (0.25 + 0.75 * ringing)) * dim + 0.5f * lit));
+            pixel (onFloor.translated (0.0f, -lift), cell * (1.0f + 0.4f * lit), c);
         }
     }
 
@@ -1450,6 +1521,7 @@ void Visualizer::paintField (juce::Graphics& g)
             const double pan = std::clamp (side * (0.25 + 0.6 * scatter (i, 51)) * settings.width, -1.2, 1.2);
             const auto at = fieldPoint (t, pan);
             const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t)));
+            const float lit = litAt (t);
             const float radius = (6.0f + 9.0f * static_cast<float> (r.gain)) * scale;
             const float cell = std::max (1.6f, 3.2f * scale);
             juce::Path dashed;
@@ -1464,9 +1536,24 @@ void Visualizer::paintField (juce::Graphics& g)
                 for (float x = -radius; x <= radius; x += cell * 1.6f)
                     if (x * x + y * y <= radius * radius)
                         pixel (at.translated (x, y - radius * 0.5f), cell,
-                               heldColour.withAlpha ((0.5f + 0.5f * scatter (i * 97 + juce::roundToInt (x * 7.0f + y), 52)) * early * dim));
+                               heldColour.interpolatedWith (colour::text1, 0.6f * lit)
+                                   .withAlpha (std::min (1.0f, (0.5f + 0.5f * scatter (i * 97 + juce::roundToInt (x * 7.0f + y), 52)) * early * dim + 0.5f * lit)));
             ++i;
         }
+    }
+
+    // Each hit's front: a bright ring across the floor at the depth its sound has reached, fading as it travels back.
+    for (const double age : hitAges)
+    {
+        const double ends = std::min (shownSpan, pre + decaySeconds);
+        if (age >= ends)
+            continue;
+        const auto centre = fieldPoint (age, 0.0);
+        const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (age)));
+        const float half = std::max (20.0f * scale, fieldPoint (age, std::max (0.3, settings.width) * 0.9).x - centre.x);
+        const auto fade = static_cast<float> (std::pow (1.0 - age / ends, 1.2));
+        g.setColour (heldColour.interpolatedWith (colour::text1, 0.6f).withAlpha (0.7f * fade * dim));
+        g.drawEllipse (juce::Rectangle<float> (2.0f * half, 2.0f * half * 0.16f).withCentre (centre.translated (0.0f, -6.0f * scale)), 1.0f + 1.6f * fade);
     }
 
     {

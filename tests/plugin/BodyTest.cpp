@@ -903,6 +903,41 @@ TEST_CASE ("Character has a handle in Tail (the onset knee) and in Field (the sw
     CHECK_THAT (host.value (ids::characterId), WithinAbs (100.0, 1.0e-4));
 }
 
+TEST_CASE ("Input hits light Room and Field: one hit per onset, each lighting a moment as its sound arrives there, none while frozen")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    click (body.viewSwitch().segment (1));
+    settleSpan (host);
+    CHECK (picture.hits().empty());
+
+    // Hits every 0.5 s for 1.2 s: three onsets, three hits, the newest youngest.
+    playHits (host, 1.2);
+    REQUIRE (picture.hits().size() == 3);
+    CHECK (picture.hits().back() < picture.hits().front());
+    CHECK (picture.hits().back() < 0.25);
+    CHECK (picture.isMoving());
+    CHECK (picture.sourceFlash() > 0.0f);
+
+    // A moment lights as the newest hit's sound arrives there and fades after (earlier moments more); a later one isn't lit yet.
+    const double newest = picture.hits().back();
+    CHECK (picture.litAt (newest) > 0.99f);
+    CHECK (picture.litAt (newest - 0.1) > picture.litAt (newest - 0.4));
+    CHECK (picture.litAt (picture.hits().front() + 0.05) == 0.0f);
+
+    // They travel, then end once past the tail.
+    host.set (ids::decayId, 0.5f);
+    settleSpan (host);
+    host.settleUntil ([&] { return picture.hits().empty(); });
+    CHECK (picture.hits().empty());
+
+    // Frozen, the input doesn't reach the tail: no hits.
+    click (body.freezeButton());
+    playHits (host, 1.2);
+    CHECK (picture.hits().empty());
+}
+
 TEST_CASE ("In Field, dragging the first reflection farther lengthens Pre-delay, the haze's far edge sets Decay, and the edge arrows set Width")
 {
     Editor host;
