@@ -229,6 +229,43 @@ TEST_CASE ("Screens for review: Room's echo rings and their Decay handle, at res
     shot (host, "plate-decay-rings");
 }
 
+TEST_CASE ("Screens for review: Character's handles, Tail's onset knee and Field's swirl, at 0%, 30% hovered and 100%", "[.screens]")
+{
+    Editor host;
+    auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
+    auto& picture = body.visualizer();
+    host.settle();
+    const auto hover = [&] (juce::Point<float> at, bool on) {
+        if (auto* handle = picture.getComponentAt (at.toInt()); handle != nullptr && handle != &picture)
+        {
+            const auto local = handle->getLocalPoint (&picture, at);
+            if (on)
+                handle->mouseEnter (harness::mouseEvent (*handle, local, {}, local));
+            else
+                handle->mouseExit (harness::mouseEvent (*handle, local, {}, local));
+        }
+    };
+    for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::tail, "tail" },
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+    {
+        body.setView (view);
+        const bool tail = view == reverb1::PluginProcessor::View::tail;
+        host.set (reverb1::parameters::characterId, 30.0f);
+        playHits (host, 1.2);
+        const auto at = tail ? picture.onsetPoint() : picture.swirlPoint();
+        hover (at, true);
+        playHits (host, 0.6);
+        shot (host, juce::String (name) + "-character-hovered");
+        hover (at, false);
+        for (const float percent : { 0.0f, 100.0f })
+        {
+            host.set (reverb1::parameters::characterId, percent);
+            playHits (host, 1.2);
+            shot (host, juce::String (name) + "-character-" + juce::String (juce::roundToInt (percent)));
+        }
+    }
+}
+
 TEST_CASE ("Snapshots: the help strip under the pointer on the controls that gained a line", "[.screens]")
 {
     Editor host;
