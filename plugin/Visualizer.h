@@ -119,7 +119,7 @@ public:
     float swirlHalfWidth (double character) const;
     // "Character · 30%".
     juce::String characterReadout() const;
-    // Frequency: the Post EQ (eq1's display and Band panel over the post EQ's six Bands) and the Decay EQ (Low Decay
+    // Frequency: the Post EQ (eq1's display and floating node cards over the post EQ's six Bands) and the Decay EQ (Low Decay
     // and High Decay as shelves), one shown at a time, picked by the tabs at the top right; and two frequencies in the
     // lows and the highs, for a test of the decay curve.
     FrequencyEq& eq() { return postEq; }

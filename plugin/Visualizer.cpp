@@ -280,7 +280,7 @@ Visualizer::Visualizer (PluginProcessor& p)
             repaint();
         };
     }
-    // The Frequency view's EQs, each a display with its Band panel's card over it, one shown at a time (the tabs pick
+    // The Frequency view's EQs, each a display with eq1's floating node card (no Band panel), one shown at a time (the tabs pick
     // it). The Post EQ's display reads the Analyzer's taps, and the Decay EQ draws its spectra.
     postEq.analyzerShown = [this] { return view() == View::frequency; };
     postEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
@@ -294,13 +294,9 @@ Visualizer::Visualizer (PluginProcessor& p)
     };
     for (auto* layer : { &postEq, &decayEq })
     {
-        // Each control goes behind the ones before it: the card first, so it lies over the display.
-        addControl (layer->panel());
-        addControl (layer->cardGround());
         addControl (layer->display());
         // Hidden until layOut finds the Frequency view up.
         layer->display().setVisible (false);
-        layer->panel().setVisible (false);
     }
     for (auto* tab : { &postTab, &decayTab })
     {
@@ -321,8 +317,6 @@ Visualizer::~Visualizer()
 {
     for (auto* layer : { &postEq, &decayEq })
     {
-        removeControl (layer->panel());
-        removeControl (layer->cardGround());
         removeControl (layer->display());
     }
 }
@@ -636,13 +630,7 @@ void Visualizer::placeHandles()
     {
         layer->setBounds (eqArea().toNearestInt());
         const bool shows = frequency && decayShown == (layer == &decayEq);
-        if (shows != layer->display().isVisible())
-        {
-            layer->display().setVisible (shows);
-            // The card shows the selected Band while its display does.
-            const auto& picked = layer->display().selection();
-            layer->panel().show (shows && ! picked.empty() ? *picked.begin() : 0);
-        }
+        layer->display().setVisible (shows);
     }
     // The tabs at the right of the top row, over the display's right edge.
     float right = eqArea().getRight();

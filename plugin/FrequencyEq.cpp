@@ -57,7 +57,7 @@ plugkit::BandSettings FrequencyEq::highDecayBand()
 FrequencyEq::FrequencyEq (PluginProcessor& p, Layer layer)
     : kind (layer), processor (p),
       bands (p.parameterState(), layer == Layer::post ? postSlots : decaySlots, layer == Layer::post ? &FrequencyEq::postIdOf : &FrequencyEq::decayIdOf),
-      bandEditing (bands, p.session().editHistory()), eqDisplay (*this, bandEditing), bandPanel (*this, bandEditing)
+      bandEditing (bands, p.session().editHistory()), eqDisplay (*this, bandEditing)
 {
     if (layer == Layer::post)
     {
@@ -79,8 +79,6 @@ FrequencyEq::FrequencyEq (PluginProcessor& p, Layer layer)
         staple::setHelp (eqDisplay, "Drag a shelf up to make that end ring longer, down for shorter; sideways to move where it takes over",
                          "Decay EQ");
     }
-    eqDisplay.onSelectionChanged = [this] (int slot) { bandPanel.show (slot); };
-    bandPanel.onSelectBand = [this] (int slot) { eqDisplay.selectBand (slot); };
 }
 
 FrequencyEq::~FrequencyEq() = default;
@@ -88,8 +86,6 @@ FrequencyEq::~FrequencyEq() = default;
 void FrequencyEq::setBounds (juce::Rectangle<int> area)
 {
     eqDisplay.setBounds (area);
-    // The card floats over the display's bottom edge, centred, as eq1's panel sits under its display.
-    bandPanel.setAnchor ({ area.getCentreX(), area.getBottom() - 6 });
 }
 
 plugkit::ui::EditHistory& FrequencyEq::editHistory() { return processor.session().editHistory(); }
@@ -134,27 +130,5 @@ void FrequencyEq::skipAnalysis (eq::Tap tap)
 }
 
 int FrequencyEq::analysisCapacity() const { return kind == Layer::post ? processor.analysisCapacity() : 0; }
-
-FrequencyEq::CardGround::CardGround (plugkit::ui::eq::BandPanel& c) : card (c)
-{
-    setInterceptsMouseClicks (false, false);
-    setVisible (false);
-    card.addComponentListener (this);
-}
-
-FrequencyEq::CardGround::~CardGround() { card.removeComponentListener (this); }
-
-void FrequencyEq::CardGround::follow()
-{
-    setVisible (card.isVisible());
-    if (card.getParentComponent() == getParentComponent())
-        setBounds (card.slabBounds());
-}
-
-void FrequencyEq::CardGround::paint (juce::Graphics& g)
-{
-    g.setColour (staple::tokens::colour::bg0.withAlpha (0.92f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), staple::tokens::size::r3);
-}
 
 } // namespace reverb1

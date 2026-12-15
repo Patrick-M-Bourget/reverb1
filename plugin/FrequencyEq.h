@@ -1,6 +1,6 @@
 #pragma once
 
-// The Frequency view's EQ: plugkit's EQ display and Band panel (eq1's, lifted into plugkit::ui::eq) over reverb1's post
+// The Frequency view's EQ: plugkit's EQ display (eq1's, lifted into plugkit::ui::eq), with eq1's floating node card, over reverb1's post
 // EQ, six Bands. Band 1 is Low Cut and Band 6 Brightness (Tone's ID): fixed Bands that move only sideways, each its own
 // stage in the Engine (Low Cut's one-pole on what enters the tank, Tone the tank's high cut), drawn as one-pole cuts.
 // Bands 2 to 5 are eq1's, under eq1's IDs ("band3_gain"), out of use until added (a double-click adds a Bell). The
@@ -12,13 +12,13 @@
 // (20 log10 of it, in the display's dB), so a drag up makes that end ring longer and one sideways moves the tank's
 // crossover. Its Analyzer is the Post EQ's spectra, drawn under it.
 //
-// The Visualizer owns both: the display is a child of the Visualizer over its plot (a control of the Time-effect View),
-// the Band panel a card floating over the display's bottom while a Band is selected.
+// The Visualizer owns both: the display is a child of the Visualizer over its plot (a control of the Time-effect View).
+// A node's settings show on eq1's floating node card (the Hover Card) as the pointer rests on it; reverb1 has no Band
+// panel (Pat, 2026-12-15: its one panel is the reverb's).
 
 #include "PluginProcessor.h"
 
 #include "plugkit/ui/eq/BandEditing.h"
-#include "plugkit/ui/eq/BandPanel.h"
 #include "plugkit/ui/eq/BandParameters.h"
 #include "plugkit/ui/eq/EqDisplay.h"
 #include "plugkit/ui/eq/EqHost.h"
@@ -55,14 +55,10 @@ public:
 
     plugkit::ui::eq::EqDisplay& display() { return eqDisplay; }
     const plugkit::ui::eq::EqDisplay& display() const { return eqDisplay; }
-    plugkit::ui::eq::BandPanel& panel() { return bandPanel; }
-    // What lies between the display and the card: the window's ground under the card's slab, so the display's grid
-    // and labels don't show through it. It follows the card and takes no presses.
-    juce::Component& cardGround() { return ground; }
     plugkit::ui::eq::BandEditing& editing() { return bandEditing; }
     // Whether the Analyzer shows (the Frequency view is up).
     std::function<bool()> analyzerShown = [] { return false; };
-    // Places the display over area (in its parent's coordinates) and the panel as a card over its bottom.
+    // Places the display over area (in its parent's coordinates).
     void setBounds (juce::Rectangle<int> area);
 
     plugkit::ui::EditHistory& editHistory() override;
@@ -76,26 +72,10 @@ public:
 
 private:
     Layer kind;
-    class CardGround final : public juce::Component, private juce::ComponentListener
-    {
-    public:
-        explicit CardGround (plugkit::ui::eq::BandPanel& card);
-        ~CardGround() override;
-        void paint (juce::Graphics& g) override;
-
-    private:
-        void componentMovedOrResized (juce::Component&, bool, bool) override { follow(); }
-        void componentVisibilityChanged (juce::Component&) override { follow(); }
-        void follow();
-        plugkit::ui::eq::BandPanel& card;
-    };
-
     PluginProcessor& processor;
     plugkit::ui::eq::BandParameters bands;
     plugkit::ui::eq::BandEditing bandEditing;
     plugkit::ui::eq::EqDisplay eqDisplay;
-    plugkit::ui::eq::BandPanel bandPanel;
-    CardGround ground { bandPanel };
 };
 
 } // namespace reverb1

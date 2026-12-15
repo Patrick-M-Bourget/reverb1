@@ -23,6 +23,7 @@
 #include <cmath>
 #include <iterator>
 #include <numbers>
+#include <set>
 
 using Catch::Matchers::WithinAbs;
 using Editor = harness::OpenEditor<host::TemporaryProcessor>;
@@ -1270,7 +1271,8 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         CHECK_THAT (host.value (ids::lowCutId), Catch::Matchers::WithinRel (before * 2.0, 0.01));
     }
 
-    // A double-click on the display adds a Bell in Band 2, which the Engine then runs, and the card shows it.
+    // A double-click on the display adds a Bell in Band 2, which the Engine then runs, selected. No Band panel: its
+    // settings are on the node's floating card.
     {
         const auto at = juce::Point<float> (display.getWidth() * 0.5f, display.getHeight() * 0.3f);
         display.mouseDoubleClick (harness::mouseEvent (display, at));
@@ -1278,8 +1280,7 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         CHECK (host.value (ids::postBandId (2, "in_use")) > 0.5);
         CHECK (host.processor.heldSettings().postBands[0].inUse);
         CHECK (host.processor.heldSettings().postBands[0].gain > 0.0);
-        CHECK (eq.panel().isVisible());
-        CHECK (eq.panel().shownSlot() == 2);
+        CHECK (display.selection() == std::set<int> { 2 });
     }
 
     // The Decay EQ tab: Low Decay and High Decay as shelves, each as high as its multiplier, at its crossover.
@@ -1324,11 +1325,10 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
     CHECK (display.isVisible());
     CHECK_FALSE (decayEq.display().isVisible());
 
-    // Another view hides the EQ and its card.
+    // Another view hides the EQ.
     body.viewSelector().pick (0);
     host.settle (50);
     CHECK_FALSE (display.isVisible());
-    CHECK_FALSE (eq.panel().isVisible());
 
     // The view is saved with the session and comes back.
     body.viewSelector().pick (3);
