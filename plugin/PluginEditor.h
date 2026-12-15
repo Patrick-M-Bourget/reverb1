@@ -3,44 +3,21 @@
 #include "Body.h"
 #include "PluginProcessor.h"
 #include "plugkit/ui/EditorShell.h"
-#include "plugkit/ui/EditorTick.h"
-#include "plugkit/ui/FooterBypass.h"
-#include "plugkit/ui/OutputPopover.h"
-#include "plugkit/ui/OutputReadout.h"
-#include "plugkit/ui/UiScaleMenu.h"
+#include "plugkit/ui/PluginFooter.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
-
-#include <memory>
 
 namespace reverb1
 {
 
-// The footer along the editor's bottom, as every plugin's in the suite, laid out with staple::tokens::footer: Global
+// The footer along the editor's bottom, plugkit's footer row (PluginFooter) as every plugin's in the suite: Global
 // Bypass at the far left (plugkit-ui's FooterBypass); at the right the Output readout, draggable as Output Gain,
 // which opens eq1's output popover (plugkit-ui's OutputPopover: Output Gain, Pan Mode, Output Pan, Phase Invert and
 // Auto Gain), and the UI Scale menu. It reads the processor on the editor's tick.
-class Footer final : public juce::Component, private plugkit::ui::EditorTick::Client
+class Footer final : public plugkit::ui::PluginFooter
 {
 public:
     explicit Footer (PluginProcessor& processor);
-
-    void resized() override;
-
-    plugkit::ui::FooterBypass& globalBypass() { return bypass; }
-    plugkit::ui::OutputReadout& outputReadout() { return output; }
-    plugkit::ui::OutputPopover& outputPopover() { return popover; }
-    plugkit::ui::UiScaleMenu& uiScaleMenu() { return uiScale; }
-
-private:
-    void tick (double seconds) override;
-
-    PluginProcessor& processor;
-    plugkit::ui::FooterBypass bypass;
-    plugkit::ui::OutputReadout output;
-    std::unique_ptr<juce::SliderParameterAttachment> outputGainAttachment;
-    plugkit::ui::OutputPopover popover;
-    plugkit::ui::UiScaleMenu uiScale;
 };
 
 // reverb1's editor: plugkit's Editor Shell (the header, the Preset browser, A/B Compare, undo and redo, the UI Scale
