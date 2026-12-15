@@ -180,8 +180,19 @@ Body::Body (PluginProcessor& p)
     releaseAttachment = std::make_unique<juce::SliderParameterAttachment> (parameter (ids::gateReleaseId), release);
     release.textFromValueFunction = [] (double plain) { return readoutText (ids::gateReleaseId, plain); };
     holdRing = makeRing (release, ids::gateHoldId, "Gate Hold, on Release's ring: how long it stays open");
-    holdRing->setColour (colour::dynRange);
-    duckGate.addRing (*holdRing);
+    holdNoteRing = makeRing (release, ids::gateHoldNoteId, "Gate Hold, on Release's ring: how long it stays open, in Note Values");
+    holdNoteRing->textFromValueFunction = [] (double choice) { return parameters::noteValueNames()[juce::roundToInt (choice)]; };
+    holdNoteRing->spokenValue = holdNoteRing->textFromValueFunction;
+    for (auto* r : { holdRing.get(), holdNoteRing.get() })
+        r->setColour (colour::dynRange);
+    // Sync, a music note over Release and Hold's ring, as Pre-delay's: Gate Hold in Note Values at the host's tempo.
+    holdSync.setClickingTogglesState (true);
+    holdSync.setTitle (parameter (ids::gateHoldSyncId).getName (64));
+    holdSync.setLitColour (colour::dynRange);
+    staple::setHelp (holdSync, "Gate Hold in Note Values at the host's tempo", "Sync");
+    holdSyncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateHoldSyncId), holdSync);
+    duckGate.setKnobIcon (&holdSync);
+    attachHold (processor.heldSettings());
 
     // Tab goes as the eye does: the view and Freeze on its top bar, then the strip left to right, each knob's icons
     // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), and the card after Mix's ring.
@@ -201,6 +212,16 @@ Body::Body (PluginProcessor& p)
     attachPreDelay (processor.heldSettings());
     setView (processor.view());
     tick (0.0);
+}
+
+void Body::attachHold (const Settings& settings)
+{
+    auto& wanted = settings.gateHoldSync ? *holdNoteRing : *holdRing;
+    if (wanted.getParentComponent() == &duckGate)
+        return;
+    auto& other = settings.gateHoldSync ? *holdRing : *holdNoteRing;
+    other.setVisible (false);
+    duckGate.addRing (wanted);
 }
 
 Body::~Body()
@@ -231,6 +252,8 @@ staple::ParameterRing& Body::ring (const juce::String& parameterId)
         return *duckRing;
     if (parameterId == ids::gateHoldId)
         return *holdRing;
+    if (parameterId == ids::gateHoldNoteId)
+        return *holdNoteRing;
     jassert (parameterId == ids::shimmerPitchId);
     return *shimmerPitchRing;
 }
@@ -305,6 +328,7 @@ void Body::tick (double seconds)
     if (freeze.getToggleState() != settings.freeze)
         freeze.setToggleState (settings.freeze, juce::dontSendNotification);
     attachPreDelay (settings);
+    attachHold (settings);
 
     // What does nothing now is greyed: the Gate's fader, Release and Hold while it is off, and Release under Auto,
     // which sets it from Hold (Hold, on Release's ring, stays lit).
