@@ -856,6 +856,87 @@ TEST_CASE ("In Room, dragging the outer echo ring outward lengthens Decay, to In
     CHECK (host.value (ids::decayId) > 2.6f);
 }
 
+TEST_CASE ("Character has a handle in Tail (the onset knee) and in Field (the swirl's edge): drag right for more, one undo step each")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    settleSpan (host);
+    REQUIRE (picture.view() == View::tail);
+    CHECK (picture.characterReadout() == "Character" + dot + "30%");
+
+    // Tail: the knee on the tail's top edge, after Pre-delay and before the Tone handle; later with more Character.
+    const auto knee = picture.onsetPoint();
+    CHECK (knee.y < picture.plotArea().getCentreY());
+    CHECK (knee.x > picture.preDelayPoint().x);
+    CHECK (knee.x < picture.tonePoint().x);
+    CHECK (picture.hitTest (juce::roundToInt (knee.x), juce::roundToInt (knee.y)));
+    CHECK (picture.kneeSecondsAt (1.0) > picture.kneeSecondsAt (0.0));
+    int steps = host.processor.session().editHistory().undoSteps();
+    drag (picture, knee, knee.translated (20.0f, 0.0f));
+    CHECK (host.value (ids::characterId) > 40.0f);
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+    settleSpan (host);
+    CHECK (picture.onsetPoint().x > knee.x + 10.0f);
+    const auto later = picture.onsetPoint();
+    drag (picture, later, later.translated (-400.0f, 0.0f));
+    CHECK_THAT (host.value (ids::characterId), WithinAbs (0.0, 1.0e-4));
+    settleSpan (host);
+    picture.mouseDoubleClick (harness::mouseEvent (picture, picture.onsetPoint(), juce::ModifierKeys::leftButtonModifier));
+    CHECK_THAT (host.value (ids::characterId), WithinAbs (30.0, 0.01));
+
+    // Field: the swirl's right edge, wider with more Character.
+    click (body.viewSwitch().segment (2));
+    settleSpan (host);
+    REQUIRE (picture.view() == View::field);
+    const auto edge = picture.swirlPoint();
+    CHECK (edge.x > picture.swirlCentre().x);
+    CHECK (picture.swirlHalfWidth (1.0) > picture.swirlHalfWidth (0.0));
+    CHECK (picture.hitTest (juce::roundToInt (edge.x), juce::roundToInt (edge.y)));
+    steps = host.processor.session().editHistory().undoSteps();
+    drag (picture, edge, edge.translated (30.0f, 0.0f));
+    CHECK (host.value (ids::characterId) > 35.0f);
+    CHECK (host.processor.session().editHistory().undoSteps() == steps + 1);
+    settleSpan (host);
+    const auto wider = picture.swirlPoint();
+    drag (picture, wider, wider.translated (2000.0f, 0.0f));
+    CHECK_THAT (host.value (ids::characterId), WithinAbs (100.0, 1.0e-4));
+}
+
+TEST_CASE ("Input hits light Room and Field: one hit per onset, each lighting a moment as its sound arrives there, none while frozen")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    click (body.viewSwitch().segment (1));
+    settleSpan (host);
+    CHECK (picture.hits().empty());
+
+    // Hits every 0.5 s for 1.2 s: three onsets, three hits, the newest youngest (ages run on the tick's real time).
+    playHits (host, 1.2);
+    REQUIRE (picture.hits().size() == 3);
+    CHECK (picture.hits().back() < picture.hits().front());
+    CHECK (picture.isMoving());
+    CHECK (picture.sourceFlash() > 0.0f);
+
+    // A moment lights as the newest hit's sound arrives there and fades after (earlier moments more); a later one isn't lit yet.
+    const double newest = picture.hits().back();
+    CHECK (picture.litAt (newest) > 0.99f);
+    CHECK (picture.litAt (newest - 0.1) > picture.litAt (newest - 0.4));
+    CHECK (picture.litAt (picture.hits().front() + 0.05) == 0.0f);
+
+    // They travel, then end once past the tail.
+    host.set (ids::decayId, 0.5f);
+    settleSpan (host);
+    host.settleUntil ([&] { return picture.hits().empty(); });
+    CHECK (picture.hits().empty());
+
+    // Frozen, the input doesn't reach the tail: no hits.
+    click (body.freezeButton());
+    playHits (host, 1.2);
+    CHECK (picture.hits().empty());
+}
+
 TEST_CASE ("In Field, dragging the first reflection farther lengthens Pre-delay, the haze's far edge sets Decay, and the edge arrows set Width")
 {
     Editor host;

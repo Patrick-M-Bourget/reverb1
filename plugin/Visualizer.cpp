@@ -56,12 +56,22 @@ double decayShare (double seconds)
     const auto& range = parameterRanges::decaySeconds;
     return std::clamp (std::log (seconds / range.low) / std::log (range.high / range.low), 0.0, 1.0);
 }
+// Tail: how much longer the tail's head builds up at Character 100%, as a share of Decay; and the onset knee, in
+// time constants of the build-up (where it stands within about 1 dB of full).
+constexpr double onsetSwell = 0.05, kneeAt = 2.5;
+// Field: the swirl's half-width at Character 0% and 100%, as a share of the floor's half-width at its depth.
+constexpr float swirlLow = 0.4f, swirlHigh = 0.95f;
 // Tail: where along Decay the Tone handle stands, as a share of it.
 constexpr double toneAt = 0.3;
 // How far along its band each of the Low Decay and High Decay handles stands, and the highs' band's height (inside
 // the lows'): apart from each other and from Tone's handle on the top edge.
 constexpr double lowsAt = 0.6, highsAt = 0.35;
 constexpr float highsScale = 0.82f;
+// Live signal: a hit is the input rising this far over its recent level (which falls at followFall dB a second), at
+// least this loud and this long after the last; at most this many travel at once; and a moment stays lit after a hit's
+// sound arrives there for about litSeconds.
+constexpr double hitRiseDb = 6.0, hitFloorDb = -50.0, hitGapSeconds = 0.08, followFall = 30.0, litSeconds = 0.2;
+constexpr std::size_t mostHits = 8;
 // The Gate: how long the picture's hit keeps the key over Gate Threshold before Gate Hold starts.
 constexpr double hitSeconds = 0.05;
 
@@ -116,6 +126,7 @@ Visualizer::Visualizer (PluginProcessor& p)
       preDelayNote (*p.parameterState().getParameter (ids::preDelayNoteId)),
       decay (*p.parameterState().getParameter (ids::decayId)),
       tone (*p.parameterState().getParameter (ids::toneId)),
+      character (*p.parameterState().getParameter (ids::characterId)),
       size (*p.parameterState().getParameter (ids::sizeId)),
       distance (*p.parameterState().getParameter (ids::distanceId)),
       width (*p.parameterState().getParameter (ids::widthId)),
@@ -240,7 +251,25 @@ Visualizer::Visualizer (PluginProcessor& p)
                                       const auto& seconds = parameterRanges::decaySeconds;
                                       return std::clamp (seconds.low * std::pow (seconds.high / seconds.low, share), static_cast<double> (range.start),
                                                          static_cast<double> (range.end) * 0.999);
-                                  }))
+                                  })),
+      // Character's: Tail's knee sideways along the time axis, Field's swirl edge sideways.
+      onsetHandle (addHandle (character, "Character", Handle::Axis::horizontal,
+                              [this] (double from, float pixels, bool fine) {
+                                  const auto range = character.getNormalisableRange();
+                                  const double pre = preDelaySeconds();
+                                  const float x = tailX (pre + kneeSecondsAt (from / parameters::percent)) + pixels * (fine ? 0.25f : 1.0f);
+                                  const double low = kneeSecondsAt (0.0), high = kneeSecondsAt (1.0);
+                                  const double share = (timeAtX (x) - pre - low) / std::max (1.0e-4, high - low);
+                                  return std::clamp (share * parameters::percent, static_cast<double> (range.start), static_cast<double> (range.end));
+                              })),
+      swirlHandle (addHandle (character, "Character", Handle::Axis::horizontal,
+                              [this] (double from, float pixels, bool fine) {
+                                  const auto range = character.getNormalisableRange();
+                                  const float low = swirlHalfWidth (0.0), high = swirlHalfWidth (1.0);
+                                  const float half = swirlHalfWidth (from / parameters::percent) + pixels * (fine ? 0.25f : 1.0f);
+                                  const double share = (half - low) / std::max (1.0f, high - low);
+                                  return std::clamp (share * parameters::percent, static_cast<double> (range.start), static_cast<double> (range.end));
+                              }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -265,9 +294,11 @@ Visualizer::Visualizer (PluginProcessor& p)
     staple::setHelp (frequencyHighDecay, "Drag up or down: how long the highs ring", "High Decay");
     staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
     staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
+    staple::setHelp (onsetHandle, "Drag left or right: an early knee starts hard and dense, a late one swells in", "Character");
+    staple::setHelp (swirlHandle, "Drag the cloud's edge left or right: wider swirls are denser and move more", "Character");
     staple::setHelp (roomDecayHandle, "Drag the outer ring left or right: the further it reaches, the longer the room rings", "Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle })
+                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle, &swirlHandle })
     {
         h->onValueChange = [this] {
             layOut();
@@ -306,6 +337,21 @@ void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)
     if (! settings.freeze)
         sparkPhase = std::fmod (sparkPhase + seconds, 1000.0);
     updateAnalyzer (seconds);
+    // Hits: the input rising over its recent level. Frozen, the input doesn't reach the tail, so none start.
+    for (auto& age : hitAges)
+        age += seconds;
+    const double lasts = std::min (longestSpan, preDelaySeconds() + shownDecay() + 0.5);
+    std::erase_if (hitAges, [lasts] (double age) { return age > lasts; });
+    sinceHit += seconds;
+    inputFollowDb = std::max (plugkit::levelFloorDb, inputFollowDb - followFall * seconds);
+    if (! settings.freeze && levels.inputDb > hitFloorDb && levels.inputDb > inputFollowDb + hitRiseDb && sinceHit > hitGapSeconds)
+    {
+        if (hitAges.size() >= mostHits)
+            hitAges.erase (hitAges.begin());
+        hitAges.push_back (0.0);
+        sinceHit = 0.0;
+    }
+    inputFollowDb = std::max (inputFollowDb, levels.inputDb);
     // The span eases to the one the settings ask for, unless a drag holds it.
     if (! heldSpan)
     {
@@ -318,8 +364,28 @@ void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)
     repaint();
 }
 
+float Visualizer::sourceFlash() const
+{
+    // The newest hit's flash, or the input's level, whichever is brighter; capped so a hit lights, never strobes.
+    float flash = static_cast<float> (share60 (history.shownInputDb())) * 0.6f;
+    for (const double age : hitAges)
+        flash = std::max (flash, static_cast<float> (std::exp (-age / 0.12)));
+    return std::min (flash, 1.0f);
+}
+
+float Visualizer::litAt (double seconds) const
+{
+    float lit = 0.0f;
+    for (const double age : hitAges)
+        if (age >= seconds)
+            lit = std::max (lit, static_cast<float> (std::exp (-(age - seconds) / litSeconds)));
+    return lit;
+}
+
 bool Visualizer::isMoving() const
 {
+    if (! hitAges.empty())
+        return true;
     if (history.shownInputDb() > -70.0 || tailLevelDb > -70.0 || keyLevelDb > -70.0)
         return true;
     if (! heldSpan && std::abs (wantedSpan() - shownSpan) > 0.0)
@@ -435,11 +501,19 @@ double Visualizer::bloomSeconds() const
     return 0.02;
 }
 
+double Visualizer::onsetSeconds (double share) const
+{
+    // Character's low diffusion and its modulation smear the build-up: up to a twentieth of Decay longer.
+    return bloomSeconds() + std::clamp (share, 0.0, 1.0) * onsetSwell * std::min (shownDecay(), 8.0);
+}
+
+double Visualizer::kneeSecondsAt (double share) const { return kneeAt * onsetSeconds (share); }
+
 double Visualizer::tailDb (double seconds, double rt60) const
 {
     const bool held = settings.freeze || std::isinf (settings.decaySeconds);
     double db = held ? -3.0 : -60.0 * seconds / std::max (0.01, rt60);
-    db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / bloomSeconds())));
+    db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / onsetSeconds (settings.character))));
     if (const auto closes = gateClosesAt(); closes && ! settings.freeze)
         if (const double past = preDelaySeconds() + seconds - *closes; past > 0.0)
             db -= 60.0 * past / std::max (0.005, gateReleaseSeconds());
@@ -534,6 +608,8 @@ void Visualizer::placeHandles()
     distanceHandle.setVisible (room);
     // Freeze holds the tail: the rings stay, but no Decay to drag.
     roomDecayHandle.setVisible (room && ! settings.freeze);
+    onsetHandle.setVisible (tail);
+    swirlHandle.setVisible (field);
     const bool frequency = shown == View::frequency;
     // The Frequency view's curves are rebuilt only while it shows: other views move these settings often.
     if (frequency)
@@ -564,6 +640,8 @@ void Visualizer::placeHandles()
     sizeHandle.place (sizePoint());
     distanceHandle.place (listenerPoint());
     roomDecayHandle.place (roomDecayPoint());
+    onsetHandle.place (onsetPoint());
+    swirlHandle.place (swirlPoint());
     for (auto* arrow : { &widthLeft, &widthRight })
     {
         const bool right = arrow == &widthRight;
@@ -679,6 +757,18 @@ void Visualizer::paintEchoRings (juce::Graphics& g)
         g.setColour (tint.withAlpha (0.5f - 0.32f * share));
         g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r * aspect).withCentre (centre), k == echoRingCount ? 1.4f : 1.0f);
     }
+    // Each hit sends a ring outward from Pre-delay on, reaching the outer ring as its Decay ends, fading as it goes.
+    const double pre = preDelaySeconds(), decaySeconds = std::max (0.05, shownDecay());
+    for (const double age : hitAges)
+    {
+        const double travelled = (age - pre) / decaySeconds;
+        if (travelled <= 0.0 || travelled >= 1.0)
+            continue;
+        const auto r = reach * static_cast<float> (travelled);
+        const auto fade = static_cast<float> (std::pow (1.0 - travelled, 1.5));
+        g.setColour (tint.interpolatedWith (colour::text1, 0.35f).withAlpha (0.75f * fade));
+        g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r * aspect).withCentre (centre), 1.0f + 1.2f * fade);
+    }
     if (! roomDecayHandle.isVisible())
         return;
     const auto handle = roomDecayPoint();
@@ -686,6 +776,36 @@ void Visualizer::paintEchoRings (juce::Graphics& g)
     g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
     g.drawText (leftArrow, juce::Rectangle<float> (handle.x - 30.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
     g.drawText (rightArrow, juce::Rectangle<float> (handle.x + 14.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+}
+
+juce::Point<float> Visualizer::onsetPoint() const
+{
+    const double at = kneeSecondsAt (settings.character);
+    const float level = static_cast<float> (share60 (tailDb (at, shownDecay() * settings.lowDecay)));
+    const double norm = tone.getNormalisableRange().convertTo0to1 (static_cast<float> (tone.convertFrom0to1 (tone.getValue())));
+    return { tailX (preDelaySeconds() + at), plotArea().getCentreY() - tailHeight (norm) * level };
+}
+
+juce::Point<float> Visualizer::swirlCentre() const
+{
+    // A third of the way into the haze, lifted into its mound.
+    const double t = preDelaySeconds() + shownDecay() * 0.3;
+    const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t)));
+    return fieldPoint (t, 0.0).translated (0.0f, -40.0f * scale);
+}
+
+float Visualizer::swirlHalfWidth (double share) const
+{
+    const double t = preDelaySeconds() + shownDecay() * 0.3;
+    const float floorHalf = std::max (40.0f, fieldPoint (t, 1.0).x - fieldPoint (t, 0.0).x);
+    return floorHalf * (swirlLow + (swirlHigh - swirlLow) * static_cast<float> (std::clamp (share, 0.0, 1.0)));
+}
+
+juce::Point<float> Visualizer::swirlPoint() const { return swirlCentre().translated (swirlHalfWidth (settings.character), 0.0f); }
+
+juce::String Visualizer::characterReadout() const
+{
+    return "Character" + middleDot + readoutText (ids::characterId, settings.character * parameters::percent);
 }
 
 juce::Point<float> Visualizer::widthArrow (bool right) const { return floor.widthArrow (right); }
@@ -1029,6 +1149,34 @@ void Visualizer::paintTail (juce::Graphics& g)
 
     paintSparks (g, juce::Rectangle<float> (start, plot.getY() + 20.0f, std::max (1.0f, lowsEnd - start) * 0.6f, centreY - plot.getY() - 30.0f), 1.0f);
 
+    // Character: the onset knee on the tail's top edge, a thin line down to the centre line, arrows either side.
+    if (onsetHandle.isVisible())
+    {
+        const auto knee = onsetPoint();
+        // The build-up traced along the tail's top edge, from its start to the knee.
+        {
+            juce::Path rise;
+            const double lows = decaySeconds * settings.lowDecay;
+            for (float x = start; x <= knee.x; x += 1.0f)
+            {
+                const auto y = centreY - height * static_cast<float> (share60 (tailDb (timeAtX (x) - pre, lows)));
+                if (x == start)
+                    rise.startNewSubPath (x, centreY);
+                rise.lineTo (x, y);
+            }
+            g.setColour (tint.interpolatedWith (colour::text1, 0.4f).withAlpha (0.9f));
+            g.strokePath (rise, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (tint.withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (knee.x - 0.5f, knee.y + handleRadius, 1.0f, std::max (0.0f, centreY - knee.y - handleRadius)));
+        g.setColour (tint);
+        g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+        g.drawText (leftArrow, juce::Rectangle<float> (knee.x - 30.0f, knee.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        g.drawText (rightArrow, juce::Rectangle<float> (knee.x + 14.0f, knee.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        paintHandle (g, onsetHandle);
+        paintPill (g, knee, characterReadout(), onsetHandle.isLit());
+    }
+
     // The Gate: a red line where it closes, Gate Hold after the key falls, with its readout.
     std::optional<float> gateX;
     if (const auto closes = gateClosesAt())
@@ -1124,7 +1272,8 @@ void Visualizer::paintRoom (juce::Graphics& g)
     // The haze filling the room: a glow from the back, and the tail's dust, more of it the longer the Space rings. The
     // glow runs out to the view's own edges, where the fades dissolve it into the window: never a cut-off box.
     {
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.16f * dim), centre.x, centre.y + halfHeight * 0.4f, tint.withAlpha (0.0f),
+        // Brighter as the tail rings, dying away with it.
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (static_cast<float> (0.05 + 0.2 * ringing) * dim), centre.x, centre.y + halfHeight * 0.4f, tint.withAlpha (0.0f),
                                                  centre.x + half * 2.2f, centre.y, true));
         g.fillRect (getLocalBounds().toFloat());
         const double decayShare = std::isinf (settings.decaySeconds) ? 1.0 : std::clamp (std::log2 (settings.decaySeconds / 0.2) / std::log2 (100.0), 0.0, 1.0);
@@ -1190,15 +1339,26 @@ void Visualizer::paintRoom (juce::Graphics& g)
         g.drawLine (juce::Line<float> (sound, wall), 1.0f + static_cast<float> (r.gain));
         g.drawLine (juce::Line<float> (wall, listener), 0.6f + static_cast<float> (r.gain));
         g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (wall));
+        // A hit lights the ray as its reflection arrives, and it fades.
+        if (const float lit = litAt (preDelaySeconds() + r.seconds) * early; lit > 0.01f)
+        {
+            const auto bright = tint.interpolatedWith (colour::text1, 0.55f);
+            g.setColour (bright.withAlpha (0.85f * lit));
+            g.drawLine (juce::Line<float> (sound, wall), 1.6f + static_cast<float> (r.gain));
+            g.drawLine (juce::Line<float> (wall, listener), 1.0f + static_cast<float> (r.gain));
+            g.fillEllipse (juce::Rectangle<float> (6.0f + 6.0f * lit, 6.0f + 6.0f * lit).withCentre (wall));
+        }
         ++index;
     }
 
     paintSparks (g, juce::Rectangle<float> (sound.x - half * 0.8f, back.getY() - 10.0f, half * 1.6f, sound.y - back.getY() + 10.0f), 1.0f);
 
-    // Your sound: a glowing dot, and its label.
+    // Your sound: a glowing dot, flashing with each hit and glowing with the input's level, and its label.
     {
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + 36.0f, sound.y, true));
-        g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
+        const float flash = sourceFlash();
+        const float glow = 36.0f * (1.0f + 0.7f * flash);
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f + 0.4f * flash), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + glow, sound.y, true));
+        g.fillEllipse (juce::Rectangle<float> (2.0f * glow, 2.0f * glow).withCentre (sound));
         g.setColour (colour::text1);
         g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
         g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
@@ -1299,8 +1459,12 @@ void Visualizer::paintPlate (juce::Graphics& g)
     g.setColour (tint.withAlpha (0.8f));
     g.drawLine (juce::Line<float> (sound, strike), 1.2f);
     g.drawLine (juce::Line<float> (strike, listener), 1.2f);
-    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + 36.0f, sound.y, true));
-    g.fillEllipse (juce::Rectangle<float> (72.0f, 72.0f).withCentre (sound));
+    {
+        const float flash = sourceFlash();
+        const float glow = 36.0f * (1.0f + 0.7f * flash);
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.55f + 0.4f * flash), sound.x, sound.y, tint.withAlpha (0.0f), sound.x + glow, sound.y, true));
+        g.fillEllipse (juce::Rectangle<float> (2.0f * glow, 2.0f * glow).withCentre (sound));
+    }
     g.setColour (colour::text1);
     g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (sound));
     g.setColour (colour::text2.withMultipliedAlpha (hintAlpha()));
@@ -1362,6 +1526,7 @@ void Visualizer::paintField (juce::Graphics& g)
         g.fillEllipse (juce::Rectangle<float> (cell, cell).withCentre (at));
     };
     const auto heldColour = settings.freeze ? colour::freeze : colour::curveMain;
+    const double swirlAmount = std::clamp (settings.character, 0.0, 1.0);
 
     // The tail's haze, farthest first: pixels spread wider as the tail widens and fewer as it fades, lifted into a mound.
     {
@@ -1378,16 +1543,22 @@ void Visualizer::paintField (juce::Graphics& g)
             if (scatter (i, 42) > std::pow (level, 0.6))
                 continue;
             const double grown = std::min (1.0, (t - pre) / std::max (0.05, decaySeconds * 0.3));
-            const double pan = (scatter (i, 43) * 2.0 - 1.0) * settings.width * (0.3 + 0.7 * grown);
+            // Character swirls the grains: each drifts on its own slow orbit, wider the more Character.
+            const double orbit = sparkPhase * (0.25 + 0.5 * scatter (i, 47)) + 6.283 * scatter (i, 48);
+            const double pan = (scatter (i, 43) * 2.0 - 1.0) * settings.width * (0.3 + 0.7 * grown) + swirlAmount * 0.14 * std::sin (orbit);
             const double scale = plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t));
             if (scale < plugkit::ui::FieldFloor::faintestScale)
                 continue;
             const auto onFloor = fieldPoint (t, pan);
-            const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level);
+            const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level)
+                               + static_cast<float> (swirlAmount * 14.0 * scale * std::cos (orbit));
             const float cell = std::max (1.2f, 4.6f * static_cast<float> (scale) * (0.45f + 0.55f * scatter (i, 45)));
+            // A hit's front lights the grain as it passes, then it fades back to its resting glow.
+            const float lit = litAt (t);
             const auto c = (scatter (i, 46) < 0.25f ? heldColour.interpolatedWith (colour::text1, 0.5f) : heldColour)
-                               .withAlpha (static_cast<float> ((0.25 + 0.6 * level) * (0.4 + 0.6 * ringing)) * dim);
-            pixel (onFloor.translated (0.0f, -lift), cell, c);
+                               .interpolatedWith (colour::text1, 0.6f * lit)
+                               .withAlpha (std::min (1.0f, static_cast<float> ((0.25 + 0.6 * level) * (0.25 + 0.75 * ringing)) * dim + 0.5f * lit));
+            pixel (onFloor.translated (0.0f, -lift), cell * (1.0f + 0.4f * lit), c);
         }
     }
 
@@ -1403,6 +1574,7 @@ void Visualizer::paintField (juce::Graphics& g)
             const double pan = std::clamp (side * (0.25 + 0.6 * scatter (i, 51)) * settings.width, -1.2, 1.2);
             const auto at = fieldPoint (t, pan);
             const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t)));
+            const float lit = litAt (t);
             const float radius = (6.0f + 9.0f * static_cast<float> (r.gain)) * scale;
             const float cell = std::max (1.6f, 3.2f * scale);
             juce::Path dashed;
@@ -1417,14 +1589,66 @@ void Visualizer::paintField (juce::Graphics& g)
                 for (float x = -radius; x <= radius; x += cell * 1.6f)
                     if (x * x + y * y <= radius * radius)
                         pixel (at.translated (x, y - radius * 0.5f), cell,
-                               heldColour.withAlpha ((0.5f + 0.5f * scatter (i * 97 + juce::roundToInt (x * 7.0f + y), 52)) * early * dim));
+                               heldColour.interpolatedWith (colour::text1, 0.6f * lit)
+                                   .withAlpha (std::min (1.0f, (0.5f + 0.5f * scatter (i * 97 + juce::roundToInt (x * 7.0f + y), 52)) * early * dim + 0.5f * lit)));
             ++i;
         }
+    }
+
+    // Each hit's front: a bright ring across the floor at the depth its sound has reached, fading as it travels back.
+    for (const double age : hitAges)
+    {
+        const double ends = std::min (shownSpan, pre + decaySeconds);
+        if (age >= ends)
+            continue;
+        const auto centre = fieldPoint (age, 0.0);
+        const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (age)));
+        const float half = std::max (20.0f * scale, fieldPoint (age, std::max (0.3, settings.width) * 0.9).x - centre.x);
+        const auto fade = static_cast<float> (std::pow (1.0 - age / ends, 1.2));
+        g.setColour (heldColour.interpolatedWith (colour::text1, 0.6f).withAlpha (0.7f * fade * dim));
+        g.drawEllipse (juce::Rectangle<float> (2.0f * half, 2.0f * half * 0.16f).withCentre (centre.translated (0.0f, -6.0f * scale)), 1.0f + 1.6f * fade);
     }
 
     {
         const auto far = fieldPoint (pre + decaySeconds, 0.0);
         paintSparks (g, juce::Rectangle<float> (far.x - 160.0f, far.y - 120.0f, 320.0f, 140.0f), 1.0f);
+    }
+
+    // Character: swirl arcs round the cloud, turning slowly (faster with more), and the handle on their right edge.
+    {
+        const auto centre = swirlCentre();
+        const float half = swirlHalfWidth (settings.character), tall = half * 0.32f;
+        const auto turn = static_cast<float> (std::fmod (sparkPhase * (0.04 + 0.16 * swirlAmount), 1.0)) * juce::MathConstants<float>::twoPi;
+        g.setColour (tint.withAlpha (static_cast<float> (0.25 + 0.35 * swirlAmount)));
+        for (int k = 0; k < 3; ++k)
+        {
+            const float from = turn + static_cast<float> (k) * juce::MathConstants<float>::twoPi / 3.0f, span = 1.5f;
+            juce::Path arc;
+            arc.addCentredArc (centre.x, centre.y, half, tall, 0.0f, from, from + span, true);
+            g.strokePath (arc, juce::PathStrokeType (1.2f));
+            // An arrowhead at the arc's end, along its turn.
+            const auto tip = arc.getCurrentPosition();
+            juce::Point<float> before;
+            {
+                juce::Path back;
+                back.addCentredArc (centre.x, centre.y, half, tall, 0.0f, from, from + span - 0.12f, true);
+                before = back.getCurrentPosition();
+            }
+            const auto along = (tip - before) / std::max (0.001f, tip.getDistanceFrom (before));
+            const juce::Point<float> across { -along.y, along.x };
+            juce::Path head;
+            head.startNewSubPath (tip - along * 6.0f + across * 3.5f);
+            head.lineTo (tip);
+            head.lineTo (tip - along * 6.0f - across * 3.5f);
+            g.strokePath (head, juce::PathStrokeType (1.2f));
+        }
+        const auto handle = swirlPoint();
+        g.setColour (tint);
+        g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+        g.drawText (leftArrow, juce::Rectangle<float> (handle.x - 30.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        g.drawText (rightArrow, juce::Rectangle<float> (handle.x + 14.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        paintHandle (g, swirlHandle);
+        paintPill (g, handle, characterReadout(), swirlHandle.isLit());
     }
 
     // The handles: the first reflection (Pre-delay) and the haze's far edge (Decay), on a dashed line across it.

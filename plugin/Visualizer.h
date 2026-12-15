@@ -9,7 +9,9 @@
 // Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Five handles: the Pre-delay edge
 // sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, the
 // tail's end sideways sets Decay, and a handle on each band's lower edge, LOWS and HIGHS, sideways stretches that band:
-// Low Decay and High Decay (hidden while the tail is held, by Freeze or an Infinite Decay, and while the Gate is on). With the Gate on the view fits the short gated tail, a red line where the gate closes
+// Low Decay and High Decay (hidden while the tail is held, by Freeze or an Infinite Decay, and while the Gate is on).
+// The tail's head builds up over a time that follows Character, and a knee on its top edge where the build-up ends sets
+// Character sideways: early for a hard, dense start, late for a soft swell. With the Gate on the view fits the short gated tail, a red line where the gate closes
 // after Gate Hold. Duck draws plugkit's Duck band along the top and bottom edges, deeper where the key plays.
 //
 // Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
@@ -22,7 +24,14 @@
 // Field: plugkit's stereo floor (FieldFloor), depth being time after your input. The early reflections land as pixel
 // clusters left and right, the tail as a haze of pixels that spreads as it widens and thins as it fades. Three moves,
 // delay1's: the first reflection nearer or farther sets Pre-delay, the haze's far edge sets Decay, and the arrows at the
-// floor's edges set Width.
+// floor's edges set Width. Character swirls the haze: its grains drift and smear more as it rises, with swirl arcs
+// round the cloud, and a handle on the arcs' right edge sideways sets Character, wider for more.
+//
+// Room and Field play the audio. Each input hit (a rise of the input's level over its recent level) flashes your sound
+// in Room, lights the reflection rays in the order they arrive, and sends an echo ring outward across the floor that
+// fades over the decay; in Field it starts a bright front at 0 ms that travels back through the time-depth at real time,
+// lighting the grains as their delay comes up. Both glow with the tail's level and fade as it dies (full while frozen).
+// No new work on the audio thread: hits come from the level feed the tick already reads.
 //
 // In every view Shimmer shows as sparks rising off the tail, Duck dims the haze while it pulls the tail down, and a
 // closed Gate dims it. Freeze tints the view ice blue and holds the tail flat, its caption at the bottom right; there is
@@ -64,8 +73,15 @@ public:
 
     // The level feed's latest reading, seconds after the one before, and the settings now: what the next paint draws.
     void update (const PluginProcessor::Levels& levels, double seconds);
-    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, or the span easing.
+    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, a hit still travelling, or the span
+    // easing.
     bool isMoving() const;
+    // The input hits still showing, each its age in seconds, newest last.
+    const std::vector<double>& hits() const { return hitAges; }
+    // How lit a moment seconds after your input is by the hits now: 1 as a hit's sound arrives there, fading after.
+    float litAt (double seconds) const;
+    // How bright your sound flashes in Room now, 0 to 1.
+    float sourceFlash() const;
 
     // The view (the processor's, which the switch shows).
     PluginProcessor::View view() const;
@@ -93,6 +109,15 @@ public:
     juce::Point<float> roomDecayPoint() const;
     juce::Point<float> ringCentre() const;
     juce::Point<float> widthArrow (bool right) const;
+    // Character's handles: Tail's onset knee on the tail's top edge, and Field's on the swirl's right edge. The knee's
+    // time after Pre-delay; Field's swirl's centre and its half-width at a Character (a share).
+    juce::Point<float> onsetPoint() const;
+    juce::Point<float> swirlPoint() const;
+    double kneeSecondsAt (double character) const;
+    juce::Point<float> swirlCentre() const;
+    float swirlHalfWidth (double character) const;
+    // "Character · 30%".
+    juce::String characterReadout() const;
     // Frequency: where the Low Cut and Tone handles stand on the post EQ's curve, and the Low Decay and High Decay
     // handles on the decay curve, in its own coordinates; and the frequencies the decay handles sit at.
     juce::Point<float> frequencyLowCutPoint() const;
@@ -161,6 +186,8 @@ private:
     // its build by the Space and, with the Gate on, its closing.
     double tailDb (double seconds, double rt60) const;
     double bloomSeconds() const;
+    // How long the tail's head takes to build up (a time constant): the Space's bloom, longer with Character.
+    double onsetSeconds (double character) const;
     // Where along the tail the Tone handle stands, in seconds after its start.
     double toneSeconds() const;
     // The tail's height at Tone's host value (normalised), from the centre line, at its loudest.
@@ -191,7 +218,7 @@ private:
     juce::Point<float> fieldPoint (double seconds, double pan) const;
 
     PluginProcessor& processor;
-    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width, &lowDecay, &highDecay, &lowCut;
+    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &character, &size, &distance, &width, &lowDecay, &highDecay, &lowCut;
     Settings settings;
     double bpm = plugkit::fallbackBpm;
 
@@ -199,6 +226,8 @@ private:
     plugkit::ui::LevelBallistics tailBallistics, keyBallistics;
     double tailLevelDb = plugkit::levelFloorDb, keyLevelDb = plugkit::levelFloorDb;
     double sparkPhase = 0.0;
+    std::vector<double> hitAges;
+    double inputFollowDb = plugkit::levelFloorDb, sinceHit = 1.0;
     plugkit::ui::FieldFloor floor;
     plugkit::ui::LoopFilterResponse post;
     plugkit::ui::DecayResponse decayCurve;
@@ -215,7 +244,8 @@ private:
     bool layingOut = false;
 
     Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle;
+        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle,
+        &swirlHandle;
 };
 
 } // namespace reverb1
