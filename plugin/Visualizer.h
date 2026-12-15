@@ -48,6 +48,8 @@
 // screen reader reads the handles as sliders.
 
 #include "PluginProcessor.h"
+#include "plugkit/ui/AnalyzerSettings.h"
+#include "plugkit/ui/AnalyzerSpectrum.h"
 #include "plugkit/ui/DecayResponse.h"
 #include "plugkit/ui/FieldFloor.h"
 #include "plugkit/ui/LoopFilterResponse.h"
@@ -125,6 +127,8 @@ public:
     static constexpr double lowDecayHz = 60.0, highDecayHz = 12000.0;
     // The post EQ's magnitude at hz (Low Cut's and Tone's one-poles), and the decay time there.
     double postMagnitude (double hz) const;
+    // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows.
+    const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const { return tap == AnalysisTap::input ? inputSpectrum : wetSpectrum; }
     double decaySecondsAt (double hz) const;
     // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
     // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
@@ -227,6 +231,13 @@ private:
     plugkit::ui::FieldFloor floor;
     plugkit::ui::LoopFilterResponse post;
     plugkit::ui::DecayResponse decayCurve;
+    // The Frequency view's Analyzer, as eq1's: the input's spectrum and the wet signal's, read from the processor's
+    // taps on every tick (drained while another view shows, analysed only while Frequency does).
+    plugkit::ui::AnalyzerSettings analyzer;
+    plugkit::ui::AnalyzerSpectrum inputSpectrum, wetSpectrum;
+    std::vector<float> tapSamples;
+    bool analyzerShown = false;
+    void updateAnalyzer (double seconds);
 
     double shownSpan = 5.0;            // the span drawn, easing to the one wanted
     std::optional<double> heldSpan;    // the span a drag started with, held until it ends

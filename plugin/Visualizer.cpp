@@ -1,5 +1,8 @@
 #include "Visualizer.h"
 
+#include "plugkit/ui/AssumedSampleRate.h"
+#include "plugkit/ui/display/AnalyzerLayer.h"
+
 #include "Controls.h"
 #include "Parameters.h"
 #include "plugkit/EarlyReflections.h"
@@ -333,6 +336,7 @@ void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)
     keyLevelDb = keyBallistics.update (levels.keyDb, seconds);
     if (! settings.freeze)
         sparkPhase = std::fmod (sparkPhase + seconds, 1000.0);
+    updateAnalyzer (seconds);
     // Hits: the input rising over its recent level. Frozen, the input doesn't reach the tail, so none start.
     for (auto& age : hitAges)
         age += seconds;
@@ -829,12 +833,45 @@ juce::Point<float> Visualizer::frequencyTonePoint() const { return frequencyArea
 juce::Point<float> Visualizer::frequencyLowDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (lowDecayHz); }
 juce::Point<float> Visualizer::frequencyHighDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (highDecayHz); }
 
+void Visualizer::updateAnalyzer (double seconds)
+{
+    const bool shown = view() == View::frequency;
+    const double sampleRate = plugkit::ui::sampleRateOrAssumed (processor);
+    if (const auto capacity = static_cast<std::size_t> (processor.analysisCapacity()); tapSamples.size() != capacity)
+        tapSamples = std::vector<float> (capacity);
+    const std::pair<AnalysisTap, plugkit::ui::AnalyzerSpectrum*> taps[] = { { AnalysisTap::input, &inputSpectrum },
+                                                                           { AnalysisTap::wet, &wetSpectrum } };
+    for (auto [tap, spectrum] : taps)
+    {
+        if (! spectrum->isPrepared() || ! juce::exactlyEqual (spectrum->getSampleRate(), sampleRate)
+            || spectrum->getResolution() != analyzer.resolution)
+            spectrum->prepare (sampleRate, analyzer.resolution);
+        // Always drained, so the taps hold only the newest samples when the view shows again; analysed only while it
+        // shows, starting afresh each time it does.
+        const int count = processor.readAnalysis (tap, tapSamples.data(), static_cast<int> (tapSamples.size()));
+        spectrum->push (tapSamples.data(), count);
+        if (shown && ! analyzerShown)
+            spectrum->forgetShown();
+        if (shown)
+            spectrum->update (seconds, analyzer.speed);
+    }
+    analyzerShown = shown;
+}
+
 void Visualizer::paintFrequency (juce::Graphics& g)
 {
     // The post EQ in the view's amber under the decay curve in the Lows' blue (band-01).
     const auto area = frequencyArea();
     juce::Graphics::ScopedSaveState state (g);
     g.setOrigin (area.getTopLeft().roundToInt());
+    // The Analyzer behind the curves, as eq1 draws it: the wet signal filled, the input a faint line, Peak Hold over
+    // the wet one.
+    const plugkit::ui::display::DisplayGeometry geometry { .width = juce::roundToInt (area.getWidth()),
+                                                           .height = juce::roundToInt (area.getHeight()),
+                                                           .lowestFrequency = plugkit::ui::LoopFilterResponse::lowestHz,
+                                                           .highestFrequency = plugkit::ui::LoopFilterResponse::highestHz };
+    plugkit::ui::display::paintAnalyzer (g, geometry, { .settings = analyzer, .preEq = inputSpectrum, .postEq = wetSpectrum,
+                                                        .held = analyzer.peakHold ? &wetSpectrum : nullptr });
     post.paint (g, staple::tokens::colour::curveMain);
     decayCurve.paint (g, staple::tokens::band[0]);
 }
