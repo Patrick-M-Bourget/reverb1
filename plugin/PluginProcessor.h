@@ -99,6 +99,12 @@ public:
     };
     // Takes the peaks, which this read resets. One reader thread (the editor's).
     Levels readLevels();
+
+    // The Engine's Analyzer taps (the input and the wet signal), for the Frequency view: from one reader thread, the
+    // message thread.
+    int readAnalysis (AnalysisTap tap, float* destination, int maxSamples) { return engine.readAnalysis (tap, destination, maxSamples); }
+    void skipAnalysis (AnalysisTap tap) { engine.skipAnalysis (tap); }
+    int analysisCapacity() const { return engine.analysisCapacity(); }
     // Auto Gain's correction now, in dB (Engine::autoGainDb). Any thread.
     double autoGainDb() const { return engine.autoGainDb(); }
     // Whether a Sidechain is connected: the host gives the Sidechain bus channels, and something other than silence

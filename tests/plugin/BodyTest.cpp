@@ -1127,3 +1127,19 @@ TEST_CASE ("Frequency shows the post EQ and the decay per Frequency: Low Cut and
     const auto saved = harness::savedXml (host.processor);
     CHECK (saved->toString().contains ("frequency"));
 }
+
+TEST_CASE ("Frequency shows what plays: the input's spectrum and the reverb's, from the moment the view opens")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    const auto& picture = body.visualizer();
+    body.viewSelector().pick (3);
+    host.settle (100);
+    playHits (host, 1.0);
+    // The hits are a 440 Hz tone: both spectra show it well above the floor, and far above 5 kHz.
+    const auto& input = picture.analyzerSpectrum (reverb1::AnalysisTap::input);
+    const auto& wet = picture.analyzerSpectrum (reverb1::AnalysisTap::wet);
+    CHECK (input.levelDb (440.0, 0.0) > -60.0);
+    CHECK (wet.levelDb (440.0, 0.0) > -60.0);
+    CHECK (input.levelDb (440.0, 0.0) > input.levelDb (5000.0, 0.0) + 20.0);
+}

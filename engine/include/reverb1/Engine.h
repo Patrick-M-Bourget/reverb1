@@ -44,6 +44,9 @@
 // The tail tap: readTailPeak() takes the wet signal's peak since the last read, before Width, Duck, the Gate and Mix,
 // for the editor's visualizer.
 //
+// The analysis taps, for the Frequency view's Analyzer: the input and the wet signal (both channels' mean, at the same
+// point as the tail tap), pushed into plugkit TapRings on the audio thread and read by one reader thread.
+//
 // Every stage reads before it writes or runs inside the tail, so the Engine adds no latency.
 
 #include "reverb1/Settings.h"
@@ -65,6 +68,7 @@
 #include "plugkit/ReverbTank.h"
 #include "plugkit/RunGrid.h"
 #include "plugkit/Smoother.h"
+#include "plugkit/TapRing.h"
 #include "plugkit/Transport.h"
 #include "plugkit/WetGate.h"
 
@@ -76,6 +80,13 @@ namespace reverb1
 
 using plugkit::AudioBlock;
 using plugkit::ConstAudioBlock;
+
+// The Analyzer's taps (Engine::readAnalysis): the input before the reverb, and the wet signal it gives back.
+enum class AnalysisTap
+{
+    input,
+    wet
+};
 
 class Engine
 {
@@ -128,6 +139,13 @@ public:
     // the tail at any Mix; this read resets it. The audio thread raises it once a piece; one reader thread (the
     // editor's) takes it. Lock-free, allocating nothing.
     float readTailPeak() { return tailPeak.exchange (0.0f, std::memory_order_relaxed); }
+
+    // The Analyzer's taps: copies up to maxSamples of the newest samples the tap holds (each the mean of its channels),
+    // oldest first, and returns how many. skipAnalysis drops what a tap holds, so the next read is current audio.
+    // analysisCapacity is the most one read returns. From one reader thread; lock-free, allocating nothing.
+    int readAnalysis (AnalysisTap tap, float* destination, int maxSamples) { return analysisTap (tap).pop (destination, maxSamples); }
+    void skipAnalysis (AnalysisTap tap) { analysisTap (tap).skip(); }
+    int analysisCapacity() const { return inputAnalysis.capacity(); }
 
     // Auto Gain's correction now, in dB: what the Output stage adds to Output Gain while Auto Gain is on (and Global
     // Bypass off). Any thread.
@@ -197,6 +215,10 @@ private:
     // output, both channels each.
     std::array<std::array<float, plugkit::runSamples>, maxChannels> keyCopy {}, wet {}, reflections {}, tail {};
     std::atomic<float> tailPeak { 0.0f };
+    // The Analyzer's taps, and a piece's wet signal as its channels' mean, pushed into its tap at the piece's end.
+    plugkit::TapRing<float, 1> inputAnalysis, wetAnalysis;
+    std::array<float, plugkit::runSamples> wetMean {};
+    plugkit::TapRing<float, 1>& analysisTap (AnalysisTap tap) { return tap == AnalysisTap::input ? inputAnalysis : wetAnalysis; }
     static_assert (std::atomic<float>::is_always_lock_free);
 };
 
