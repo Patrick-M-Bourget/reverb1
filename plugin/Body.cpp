@@ -34,7 +34,7 @@ juce::StringArray intervalNames()
     return names;
 }
 
-View viewAt (int index) { return index == 1 ? View::room : index == 2 ? View::field : View::tail; }
+View viewAt (int index) { return index == 1 ? View::room : index == 2 ? View::field : index == 3 ? View::frequency : View::tail; }
 
 namespace refined = staple::tokens::knob::refined;
 namespace stripTokens = staple::tokens::strip;
@@ -63,10 +63,10 @@ Body::Body (PluginProcessor& p)
 
     // The view selector in place of the visualizer's switch, which still holds the view.
     picture.viewSwitch().setVisible (false);
-    views.setChoices ({ "Tail", "Room", "Field" });
+    views.setChoices ({ "Tail", "Room", "Field", "Frequency" });
     views.setCurrent (static_cast<int> (processor.view()));
     views.onChange = [this] (int choice) { setView (viewAt (choice)); };
-    staple::setHelp (views, "What the display shows: the Tail, the Room, or the Field", "View");
+    staple::setHelp (views, "What the display shows: the Tail, the Room, the Field, or the decay and tone across Frequency", "View");
 
     // Every control in the refined look.
     preDelay.setLook (staple::Knob::Look::refined);
