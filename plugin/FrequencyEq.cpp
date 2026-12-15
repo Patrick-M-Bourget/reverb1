@@ -3,6 +3,7 @@
 #include "Parameters.h"
 
 #include "plugkit/ui/AssumedSampleRate.h"
+#include "plugkit/ui/staple/Help.h"
 #include "plugkit/ui/staple/Tokens.h"
 
 namespace reverb1
@@ -36,6 +37,9 @@ FrequencyEq::FrequencyEq (PluginProcessor& p)
 {
     bands.setFixed (lowCutSlot, lowCutBand());
     bands.setFixed (brightnessSlot, brightnessBand());
+    staple::setHelp (eqDisplay,
+                     "Double-click to add a Band and EQ the reverb; drag a Band to move it. Bands 1 and 6 are Low Cut and Brightness",
+                     "Post EQ");
     eqDisplay.onSelectionChanged = [this] (int slot) { bandPanel.show (slot); };
     bandPanel.onSelectBand = [this] (int slot) { eqDisplay.selectBand (slot); };
 }
