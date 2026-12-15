@@ -53,6 +53,11 @@ double decayShare (double seconds)
     const auto& range = parameterRanges::decaySeconds;
     return std::clamp (std::log (seconds / range.low) / std::log (range.high / range.low), 0.0, 1.0);
 }
+// Tail: how much longer the tail's head builds up at Character 100%, as a share of Decay; and the onset knee, in
+// time constants of the build-up (where it stands within about 1 dB of full).
+constexpr double onsetSwell = 0.05, kneeAt = 2.5;
+// Field: the swirl's half-width at Character 0% and 100%, as a share of the floor's half-width at its depth.
+constexpr float swirlLow = 0.4f, swirlHigh = 0.95f;
 // Tail: where along Decay the Tone handle stands, as a share of it.
 constexpr double toneAt = 0.3;
 // How far along its band each of the Low Decay and High Decay handles stands, and the highs' band's height (inside
@@ -113,6 +118,7 @@ Visualizer::Visualizer (PluginProcessor& p)
       preDelayNote (*p.parameterState().getParameter (ids::preDelayNoteId)),
       decay (*p.parameterState().getParameter (ids::decayId)),
       tone (*p.parameterState().getParameter (ids::toneId)),
+      character (*p.parameterState().getParameter (ids::characterId)),
       size (*p.parameterState().getParameter (ids::sizeId)),
       distance (*p.parameterState().getParameter (ids::distanceId)),
       width (*p.parameterState().getParameter (ids::widthId)),
@@ -237,7 +243,25 @@ Visualizer::Visualizer (PluginProcessor& p)
                                       const auto& seconds = parameterRanges::decaySeconds;
                                       return std::clamp (seconds.low * std::pow (seconds.high / seconds.low, share), static_cast<double> (range.start),
                                                          static_cast<double> (range.end) * 0.999);
-                                  }))
+                                  })),
+      // Character's: Tail's knee sideways along the time axis, Field's swirl edge sideways.
+      onsetHandle (addHandle (character, "Character", Handle::Axis::horizontal,
+                              [this] (double from, float pixels, bool fine) {
+                                  const auto range = character.getNormalisableRange();
+                                  const double pre = preDelaySeconds();
+                                  const float x = tailX (pre + kneeSecondsAt (from / parameters::percent)) + pixels * (fine ? 0.25f : 1.0f);
+                                  const double low = kneeSecondsAt (0.0), high = kneeSecondsAt (1.0);
+                                  const double share = (timeAtX (x) - pre - low) / std::max (1.0e-4, high - low);
+                                  return std::clamp (share * parameters::percent, static_cast<double> (range.start), static_cast<double> (range.end));
+                              })),
+      swirlHandle (addHandle (character, "Character", Handle::Axis::horizontal,
+                              [this] (double from, float pixels, bool fine) {
+                                  const auto range = character.getNormalisableRange();
+                                  const float low = swirlHalfWidth (0.0), high = swirlHalfWidth (1.0);
+                                  const float half = swirlHalfWidth (from / parameters::percent) + pixels * (fine ? 0.25f : 1.0f);
+                                  const double share = (half - low) / std::max (1.0f, high - low);
+                                  return std::clamp (share * parameters::percent, static_cast<double> (range.start), static_cast<double> (range.end));
+                              }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -246,9 +270,11 @@ Visualizer::Visualizer (PluginProcessor& p)
     // The left arrow is the right one's twin: one Width for a screen reader and for Tab.
     widthLeft.setAccessible (false);
     widthLeft.setWantsKeyboardFocus (false);
+    staple::setHelp (onsetHandle, "Drag left or right: an early knee starts hard and dense, a late one swells in", "Character");
+    staple::setHelp (swirlHandle, "Drag the cloud's edge left or right: wider swirls are denser and move more", "Character");
     staple::setHelp (roomDecayHandle, "Drag the outer ring left or right: the further it reaches, the longer the room rings", "Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle })
+                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay, &roomDecayHandle, &onsetHandle, &swirlHandle })
     {
         h->onValueChange = [this] {
             layOut();
@@ -415,11 +441,19 @@ double Visualizer::bloomSeconds() const
     return 0.02;
 }
 
+double Visualizer::onsetSeconds (double share) const
+{
+    // Character's low diffusion and its modulation smear the build-up: up to a twentieth of Decay longer.
+    return bloomSeconds() + std::clamp (share, 0.0, 1.0) * onsetSwell * std::min (shownDecay(), 8.0);
+}
+
+double Visualizer::kneeSecondsAt (double share) const { return kneeAt * onsetSeconds (share); }
+
 double Visualizer::tailDb (double seconds, double rt60) const
 {
     const bool held = settings.freeze || std::isinf (settings.decaySeconds);
     double db = held ? -3.0 : -60.0 * seconds / std::max (0.01, rt60);
-    db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / bloomSeconds())));
+    db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / onsetSeconds (settings.character))));
     if (const auto closes = gateClosesAt(); closes && ! settings.freeze)
         if (const double past = preDelaySeconds() + seconds - *closes; past > 0.0)
             db -= 60.0 * past / std::max (0.005, gateReleaseSeconds());
@@ -514,6 +548,8 @@ void Visualizer::placeHandles()
     distanceHandle.setVisible (room);
     // Freeze holds the tail: the rings stay, but no Decay to drag.
     roomDecayHandle.setVisible (room && ! settings.freeze);
+    onsetHandle.setVisible (tail);
+    swirlHandle.setVisible (field);
     const bool frequency = shown == View::frequency;
     // The Frequency view's curves are rebuilt only while it shows: other views move these settings often.
     if (frequency)
@@ -544,6 +580,8 @@ void Visualizer::placeHandles()
     sizeHandle.place (sizePoint());
     distanceHandle.place (listenerPoint());
     roomDecayHandle.place (roomDecayPoint());
+    onsetHandle.place (onsetPoint());
+    swirlHandle.place (swirlPoint());
     for (auto* arrow : { &widthLeft, &widthRight })
     {
         const bool right = arrow == &widthRight;
@@ -666,6 +704,36 @@ void Visualizer::paintEchoRings (juce::Graphics& g)
     g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
     g.drawText (leftArrow, juce::Rectangle<float> (handle.x - 30.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
     g.drawText (rightArrow, juce::Rectangle<float> (handle.x + 14.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+}
+
+juce::Point<float> Visualizer::onsetPoint() const
+{
+    const double at = kneeSecondsAt (settings.character);
+    const float level = static_cast<float> (share60 (tailDb (at, shownDecay() * settings.lowDecay)));
+    const double norm = tone.getNormalisableRange().convertTo0to1 (static_cast<float> (tone.convertFrom0to1 (tone.getValue())));
+    return { tailX (preDelaySeconds() + at), plotArea().getCentreY() - tailHeight (norm) * level };
+}
+
+juce::Point<float> Visualizer::swirlCentre() const
+{
+    // A third of the way into the haze, lifted into its mound.
+    const double t = preDelaySeconds() + shownDecay() * 0.3;
+    const auto scale = static_cast<float> (plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t)));
+    return fieldPoint (t, 0.0).translated (0.0f, -40.0f * scale);
+}
+
+float Visualizer::swirlHalfWidth (double share) const
+{
+    const double t = preDelaySeconds() + shownDecay() * 0.3;
+    const float floorHalf = std::max (40.0f, fieldPoint (t, 1.0).x - fieldPoint (t, 0.0).x);
+    return floorHalf * (swirlLow + (swirlHigh - swirlLow) * static_cast<float> (std::clamp (share, 0.0, 1.0)));
+}
+
+juce::Point<float> Visualizer::swirlPoint() const { return swirlCentre().translated (swirlHalfWidth (settings.character), 0.0f); }
+
+juce::String Visualizer::characterReadout() const
+{
+    return "Character" + middleDot + readoutText (ids::characterId, settings.character * parameters::percent);
 }
 
 juce::Point<float> Visualizer::widthArrow (bool right) const { return floor.widthArrow (right); }
@@ -975,6 +1043,34 @@ void Visualizer::paintTail (juce::Graphics& g)
     }
 
     paintSparks (g, juce::Rectangle<float> (start, plot.getY() + 20.0f, std::max (1.0f, lowsEnd - start) * 0.6f, centreY - plot.getY() - 30.0f), 1.0f);
+
+    // Character: the onset knee on the tail's top edge, a thin line down to the centre line, arrows either side.
+    if (onsetHandle.isVisible())
+    {
+        const auto knee = onsetPoint();
+        // The build-up traced along the tail's top edge, from its start to the knee.
+        {
+            juce::Path rise;
+            const double lows = decaySeconds * settings.lowDecay;
+            for (float x = start; x <= knee.x; x += 1.0f)
+            {
+                const auto y = centreY - height * static_cast<float> (share60 (tailDb (timeAtX (x) - pre, lows)));
+                if (x == start)
+                    rise.startNewSubPath (x, centreY);
+                rise.lineTo (x, y);
+            }
+            g.setColour (tint.interpolatedWith (colour::text1, 0.4f).withAlpha (0.9f));
+            g.strokePath (rise, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (tint.withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (knee.x - 0.5f, knee.y + handleRadius, 1.0f, std::max (0.0f, centreY - knee.y - handleRadius)));
+        g.setColour (tint);
+        g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+        g.drawText (leftArrow, juce::Rectangle<float> (knee.x - 30.0f, knee.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        g.drawText (rightArrow, juce::Rectangle<float> (knee.x + 14.0f, knee.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        paintHandle (g, onsetHandle);
+        paintPill (g, knee, characterReadout(), onsetHandle.isLit());
+    }
 
     // The Gate: a red line where it closes, Gate Hold after the key falls, with its readout.
     std::optional<float> gateX;
@@ -1309,6 +1405,7 @@ void Visualizer::paintField (juce::Graphics& g)
         g.fillEllipse (juce::Rectangle<float> (cell, cell).withCentre (at));
     };
     const auto heldColour = settings.freeze ? colour::freeze : colour::curveMain;
+    const double swirlAmount = std::clamp (settings.character, 0.0, 1.0);
 
     // The tail's haze, farthest first: pixels spread wider as the tail widens and fewer as it fades, lifted into a mound.
     {
@@ -1325,12 +1422,15 @@ void Visualizer::paintField (juce::Graphics& g)
             if (scatter (i, 42) > std::pow (level, 0.6))
                 continue;
             const double grown = std::min (1.0, (t - pre) / std::max (0.05, decaySeconds * 0.3));
-            const double pan = (scatter (i, 43) * 2.0 - 1.0) * settings.width * (0.3 + 0.7 * grown);
+            // Character swirls the grains: each drifts on its own slow orbit, wider the more Character.
+            const double orbit = sparkPhase * (0.25 + 0.5 * scatter (i, 47)) + 6.283 * scatter (i, 48);
+            const double pan = (scatter (i, 43) * 2.0 - 1.0) * settings.width * (0.3 + 0.7 * grown) + swirlAmount * 0.14 * std::sin (orbit);
             const double scale = plugkit::ui::FieldFloor::scaleOf (floor.depthOf (t));
             if (scale < plugkit::ui::FieldFloor::faintestScale)
                 continue;
             const auto onFloor = fieldPoint (t, pan);
-            const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level);
+            const float lift = scatter (i, 44) * 120.0f * static_cast<float> (scale) * static_cast<float> (0.4 + 0.6 * level)
+                               + static_cast<float> (swirlAmount * 14.0 * scale * std::cos (orbit));
             const float cell = std::max (1.2f, 4.6f * static_cast<float> (scale) * (0.45f + 0.55f * scatter (i, 45)));
             const auto c = (scatter (i, 46) < 0.25f ? heldColour.interpolatedWith (colour::text1, 0.5f) : heldColour)
                                .withAlpha (static_cast<float> ((0.25 + 0.6 * level) * (0.4 + 0.6 * ringing)) * dim);
@@ -1372,6 +1472,43 @@ void Visualizer::paintField (juce::Graphics& g)
     {
         const auto far = fieldPoint (pre + decaySeconds, 0.0);
         paintSparks (g, juce::Rectangle<float> (far.x - 160.0f, far.y - 120.0f, 320.0f, 140.0f), 1.0f);
+    }
+
+    // Character: swirl arcs round the cloud, turning slowly (faster with more), and the handle on their right edge.
+    {
+        const auto centre = swirlCentre();
+        const float half = swirlHalfWidth (settings.character), tall = half * 0.32f;
+        const auto turn = static_cast<float> (std::fmod (sparkPhase * (0.04 + 0.16 * swirlAmount), 1.0)) * juce::MathConstants<float>::twoPi;
+        g.setColour (tint.withAlpha (static_cast<float> (0.25 + 0.35 * swirlAmount)));
+        for (int k = 0; k < 3; ++k)
+        {
+            const float from = turn + static_cast<float> (k) * juce::MathConstants<float>::twoPi / 3.0f, span = 1.5f;
+            juce::Path arc;
+            arc.addCentredArc (centre.x, centre.y, half, tall, 0.0f, from, from + span, true);
+            g.strokePath (arc, juce::PathStrokeType (1.2f));
+            // An arrowhead at the arc's end, along its turn.
+            const auto tip = arc.getCurrentPosition();
+            juce::Point<float> before;
+            {
+                juce::Path back;
+                back.addCentredArc (centre.x, centre.y, half, tall, 0.0f, from, from + span - 0.12f, true);
+                before = back.getCurrentPosition();
+            }
+            const auto along = (tip - before) / std::max (0.001f, tip.getDistanceFrom (before));
+            const juce::Point<float> across { -along.y, along.x };
+            juce::Path head;
+            head.startNewSubPath (tip - along * 6.0f + across * 3.5f);
+            head.lineTo (tip);
+            head.lineTo (tip - along * 6.0f - across * 3.5f);
+            g.strokePath (head, juce::PathStrokeType (1.2f));
+        }
+        const auto handle = swirlPoint();
+        g.setColour (tint);
+        g.setFont (staple::font (size::fs4, staple::Weight::semiBold));
+        g.drawText (leftArrow, juce::Rectangle<float> (handle.x - 30.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        g.drawText (rightArrow, juce::Rectangle<float> (handle.x + 14.0f, handle.y - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        paintHandle (g, swirlHandle);
+        paintPill (g, handle, characterReadout(), swirlHandle.isLit());
     }
 
     // The handles: the first reflection (Pre-delay) and the haze's far edge (Decay), on a dashed line across it.
