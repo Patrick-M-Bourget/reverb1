@@ -116,7 +116,8 @@ public:
     {
         tail,
         room,
-        field
+        field,
+        frequency
     };
     // The view the editor shows. Held here so it stays while the editor closes and opens again, and saved with the
     // session: in no Preset or A/B side, and no undo step. A restored session sets it, from any thread; the editor follows
