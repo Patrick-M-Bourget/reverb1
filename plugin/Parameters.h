@@ -62,6 +62,11 @@ inline constexpr double percent = 100.0;
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
+// The Spaces' names in their order, the stops on Space; and Space's text, "Hall" at a stop and "Hall 40% Plate"
+// between, and back.
+juce::StringArray spaceNames();
+juce::String spaceText (float value);
+float spaceFromText (const juce::String& text);
 // The Note Value choices in their order, each as plugkit's ValueText writes it ("1/16 dotted").
 juce::StringArray noteValueNames();
 // The text a Shimmer Pitch interval reads as, "+12 st"; the choices in their order.
