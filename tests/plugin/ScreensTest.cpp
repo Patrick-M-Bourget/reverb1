@@ -105,6 +105,16 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
         playHits (host, 1.2);
         shot (host, name);
     }
+    // Frequency with a Bell added in Band 2, +4 dB at 2.5 kHz, selected: its card floats over the display.
+    {
+        auto& eq = body.visualizer().eq();
+        body.setView (reverb1::PluginProcessor::View::frequency);
+        if (const auto slot = eq.editing().add (2500.0, 4.0))
+            eq.display().selectBand (*slot);
+        playHits (host, 1.2);
+        shot (host, "frequency-band");
+        eq.display().selectBand (0);
+    }
 
     auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
     body.setView (reverb1::PluginProcessor::View::tail);

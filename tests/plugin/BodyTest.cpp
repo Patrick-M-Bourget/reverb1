@@ -1224,44 +1224,68 @@ TEST_CASE ("The editor's snapshots: Tail, a Plate in Tail, Room on a Hall and a 
 }
 
 
-TEST_CASE ("Frequency shows the post EQ and the decay per Frequency: Low Cut and Tone slide along it, Low Decay and High Decay lift the shelves")
+TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fixed Bands, Bands 2 to 5 added, the decay shelves lifted")
 {
     Editor host;
     auto& body = bodyOf (host);
     auto& picture = body.visualizer();
+    auto& eq = picture.eq();
+    auto& display = eq.display();
     body.viewSelector().pick (3);
     host.settle (200);
     CHECK (host.processor.view() == reverb1::PluginProcessor::View::frequency);
     CHECK (body.viewSelector().currentName() == "Frequency");
+    CHECK (display.isVisible());
+    CHECK (picture.plotArea().getY() <= static_cast<float> (display.getY()) + 1.0f);
 
-    // Its handles sit on their curves inside the picture, and the other views' are hidden.
-    for (const auto at : { picture.frequencyLowCutPoint(), picture.frequencyTonePoint(), picture.frequencyLowDecayPoint(),
-                           picture.frequencyHighDecayPoint() })
-    {
-        CHECK (picture.plotArea().expanded (1.0f).contains (at));
-        CHECK (picture.hitTest (juce::roundToInt (at.x), juce::roundToInt (at.y)));
-    }
-    // The decay curve's shelves: the lows longer than the highs at the defaults.
-    CHECK (picture.decaySecondsAt (reverb1::Visualizer::lowDecayHz) > picture.decaySecondsAt (reverb1::Visualizer::highDecayHz));
+    // Bands 1 and 6 are Low Cut and Tone, always in use, fixed; Bands 2 to 5 start out of use.
+    auto& editing = eq.editing();
+    CHECK (editing.band (1).eq.inUse);
+    CHECK (editing.band (1).eq.shape == plugkit::Shape::LowCut);
+    CHECK_THAT (static_cast<double> (editing.band (1).eq.frequency), Catch::Matchers::WithinRel (static_cast<double> (host.value (ids::lowCutId)), 1.0e-4));
+    CHECK (editing.band (6).eq.inUse);
+    CHECK (editing.band (6).eq.shape == plugkit::Shape::HighCut);
+    CHECK_THAT (static_cast<double> (editing.band (6).eq.frequency), Catch::Matchers::WithinRel (static_cast<double> (host.value (ids::toneId)), 1.0e-4));
+    CHECK_FALSE (editing.canDelete (1));
+    CHECK_FALSE (editing.canDelete (6));
+    for (int slot = 2; slot <= 5; ++slot)
+        CHECK_FALSE (editing.band (slot).eq.inUse);
 
+    // Moving Band 6 moves Brightness (Tone's ID), one undo step; Band 1 moves Low Cut. Neither has a Gain to change.
     auto& history = host.processor.session().editHistory();
-    // Tone to the right: brighter, one undo step.
     {
         const double before = host.value (ids::toneId);
         const int steps = history.undoSteps();
-        const auto at = picture.frequencyTonePoint();
-        drag (picture, at, at.translated (40.0f, 0.0f));
-        CHECK (host.value (ids::toneId) > before);
+        editing.beginDrag ({ 6 });
+        editing.dragBy (0.5, 6.0);
+        editing.endDrag();
+        CHECK_THAT (host.value (ids::toneId), Catch::Matchers::WithinRel (before * 0.5, 0.01));
         CHECK (history.undoSteps() == steps + 1);
     }
-    // Low Cut to the left: lower.
     {
         const double before = host.value (ids::lowCutId);
-        const auto at = picture.frequencyLowCutPoint();
-        drag (picture, at, at.translated (-30.0f, 0.0f));
-        CHECK (host.value (ids::lowCutId) < before);
+        editing.beginDrag ({ 1 });
+        editing.dragBy (2.0, 0.0);
+        editing.endDrag();
+        CHECK_THAT (host.value (ids::lowCutId), Catch::Matchers::WithinRel (before * 2.0, 0.01));
     }
+
+    // A double-click on the display adds a Bell in Band 2, which the Engine then runs, and the card shows it.
+    {
+        const auto at = juce::Point<float> (display.getWidth() * 0.5f, display.getHeight() * 0.3f);
+        display.mouseDoubleClick (harness::mouseEvent (display, at));
+        host.settle (100);
+        CHECK (host.value (ids::postBandId (2, "in_use")) > 0.5);
+        CHECK (host.processor.heldSettings().postBands[0].inUse);
+        CHECK (host.processor.heldSettings().postBands[0].gain > 0.0);
+        CHECK (eq.panel().isVisible());
+        CHECK (eq.panel().shownSlot() == 2);
+    }
+
     // Low Decay up: longer lows; High Decay down: shorter highs.
+    CHECK (picture.decaySecondsAt (reverb1::Visualizer::lowDecayHz) > picture.decaySecondsAt (reverb1::Visualizer::highDecayHz));
+    for (const auto at : { picture.frequencyLowDecayPoint(), picture.frequencyHighDecayPoint() })
+        CHECK (picture.hitTest (juce::roundToInt (at.x), juce::roundToInt (at.y)));
     {
         host.settle (100);
         const double before = host.value (ids::lowDecayId);
@@ -1277,7 +1301,15 @@ TEST_CASE ("Frequency shows the post EQ and the decay per Frequency: Low Cut and
         CHECK (host.value (ids::highDecayId) < before);
     }
 
+    // Another view hides the EQ and its card.
+    body.viewSelector().pick (0);
+    host.settle (50);
+    CHECK_FALSE (display.isVisible());
+    CHECK_FALSE (eq.panel().isVisible());
+
     // The view is saved with the session and comes back.
+    body.viewSelector().pick (3);
+    host.settle (50);
     const auto saved = harness::savedXml (host.processor);
     CHECK (saved->toString().contains ("frequency"));
 }
