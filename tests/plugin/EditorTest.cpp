@@ -105,3 +105,10 @@ TEST_CASE ("Cmd-B toggles Global Bypass, as one undo step")
     CHECK (editor.keyPressed (juce::KeyPress ('b', juce::ModifierKeys::commandModifier, 0)));
     CHECK (host.value (reverb1::parameters::globalBypassId) == 0.0f);
 }
+
+TEST_CASE ("Every control says what it does in the help strip, hidden panels' too")
+{
+    Editor host;
+    INFO (staple::describeControlsWithoutHelp (*host.editor, true));
+    CHECK (staple::controlsWithoutHelp (*host.editor, true).empty());
+}
