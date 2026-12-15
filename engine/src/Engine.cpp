@@ -99,7 +99,7 @@ int Engine::latencySamplesFor (const Settings&, double) { return 0; }
 
 double Engine::lateLevelFor (const Settings& settings)
 {
-    const auto v = voicing (settings.space);
+    const auto v = voicing (settings.space, settings.spaceMorph);
     // The tank's lines' mean length, spread geometrically between the Space's shortest and longest, at Size.
     double meanSeconds = 0.0;
     for (int i = 0; i < plugkit::reverbTankLines; ++i)
@@ -127,20 +127,22 @@ double Engine::tailDelayTarget() const
 
 void Engine::apply (bool snap)
 {
-    const auto v = voicing (current.space);
+    const auto v = voicing (current.space, current.spaceMorph);
     const bool infinite = isInfinite (current);
     const double size = std::clamp (current.size, parameterRanges::size.low, parameterRanges::size.high);
 
     // The Space and Size: the tank works its lines' lengths out again only when either changes.
-    if (snap || current.space != shapedSpace || size != shapedSize)
+    if (snap || current.space != shapedSpace || current.spaceMorph != shapedMorph || size != shapedSize)
     {
         tank.setLengths (v.shortestLineSeconds, v.longestLineSeconds);
         tank.setSize (size);
         shapedSpace = current.space;
+        shapedMorph = current.spaceMorph;
         shapedSize = size;
     }
     diffuser.setSize (v.diffuserScale * size);
     early.setPattern (v.reflections);
+    early.setBlend (v.blendToward, v.blendWeight);
     early.setSize (size);
 
     tank.setDecay (infinite ? parameterRanges::decaySeconds.high

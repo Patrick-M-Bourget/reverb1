@@ -57,6 +57,25 @@ SpaceVoicing voicing (Space space)
     return voicing (Space::hall);
 }
 
+SpaceVoicing voicing (Space space, double morph)
+{
+    const double t = std::clamp (morph, 0.0, 1.0);
+    auto v = voicing (space);
+    if (t <= 0.0 || space == Space::plate)
+        return v;
+    const auto next = voicing (static_cast<Space> (static_cast<int> (space) + 1));
+    const auto even = [t] (double a, double b) { return a + t * (b - a); };
+    const auto heard = [t] (double a, double b) { return a * std::pow (b / a, t); };
+    v.shortestLineSeconds = heard (v.shortestLineSeconds, next.shortestLineSeconds);
+    v.longestLineSeconds = heard (v.longestLineSeconds, next.longestLineSeconds);
+    v.diffuserScale = heard (v.diffuserScale, next.diffuserScale);
+    v.modulationScale = even (v.modulationScale, next.modulationScale);
+    v.modulationHz = even (v.modulationHz, next.modulationHz);
+    v.blendToward = next.reflections;
+    v.blendWeight = t;
+    return v;
+}
+
 DistanceVoicing distanceVoicing (double distance)
 {
     const double d = std::clamp (distance, 0.0, 1.0);
