@@ -224,7 +224,7 @@ Visualizer::Visualizer (PluginProcessor& p)
     widthLeft.setAccessible (false);
     widthLeft.setWantsKeyboardFocus (false);
     // What the view switch and each handle say in the help strip.
-    staple::setHelp (viewSwitch(), "Tail shows the reverb dying away, Room its size and distance, Field its stereo spread.", "View");
+    staple::setHelp (viewSwitch(), "What the display shows: the Tail, the Room, the Field, or the decay and tone across Frequency", "View");
     staple::setHelp (decayHandle, "Drag right for a longer tail; left for a shorter one.", "Decay");
     staple::setHelp (toneHandle, "Drag down to darken the tail; its highs die sooner too.", "Brightness");
     staple::setHelp (preDelayHandle, "Drag right to start the reverb later after the sound.", "Pre-delay");
@@ -232,6 +232,11 @@ Visualizer::Visualizer (PluginProcessor& p)
     staple::setHelp (distanceHandle, "Drag down to move the space farther away: fewer early reflections, more tail.", "Distance");
     for (auto* h : { &widthLeft, &widthRight })
         staple::setHelp (*h, "Drag outward to spread the reverb wider; inward narrows it.", "Width");
+    // The Frequency view's handles.
+    staple::setHelp (frequencyLowCut, "Drag left or right: cuts the lows below this Frequency", "Low Cut");
+    staple::setHelp (frequencyTone, "Drag left or right: darkens the highs above this Frequency", "Brightness");
+    staple::setHelp (frequencyLowDecay, "Drag up or down: how long the lows ring", "Low Decay");
+    staple::setHelp (frequencyHighDecay, "Drag up or down: how long the highs ring", "High Decay");
     staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
     staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
