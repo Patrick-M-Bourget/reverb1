@@ -65,7 +65,7 @@ TEST_CASE ("The Output readout opens eq1's output popover, over the Output secti
     CHECK_FALSE (popover.hasMeterToggle());
     output.onClick();
     REQUIRE (popover.isOpen());
-    for (const auto* title : { "Output Gain", "Output Pan" })
+    for (const auto* title : { "Output Gain", "Output Pan", "Input Gain", "Input Pan" })
     {
         CAPTURE (title);
         CHECK (harness::findChild<juce::Component> (popover, [title] (juce::Component& c) { return c.getTitle() == title; }) != nullptr);
