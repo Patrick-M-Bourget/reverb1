@@ -5,6 +5,8 @@
 #include "PluginEditor.h"
 #include "TemporaryProcessor.h"
 #include "plugkit/test/EditorHarness.h"
+#include "plugkit/ui/HelpStrip.h"
+#include "plugkit/ui/staple/Help.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -261,5 +263,23 @@ TEST_CASE ("Screens for review: Character's handles, Tail's onset knee and Field
             playHits (host, 1.2);
             shot (host, juce::String (name) + "-character-" + juce::String (juce::roundToInt (percent)));
         }
+}
+
+TEST_CASE ("Snapshots: the help strip under the pointer on the controls that gained a line", "[.screens]")
+{
+    Editor host;
+    host.settleAnimations();
+    auto* strip = harness::findChild<plugkit::ui::HelpStrip> (*host.editor);
+    REQUIRE (strip != nullptr);
+    for (const auto* title : { "View", "Decay", "Pre-delay", "Size", "Distance", "Low Decay" })
+    {
+        // The control whose own line has that title, as the pointer over it shows.
+        auto* control = harness::findChild<juce::Component> (*host.editor, [title] (juce::Component& c) {
+            return staple::helpTextOf (c).isNotEmpty() && staple::helpAt (&c).title == title;
+        });
+        REQUIRE (control != nullptr);
+        strip->showHelpOf (control);
+        host.settle();
+        harness::writeSnapshot (*host.editor, juce::String ("help-") + juce::String (title).toLowerCase().replace (" ", "-"), {}, 2.0f);
     }
 }
