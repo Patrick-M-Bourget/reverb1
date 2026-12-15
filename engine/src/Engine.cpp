@@ -60,6 +60,7 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
     for (auto* smoother : { &lowCutOctaves, &lateLevel, &tankInput, &width })
         smoother->configure (timeConstant, 1.0e-6);
     tankInput.reset (1.0);
+    postEq.prepare (sampleRate, maxChannels);
     tankEnergy = 0.0;
     tankEnergyCoefficient = 1.0 - std::exp (-plugkit::runSamples / (tankEnergySeconds * sampleRate));
     // Pieces of at most a run, so the Dry path never holds more.
@@ -177,6 +178,8 @@ void Engine::apply (bool snap)
     };
     glideTo (lateLevel, lateLevelFor (current) * (0.5 + 0.5 * std::clamp (current.distance, 0.0, 1.0)));
     glideTo (width, current.width);
+    for (std::size_t band = 0; band < current.postBands.size(); ++band)
+        postEq.setSettings (band, current.postBands[band], snap);
     applyOutput (snap);
     // The ceiling only holds while the tank loses nothing and the input goes in.
     if (! infinite || current.freeze)
@@ -319,13 +322,7 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
         keyPointers[static_cast<std::size_t> (ch)] = copy.data();
     }
     const ConstAudioBlock input { keyPointers.data(), main.numChannels, n };
-    inputAnalysis.push (n, [&] (int i) {
-        float sum = 0.0f;
-        for (int ch = 0; ch < main.numChannels; ++ch)
-            sum += keyPointers[static_cast<std::size_t> (ch)][i];
-        const float mean = sum / static_cast<float> (main.numChannels);
-        return std::isfinite (mean) ? mean : 0.0f;
-    });
+    inputAnalysis.push (input);
     const auto source = current.keySource == KeySource::sidechain ? plugkit::dynamics::KeySource::Sidechain
                                                                    : plugkit::dynamics::KeySource::Input;
     const ConstAudioBlock* key = plugkit::dynamics::keyBlock (source, input, sidechain);
@@ -385,23 +382,30 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
                       right = frame[1];
                   });
 
-    // Early and late, by Distance, then Width.
+    // Early and late, by Distance, through the post EQ, then Width.
     double energy = 0.0;
-    float piecePeak = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const auto s = static_cast<std::size_t> (i);
         const double level = lateLevel.next();
-        std::array<double, maxChannels> sides {};
         for (std::size_t c = 0; c < maxChannels; ++c)
         {
             const double late = static_cast<double> (tail[c][s]);
             energy += late * late;
-            sides[c] = level * late + static_cast<double> (reflections[c][s]);
-            piecePeak = std::max (piecePeak, static_cast<float> (std::abs (sides[c])));
+            post[c][s] = static_cast<float> (level * late + static_cast<double> (reflections[c][s]));
         }
-        const auto mean = static_cast<float> (0.5 * (sides[0] + sides[1]));
-        wetMean[s] = std::isfinite (mean) ? mean : 0.0f;
+    }
+    std::array<float*, maxChannels> postPointers { post[0].data(), post[1].data() };
+    postEq.process (postPointers.data(), maxChannels, n);
+    wetAnalysis.push (ConstAudioBlock { postPointers.data(), maxChannels, n });
+
+    float piecePeak = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto s = static_cast<std::size_t> (i);
+        std::array<double, maxChannels> sides { static_cast<double> (post[0][s]), static_cast<double> (post[1][s]) };
+        for (const double side : sides)
+            piecePeak = std::max (piecePeak, static_cast<float> (std::abs (side)));
         const double wide = width.next();
         if (wide != 1.0)
         {
@@ -415,7 +419,6 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
             for (int ch = 0; ch < channels; ++ch)
                 main.channels[ch][i] = static_cast<float> (sides[static_cast<std::size_t> (ch)]);
     }
-    wetAnalysis.push (wetMean.data(), n);
     tankEnergy += tankEnergyCoefficient * (energy / (maxChannels * n) - tankEnergy);
 
     // Duck and the Gate on the wet signal, one gain on both channels.

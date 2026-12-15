@@ -9,6 +9,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <array>
 #include <atomic>
 
 namespace reverb1::parameters
@@ -40,6 +41,10 @@ inline constexpr const char* duckGateBypassId = "duck_gate_bypass";
 inline constexpr const char* gateAutoId = "gate_auto";
 inline constexpr const char* gateHoldSyncId = "gate_hold_sync";
 inline constexpr const char* gateHoldNoteId = "gate_hold_note";
+// The post EQ's Bands 2 to 5 (Band 1 is Low Cut, Band 6 Tone, as Brightness): eq1's IDs, "band3_gain", each Band's
+// fields named as plugkit's BandParameters names them (in_use, bypass, shape, frequency, gain, q, slope).
+inline constexpr int firstPostBand = 2, lastPostBand = 5;
+juce::String postBandId (int slot, const char* field);
 // Input, plugkit's InputStage, shown in the Output popover (OutputPopoverOptions::input).
 inline constexpr const char* inputGainId = "input_gain";
 inline constexpr const char* inputPanId = "input_pan";
@@ -112,6 +117,12 @@ private:
     std::atomic<float>* gateAuto;
     std::atomic<float>* gateHoldSync;
     std::atomic<float>* gateHoldNote;
+    // Each post EQ Band's fields, Band 2 first.
+    struct PostBand
+    {
+        std::atomic<float>*inUse, *bypass, *shape, *frequency, *gain, *q, *slope;
+    };
+    std::array<PostBand, 4> postBands {};
     std::atomic<float>* inputGain;
     std::atomic<float>* inputPan;
     plugkit::ui::OutputParameterReader output;

@@ -34,13 +34,17 @@ TEST_CASE ("The host parameters are the spec's, under IDs that never change")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
-    const std::set<juce::String> expected { "space",      "decay",      "pre_delay",     "pre_delay_sync", "pre_delay_note",
+    std::set<juce::String> expected { "space",      "decay",      "pre_delay",     "pre_delay_sync", "pre_delay_note",
                                             "mix",        "tone",       "distance",      "shimmer",        "duck",
                                             "gate",       "gate_threshold", "size",           "low_cut",
                                             "low_decay",  "high_decay", "character",     "width",
                                             "shimmer_pitch", "gate_hold", "gate_release", "key_source", "duck_gate_bypass", "gate_auto",
                                             "gate_hold_sync", "gate_hold_note", "input_gain", "input_pan", "output_gain",
                                             "auto_gain",  "output_pan", "pan_mode",      "phase_invert",   "global_bypass" };
+    // The post EQ's Bands 2 to 5 (Band 1 is Low Cut and Band 6 Brightness, under their own IDs).
+    for (int slot = 2; slot <= 5; ++slot)
+        for (const auto* field : { "in_use", "bypass", "shape", "frequency", "gain", "q", "slope" })
+            expected.insert ("band" + juce::String (slot) + "_" + field);
     std::set<juce::String> ids;
     for (auto* p : processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))

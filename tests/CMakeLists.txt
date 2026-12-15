@@ -12,6 +12,7 @@ include(Catch)
 add_executable(reverb1_engine_tests
     engine/DuckGateTest.cpp
     engine/AnalysisTest.cpp
+    engine/PostEqTest.cpp
     engine/InputTest.cpp
     engine/NonFiniteInputTest.cpp
     engine/OutputGainTest.cpp

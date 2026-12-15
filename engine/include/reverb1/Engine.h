@@ -24,6 +24,8 @@
 //   tank plays bit for bit as with no stage.
 // - Early and late: Distance balances them, the early reflections at (1 - Distance) / 2 and the tail at
 //   (1 + Distance) / 2. At Distance 0 the onset, the high cut and the added Diffusion are nothing.
+// - Post EQ: up to four of eq1's Bands (plugkit's BandEq), the Frequency view's Bands 2 to 5, on the wet signal. Out
+//   of use, as by default, they pass it bit for bit.
 // - Width: mid/side on the wet signal (plugkit's Placement), Side scaled by Width.
 // - Duck and the Gate: plugkit's Ducker and wet Gate (with Auto Gate, plugkit's, by default) on the wet signal, after the tank so the tail can't hold them
 //   open, keyed by Key Source: the dry input, or the Sidechain (with none connected Duck doesn't duck and the Gate
@@ -52,6 +54,7 @@
 #include "reverb1/Settings.h"
 
 #include "plugkit/AudioBlock.h"
+#include "plugkit/BandEq.h"
 #include "plugkit/DelayLine.h"
 #include "plugkit/DelayTime.h"
 #include "plugkit/Diffuser.h"
@@ -198,6 +201,7 @@ private:
     plugkit::Smoother tankInput;     // the share of the input let into the tank: below 1 only at Infinite's ceiling
     double tankEnergy = 0.0;         // the tank's output, mean square over both channels, averaged a run at a time
     double tankEnergyCoefficient = 0.0;
+    plugkit::BandEq<4> postEq;
     plugkit::Smoother width;
     plugkit::DryWet dryWet;
     plugkit::InputStage inputStage;
@@ -212,13 +216,12 @@ private:
     double shapedSize = 0.0;
 
     // A piece's buffers: the dry input kept as the Input key, the wet signal, the early reflections and the tank's
-    // output, both channels each.
-    std::array<std::array<float, plugkit::runSamples>, maxChannels> keyCopy {}, wet {}, reflections {}, tail {};
+    // output, both channels each, and the early and late sum through the post EQ.
+    std::array<std::array<float, plugkit::runSamples>, maxChannels> keyCopy {}, wet {}, reflections {}, tail {}, post {};
     std::atomic<float> tailPeak { 0.0f };
-    // The Analyzer's taps, and a piece's wet signal as its channels' mean, pushed into its tap at the piece's end.
-    plugkit::TapRing<float, 1> inputAnalysis, wetAnalysis;
-    std::array<float, plugkit::runSamples> wetMean {};
-    plugkit::TapRing<float, 1>& analysisTap (AnalysisTap tap) { return tap == AnalysisTap::input ? inputAnalysis : wetAnalysis; }
+    // The Analyzer's taps, each its point's channels' mean: the input, and the wet signal after the post EQ.
+    plugkit::MeanTap inputAnalysis, wetAnalysis;
+    plugkit::MeanTap& analysisTap (AnalysisTap tap) { return tap == AnalysisTap::input ? inputAnalysis : wetAnalysis; }
     static_assert (std::atomic<float>::is_always_lock_free);
 };
 
