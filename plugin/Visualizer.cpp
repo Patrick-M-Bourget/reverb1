@@ -487,6 +487,8 @@ void Visualizer::placeHandles()
     sizeHandle.setVisible (room);
     distanceHandle.setVisible (room);
     const bool frequency = shown == View::frequency;
+    // The Frequency view's curves are rebuilt only while it shows: other views move these settings often.
+    if (frequency)
     {
         const auto area = frequencyArea();
         post.setSize (juce::roundToInt (area.getWidth()), juce::roundToInt (area.getHeight()));
@@ -499,10 +501,13 @@ void Visualizer::placeHandles()
     // The decay handles only while the tail falls: a held tail rings the same at every Frequency.
     frequencyLowDecay.setVisible (frequency && ! held);
     frequencyHighDecay.setVisible (frequency && ! held);
-    frequencyLowCut.place (frequencyLowCutPoint());
-    frequencyTone.place (frequencyTonePoint());
-    frequencyLowDecay.place (frequencyLowDecayPoint());
-    frequencyHighDecay.place (frequencyHighDecayPoint());
+    if (frequency)
+    {
+        frequencyLowCut.place (frequencyLowCutPoint());
+        frequencyTone.place (frequencyTonePoint());
+        frequencyLowDecay.place (frequencyLowDecayPoint());
+        frequencyHighDecay.place (frequencyHighDecayPoint());
+    }
     preDelayHandle.place (preDelayPoint());
     decayHandle.place (decayPoint());
     toneHandle.place (tonePoint());
