@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "Parameters.h"
 #include "plugkit/EarlyReflections.h"
+#include "plugkit/Gate.h"
 #include "plugkit/ui/DuckBand.h"
 #include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Fonts.h"
@@ -97,7 +98,7 @@ void drawLegible (juce::Graphics& g, const juce::String& text, juce::Rectangle<f
 } // namespace
 
 Visualizer::Visualizer (PluginProcessor& p)
-    : TimeEffectView ("Visualizer", { "Tail", "Room", "Field" }),
+    : TimeEffectView ("Visualizer", { "Tail", "Room", "Field", "Frequency" }),
       processor (p),
       preDelayMs (*p.parameterState().getParameter (ids::preDelayId)),
       preDelayNote (*p.parameterState().getParameter (ids::preDelayNoteId)),
@@ -108,6 +109,7 @@ Visualizer::Visualizer (PluginProcessor& p)
       width (*p.parameterState().getParameter (ids::widthId)),
       lowDecay (*p.parameterState().getParameter (ids::lowDecayId)),
       highDecay (*p.parameterState().getParameter (ids::highDecayId)),
+      lowCut (*p.parameterState().getParameter (ids::lowCutId)),
       history (longestSpan, mostReadings),
       // Where handles overlap, the one added later takes the press.
       decayHandle (addHandle (decay, "Decay", Handle::Axis::horizontal,
@@ -185,7 +187,34 @@ Visualizer::Visualizer (PluginProcessor& p)
       lowDecayHandle (addHandle (lowDecay, "Low Decay", Handle::Axis::horizontal,
                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (lowDecay, lowsAt, 1.0, from, pixels, fine); })),
       highDecayHandle (addHandle (highDecay, "High Decay", Handle::Axis::horizontal,
-                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, brightnessDecayFactor (settings.toneHz), from, pixels, fine); }))
+                                  [this] (double from, float pixels, bool fine) { return bandDraggedBy (highDecay, highsAt, brightnessDecayFactor (settings.toneHz), from, pixels, fine); })),
+      // Frequency's: Low Cut and Tone sideways along the post EQ's curve, Low Decay and High Decay up and down the decay
+      // curve's time scale at its shelves.
+      frequencyLowCut (addHandle (lowCut, "Low Cut", Handle::Axis::horizontal,
+                                  [this] (double from, float pixels, bool fine) {
+                                      const auto range = lowCut.getNormalisableRange();
+                                      return std::clamp (post.draggedHz (from, pixels, fine), static_cast<double> (range.start), static_cast<double> (range.end));
+                                  })),
+      frequencyTone (addHandle (tone, "Tone", Handle::Axis::horizontal,
+                                [this] (double from, float pixels, bool fine) {
+                                    const auto range = tone.getNormalisableRange();
+                                    return std::clamp (post.draggedHz (from, pixels, fine), static_cast<double> (range.start), static_cast<double> (range.end));
+                                })),
+      frequencyLowDecay (addHandle (lowDecay, "Low Decay", Handle::Axis::vertical,
+                                    [this] (double from, float pixels, bool fine) {
+                                        // The shelf's time moves with the drag; Low Decay is that time over Decay.
+                                        const auto range = lowDecay.getNormalisableRange();
+                                        const double now = decaySecondsAt (lowDecayHz);
+                                        const double to = decayCurve.draggedSeconds (now, -pixels, fine); // the view's pixels count up
+                                        return std::clamp (from * to / std::max (now, 1.0e-3), static_cast<double> (range.start), static_cast<double> (range.end));
+                                    })),
+      frequencyHighDecay (addHandle (highDecay, "High Decay", Handle::Axis::vertical,
+                                     [this] (double from, float pixels, bool fine) {
+                                         const auto range = highDecay.getNormalisableRange();
+                                         const double now = decaySecondsAt (highDecayHz);
+                                         const double to = decayCurve.draggedSeconds (now, -pixels, fine); // the view's pixels count up
+                                         return std::clamp (from * to / std::max (now, 1.0e-3), static_cast<double> (range.start), static_cast<double> (range.end));
+                                     }))
 {
     // No State Light: the Freeze button, lit while Freeze holds, already says whether the tail rings or holds.
     setFrozenCaption (frozenCaption);
@@ -206,7 +235,7 @@ Visualizer::Visualizer (PluginProcessor& p)
     staple::setHelp (lowDecayHandle, "Drag to make the lows ring longer or shorter than Decay.", "Low Decay");
     staple::setHelp (highDecayHandle, "Drag to make the highs ring longer or shorter than Decay.", "High Decay");
     for (auto* h : { &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-                     &highDecayHandle })
+                     &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay })
     {
         h->onValueChange = [this] {
             layOut();
@@ -345,7 +374,7 @@ double Visualizer::wantedSpan() const
     const double pre = preDelaySeconds();
     double end = std::isinf (settings.decaySeconds) ? 10.0 : pre + settings.decaySeconds * 1.15;
     if (const auto closes = gateClosesAt())
-        end = std::min (end, *closes + settings.gateReleaseMs / 1000.0 * 2.0 + 0.1);
+        end = std::min (end, *closes + gateReleaseSeconds() * 2.0 + 0.1);
     for (const double step : spanSteps)
         if (step >= end)
             return step;
@@ -380,7 +409,7 @@ double Visualizer::tailDb (double seconds, double rt60) const
     db += 20.0 * std::log10 (std::max (1.0e-3, 1.0 - std::exp (-(seconds + 0.001) / bloomSeconds())));
     if (const auto closes = gateClosesAt(); closes && ! settings.freeze)
         if (const double past = preDelaySeconds() + seconds - *closes; past > 0.0)
-            db -= 60.0 * past / std::max (0.005, settings.gateReleaseMs / 1000.0);
+            db -= 60.0 * past / std::max (0.005, gateReleaseSeconds());
     return db;
 }
 
@@ -470,6 +499,28 @@ void Visualizer::placeHandles()
     highDecayHandle.setVisible (tail && ! held && ! closes);
     sizeHandle.setVisible (room);
     distanceHandle.setVisible (room);
+    const bool frequency = shown == View::frequency;
+    // The Frequency view's curves are rebuilt only while it shows: other views move these settings often.
+    if (frequency)
+    {
+        const auto area = frequencyArea();
+        post.setSize (juce::roundToInt (area.getWidth()), juce::roundToInt (area.getHeight()));
+        post.setResponse ([this] (double hz) { return postMagnitude (hz); }, 1);
+        decayCurve.setSize (juce::roundToInt (area.getWidth()), juce::roundToInt (area.getHeight()));
+        decayCurve.setDecay ([this] (double hz) { return decaySecondsAt (hz); });
+    }
+    frequencyLowCut.setVisible (frequency);
+    frequencyTone.setVisible (frequency);
+    // The decay handles only while the tail falls: a held tail rings the same at every Frequency.
+    frequencyLowDecay.setVisible (frequency && ! held);
+    frequencyHighDecay.setVisible (frequency && ! held);
+    if (frequency)
+    {
+        frequencyLowCut.place (frequencyLowCutPoint());
+        frequencyTone.place (frequencyTonePoint());
+        frequencyLowDecay.place (frequencyLowDecayPoint());
+        frequencyHighDecay.place (frequencyHighDecayPoint());
+    }
     preDelayHandle.place (preDelayPoint());
     decayHandle.place (decayPoint());
     toneHandle.place (tonePoint());
@@ -551,6 +602,39 @@ juce::Point<float> Visualizer::listenerPoint() const { return { soundPoint().x +
 
 juce::Point<float> Visualizer::widthArrow (bool right) const { return floor.widthArrow (right); }
 
+juce::Rectangle<float> Visualizer::frequencyArea() const { return plotArea(); }
+
+double Visualizer::postMagnitude (double hz) const
+{
+    // Low Cut's one-pole high-pass and Tone's one-pole low-pass, as the engine runs them.
+    const double low = (hz / settings.lowCutHz) / std::sqrt (1.0 + (hz / settings.lowCutHz) * (hz / settings.lowCutHz));
+    const double high = 1.0 / std::sqrt (1.0 + (hz / settings.toneHz) * (hz / settings.toneHz));
+    return (settings.lowCutHz > 0.0 ? low : 1.0) * high;
+}
+
+double Visualizer::decaySecondsAt (double hz) const
+{
+    // A held tail (Freeze, Infinite) rings the same everywhere: drawn at the scale's top.
+    if (settings.freeze || std::isinf (settings.decaySeconds))
+        return 50.0;
+    return plugkit::ui::DecayResponse::tankDecaySeconds (hz, settings.decaySeconds, settings.lowDecay, effectiveHighDecay (settings));
+}
+
+juce::Point<float> Visualizer::frequencyLowCutPoint() const { return frequencyArea().getTopLeft() + post.pointOn (settings.lowCutHz); }
+juce::Point<float> Visualizer::frequencyTonePoint() const { return frequencyArea().getTopLeft() + post.pointOn (settings.toneHz); }
+juce::Point<float> Visualizer::frequencyLowDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (lowDecayHz); }
+juce::Point<float> Visualizer::frequencyHighDecayPoint() const { return frequencyArea().getTopLeft() + decayCurve.pointOn (highDecayHz); }
+
+void Visualizer::paintFrequency (juce::Graphics& g)
+{
+    // The post EQ in the view's amber under the decay curve in the Lows' blue (band-01).
+    const auto area = frequencyArea();
+    juce::Graphics::ScopedSaveState state (g);
+    g.setOrigin (area.getTopLeft().roundToInt());
+    post.paint (g, staple::tokens::colour::curveMain);
+    decayCurve.paint (g, staple::tokens::band[0]);
+}
+
 juce::String Visualizer::preDelayReadout() const
 {
     return "Pre-delay" + middleDot
@@ -577,15 +661,24 @@ juce::String Visualizer::distanceReadout() const
 
 juce::String Visualizer::widthReadout() const { return "Width" + middleDot + readoutText (ids::widthId, settings.width * parameters::percent); }
 
-juce::String Visualizer::gateReadout() const { return "Gate closes" + middleDot + "hold " + valueText::time (settings.gateHoldMs); }
+juce::String Visualizer::gateReadout() const
+{
+    return (settings.gateAuto ? "Auto Gate closes" : "Gate closes") + middleDot + "hold " + valueText::time (settings.gateHoldMs);
+}
+
+// Auto Gate's release follows Gate Hold, as the Engine's does.
+double Visualizer::gateReleaseSeconds() const
+{
+    return (settings.gateAuto ? plugkit::dynamics::autoGateReleaseMs (settings.gateHoldMs) : settings.gateReleaseMs) / 1000.0;
+}
 
 float Visualizer::hazeDim() const
 {
     float dim = 1.0f;
     // Duck pulls the tail down while the key plays.
     dim *= 1.0f - 0.7f * static_cast<float> (settings.duck * share60 (keyLevelDb));
-    // A closed Gate: the key under Gate Threshold.
-    if (settings.gateOn && ! settings.freeze && keyLevelDb < settings.gateThresholdDb)
+    // A closed Gate: the key under Gate Threshold. Auto's threshold follows the key, so it shows none.
+    if (settings.gateOn && ! settings.gateAuto && ! settings.freeze && keyLevelDb < settings.gateThresholdDb)
         dim *= 0.35f;
     return dim;
 }
@@ -604,6 +697,7 @@ void Visualizer::paintView (juce::Graphics& g)
                 paintRoom (g);
             break;
         case View::field: paintField (g); break;
+        case View::frequency: paintFrequency (g); break;
     }
 }
 

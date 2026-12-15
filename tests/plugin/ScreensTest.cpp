@@ -92,7 +92,8 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     click (body.freezeButton());
     for (const auto [view, name] : { std::pair { reverb1::PluginProcessor::View::tail, "tail" },
                                      std::pair { reverb1::PluginProcessor::View::room, "room" },
-                                     std::pair { reverb1::PluginProcessor::View::field, "field" } })
+                                     std::pair { reverb1::PluginProcessor::View::field, "field" },
+                                     std::pair { reverb1::PluginProcessor::View::frequency, "frequency" } })
     {
         body.setView (view);
         playHits (host, 1.2);

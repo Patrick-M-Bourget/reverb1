@@ -37,7 +37,9 @@
 // screen reader reads the handles as sliders.
 
 #include "PluginProcessor.h"
+#include "plugkit/ui/DecayResponse.h"
 #include "plugkit/ui/FieldFloor.h"
+#include "plugkit/ui/LoopFilterResponse.h"
 #include "plugkit/ui/InputHistory.h"
 #include "plugkit/ui/LevelBallistics.h"
 #include "plugkit/ui/TimeEffectView.h"
@@ -83,6 +85,16 @@ public:
     juce::Point<float> sizePoint() const;
     juce::Point<float> listenerPoint() const;
     juce::Point<float> widthArrow (bool right) const;
+    // Frequency: where the Low Cut and Tone handles stand on the post EQ's curve, and the Low Decay and High Decay
+    // handles on the decay curve, in its own coordinates; and the frequencies the decay handles sit at.
+    juce::Point<float> frequencyLowCutPoint() const;
+    juce::Point<float> frequencyTonePoint() const;
+    juce::Point<float> frequencyLowDecayPoint() const;
+    juce::Point<float> frequencyHighDecayPoint() const;
+    static constexpr double lowDecayHz = 60.0, highDecayHz = 12000.0;
+    // The post EQ's magnitude at hz (Low Cut's and Tone's one-poles), and the decay time there.
+    double postMagnitude (double hz) const;
+    double decaySecondsAt (double hz) const;
     // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
     // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
     juce::String preDelayReadout() const;
@@ -95,6 +107,7 @@ public:
     juce::String distanceReadout() const;
     juce::String widthReadout() const;
     juce::String gateReadout() const;
+    double gateReleaseSeconds() const;
     // Where the Gate closes, in seconds after your input, while it is on.
     std::optional<double> gateClosesAt() const;
 
@@ -116,6 +129,11 @@ private:
     void paintRoom (juce::Graphics& g);
     void paintPlate (juce::Graphics& g);
     void paintField (juce::Graphics& g);
+    // The Frequency view: the post EQ (Low Cut and Tone) in amber and the decay time per Frequency in blue, on one
+    // Frequency axis, after Pro-R 2's Decay Rate display.
+    void paintFrequency (juce::Graphics& g);
+    // The area Frequency draws in.
+    juce::Rectangle<float> frequencyArea() const;
     void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
 
     // The span the settings ask for, one of spanSteps.
@@ -156,7 +174,7 @@ private:
     juce::Point<float> fieldPoint (double seconds, double pan) const;
 
     PluginProcessor& processor;
-    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width, &lowDecay, &highDecay;
+    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &size, &distance, &width, &lowDecay, &highDecay, &lowCut;
     Settings settings;
     double bpm = plugkit::fallbackBpm;
 
@@ -165,13 +183,15 @@ private:
     double tailLevelDb = plugkit::levelFloorDb, keyLevelDb = plugkit::levelFloorDb;
     double sparkPhase = 0.0;
     plugkit::ui::FieldFloor floor;
+    plugkit::ui::LoopFilterResponse post;
+    plugkit::ui::DecayResponse decayCurve;
 
     double shownSpan = 5.0;            // the span drawn, easing to the one wanted
     std::optional<double> heldSpan;    // the span a drag started with, held until it ends
     bool layingOut = false;
 
     Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle;
+        &highDecayHandle, &frequencyLowCut, &frequencyTone, &frequencyLowDecay, &frequencyHighDecay;
 };
 
 } // namespace reverb1

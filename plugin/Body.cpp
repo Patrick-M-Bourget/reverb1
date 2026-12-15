@@ -34,7 +34,7 @@ juce::StringArray intervalNames()
     return names;
 }
 
-View viewAt (int index) { return index == 1 ? View::room : index == 2 ? View::field : View::tail; }
+View viewAt (int index) { return index == 1 ? View::room : index == 2 ? View::field : index == 3 ? View::frequency : View::tail; }
 
 namespace refined = staple::tokens::knob::refined;
 namespace stripTokens = staple::tokens::strip;
@@ -63,10 +63,10 @@ Body::Body (PluginProcessor& p)
 
     // The view selector in place of the visualizer's switch, which still holds the view.
     picture.viewSwitch().setVisible (false);
-    views.setChoices ({ "Tail", "Room", "Field" });
+    views.setChoices ({ "Tail", "Room", "Field", "Frequency" });
     views.setCurrent (static_cast<int> (processor.view()));
     views.onChange = [this] (int choice) { setView (viewAt (choice)); };
-    staple::setHelp (views, "What the display shows: the Tail, the Room, or the Field", "View");
+    staple::setHelp (views, "What the display shows: the Tail, the Room, the Field, or the decay and tone across Frequency", "View");
 
     // Every control in the refined look.
     preDelay.setLook (staple::Knob::Look::refined);
@@ -116,7 +116,9 @@ Body::Body (PluginProcessor& p)
     staple::setHelp (sync.face(), "Pre-delay in Note Values at the host's tempo", "Sync");
 
     freeze.setClickingTogglesState (true);
-    staple::setHelp (freeze, "Hold what rings", "Freeze");
+    // A click holds it on; pressed and held, it freezes only while held (Pro-R 2's Freeze).
+    freeze.setMomentaryHold (true);
+    staple::setHelp (freeze, "Hold what rings: click to keep it, or press and hold to freeze only while held", "Freeze");
     // A compact pill on the visualizer's top bar, as delay1's.
     freeze.setCompact (staple::Icon::freeze);
     // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
@@ -154,12 +156,16 @@ Body::Body (PluginProcessor& p)
     gateOn.setLitColour (colour::dynRange);
     gateAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateId), gateOn);
     auto& fader = duckGate.threshold();
-    gateThresholdAttachment = std::make_unique<staple::ThresholdAttachment> (fader, parameter (ids::gateThresholdId), nullptr,
+    // Auto Gate at the fader's top step: the threshold follows the key, and Release follows Hold.
+    fader.setAuto ("Auto", "A");
+    gateThresholdAttachment = std::make_unique<staple::ThresholdAttachment> (fader, parameter (ids::gateThresholdId),
+                                                                            &parameter (ids::gateAutoId),
                                                                             &processor.session().editHistory());
     fader.readLevel = [this] { return keyDb; };
     fader.setName (parameter (ids::gateThresholdId).getName (64));
     fader.setTitle (parameter (ids::gateThresholdId).getName (64));
-    staple::setHelp (fader, "Stop with the key: the space stops when the key falls under this. The bar is the key's level", "Gate Threshold");
+    staple::setHelp (fader, "Stop with the key: the space stops when the key falls under this, or at Auto, wherever the key plays. The bar is the key's level",
+                     "Gate Threshold");
     duckGate.setIcons (&clear, &gateOn);
     duckGate.setMiddle (&keyChip);
     staple::setHelp (keyChip, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
@@ -299,10 +305,12 @@ void Body::tick (double seconds)
         freeze.setToggleState (settings.freeze, juce::dontSendNotification);
     attachPreDelay (settings);
 
-    // What does nothing now is greyed: the Gate's fader, Release and Hold while it is off.
-    for (juce::Component* c : { static_cast<juce::Component*> (&duckGate.threshold()), static_cast<juce::Component*> (&duckGate.firstKnob()) })
-        if (c->isEnabled() != settings.gateOn)
-            c->setEnabled (settings.gateOn);
+    // What does nothing now is greyed: the Gate's fader, Release and Hold while it is off, and Release under Auto,
+    // which sets it from Hold (Hold, on Release's ring, stays lit).
+    if (duckGate.threshold().isEnabled() != settings.gateOn)
+        duckGate.threshold().setEnabled (settings.gateOn);
+    if (const bool releaseOn = settings.gateOn && ! settings.gateAuto; duckGate.firstKnob().isEnabled() != releaseOn)
+        duckGate.firstKnob().setEnabled (releaseOn);
     if (! (settings == shown))
     {
         for (auto& k : knobs)

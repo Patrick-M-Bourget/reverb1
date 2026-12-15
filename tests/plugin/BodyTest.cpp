@@ -365,6 +365,8 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     host.settle (300);
     auto& icons = body.duckGateTab();
     auto& card = body.duckGatePanel();
+    // Release shows with Auto Gate off (Auto, a new instance's, sets it from Hold).
+    host.set (ids::gateAutoId, 0.0f);
     icons.setOpen (true);
     host.settle();
     REQUIRE (card.isCard());
@@ -387,6 +389,20 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     CHECK_FALSE (card.firstKnob().isEnabled());
     host.set (ids::gateId, 1.0f);
     host.settle();
+    CHECK (card.firstKnob().isEnabled());
+
+    // Auto Gate is the fader's top step, and greys Release, which then follows Hold; Hold stays lit.
+    REQUIRE (card.threshold().hasAuto());
+    host.set (ids::gateAutoId, 1.0f);
+    host.settle();
+    CHECK (card.threshold().isAuto (card.threshold().getValue()));
+    CHECK (card.threshold().isEnabled());
+    CHECK_FALSE (card.firstKnob().isEnabled());
+    CHECK (body.ring (ids::gateHoldId).isEnabled());
+    host.set (ids::gateAutoId, 0.0f);
+    host.set (ids::gateThresholdId, -30.0f);
+    host.settle();
+    CHECK_FALSE (card.threshold().isAuto (card.threshold().getValue()));
     CHECK (card.firstKnob().isEnabled());
 
     // It stays open as the editor closes and opens again, though no Preset or session holds it.
@@ -830,6 +846,23 @@ TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and 
     CHECK_FALSE (picture.isFrozen());
 }
 
+TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
+{
+    Editor host;
+    auto& freeze = bodyOf (host).freezeButton();
+    host.settle();
+    CHECK (freeze.hasMomentaryHold());
+    // A quick click: on at the press, and still on after the release.
+    const auto centre = freeze.getLocalBounds().getCentre().toFloat();
+    const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
+    freeze.mouseDown (harness::mouseEvent (freeze, centre, left));
+    CHECK (host.processor.freezeOn());
+    freeze.mouseUp (harness::mouseEvent (freeze, centre, left));
+    host.settle();
+    CHECK (host.processor.freezeOn());
+    host.processor.setFreeze (false);
+}
+
 TEST_CASE ("Freeze's caption sits at the bottom right of the view")
 {
     Editor host;
@@ -1023,3 +1056,61 @@ TEST_CASE ("The editor's snapshots: Tail, a Plate in Tail, Room on a Hall and a 
     writeShot (host, "duck-on-tail");
 }
 
+
+TEST_CASE ("Frequency shows the post EQ and the decay per Frequency: Low Cut and Tone slide along it, Low Decay and High Decay lift the shelves")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    body.viewSelector().pick (3);
+    host.settle (200);
+    CHECK (host.processor.view() == reverb1::PluginProcessor::View::frequency);
+    CHECK (body.viewSelector().currentName() == "Frequency");
+
+    // Its handles sit on their curves inside the picture, and the other views' are hidden.
+    for (const auto at : { picture.frequencyLowCutPoint(), picture.frequencyTonePoint(), picture.frequencyLowDecayPoint(),
+                           picture.frequencyHighDecayPoint() })
+    {
+        CHECK (picture.plotArea().expanded (1.0f).contains (at));
+        CHECK (picture.hitTest (juce::roundToInt (at.x), juce::roundToInt (at.y)));
+    }
+    // The decay curve's shelves: the lows longer than the highs at the defaults.
+    CHECK (picture.decaySecondsAt (reverb1::Visualizer::lowDecayHz) > picture.decaySecondsAt (reverb1::Visualizer::highDecayHz));
+
+    auto& history = host.processor.session().editHistory();
+    // Tone to the right: brighter, one undo step.
+    {
+        const double before = host.value (ids::toneId);
+        const int steps = history.undoSteps();
+        const auto at = picture.frequencyTonePoint();
+        drag (picture, at, at.translated (40.0f, 0.0f));
+        CHECK (host.value (ids::toneId) > before);
+        CHECK (history.undoSteps() == steps + 1);
+    }
+    // Low Cut to the left: lower.
+    {
+        const double before = host.value (ids::lowCutId);
+        const auto at = picture.frequencyLowCutPoint();
+        drag (picture, at, at.translated (-30.0f, 0.0f));
+        CHECK (host.value (ids::lowCutId) < before);
+    }
+    // Low Decay up: longer lows; High Decay down: shorter highs.
+    {
+        host.settle (100);
+        const double before = host.value (ids::lowDecayId);
+        const auto at = picture.frequencyLowDecayPoint();
+        drag (picture, at, at.translated (0.0f, -15.0f));
+        CHECK (host.value (ids::lowDecayId) > before);
+    }
+    {
+        host.settle (100);
+        const double before = host.value (ids::highDecayId);
+        const auto at = picture.frequencyHighDecayPoint();
+        drag (picture, at, at.translated (0.0f, 15.0f));
+        CHECK (host.value (ids::highDecayId) < before);
+    }
+
+    // The view is saved with the session and comes back.
+    const auto saved = harness::savedXml (host.processor);
+    CHECK (saved->toString().contains ("frequency"));
+}
