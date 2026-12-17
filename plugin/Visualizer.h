@@ -55,7 +55,7 @@
 #include "plugkit/ui/FieldFloor.h"
 #include "plugkit/ui/InputHistory.h"
 #include "plugkit/ui/LevelBallistics.h"
-#include "plugkit/ui/TimeEffectView.h"
+#include "plugkit/ui/ReverbVisualizer.h"
 #include "plugkit/ui/staple/controls/SectionTab.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -66,7 +66,7 @@
 namespace reverb1
 {
 
-class Visualizer final : public plugkit::ui::TimeEffectView
+class Visualizer final : public plugkit::ui::ReverbVisualizer
 {
 public:
     explicit Visualizer (PluginProcessor& processor);
@@ -74,54 +74,10 @@ public:
 
     // The level feed's latest reading, seconds after the one before, and the settings now: what the next paint draws.
     void update (const PluginProcessor::Levels& levels, double seconds);
-    // Whether it is animating: sound in its picture, the tail ringing, sparks rising, a hit still travelling, or the span
-    // easing.
-    bool isMoving() const;
-    // The input hits still showing, each its age in seconds, newest last.
-    const std::vector<double>& hits() const { return hitAges; }
-    // How lit a moment seconds after your input is by the hits now: 1 as a hit's sound arrives there, fading after.
-    float litAt (double seconds) const;
-    // How bright your sound flashes in Room now, 0 to 1.
-    float sourceFlash() const;
-
-    // The view (the processor's, which the switch shows).
+    using View = PluginProcessor::View;
     PluginProcessor::View view() const;
     void setView (PluginProcessor::View view);
 
-    // The area Tail draws its time along (under the switch row, inside the L and R and the time labels), and the span
-    // of time it shows: Tail's width and Field's depth, in seconds after your input.
-    juce::Rectangle<float> plotArea() const;
-    double span() const { return shownSpan; }
-    // Tail's mapping: seconds after your input to x.
-    float tailX (double seconds) const;
-
-    // The handles' places, in its own coordinates. Tail: the Pre-delay edge's (at its top), the Tone handle on the top
-    // of the tail, the Decay handle at its end, and the Low Decay and High Decay handles on the lower edges of the
-    // lows' and the highs' bands. Room: the back corner (Size) and the listener (Distance). Field: the
-    // first reflection (Pre-delay), the haze's far edge (Decay) and the Width arrows.
-    juce::Point<float> preDelayPoint() const;
-    juce::Point<float> tonePoint() const;
-    juce::Point<float> decayPoint() const;
-    juce::Point<float> lowDecayPoint() const;
-    juce::Point<float> highDecayPoint() const;
-    juce::Point<float> sizePoint() const;
-    juce::Point<float> listenerPoint() const;
-    // Room: the outer echo ring's handle, where the ring meets the floor at its right; and the rings' centre on the floor.
-    juce::Point<float> roomDecayPoint() const;
-    juce::Point<float> ringCentre() const;
-    juce::Point<float> widthArrow (bool right) const;
-    // Character's handles: Tail's onset knee on the tail's top edge, and Field's on the swirl's right edge. The knee's
-    // time after Pre-delay; Field's swirl's centre and its half-width at a Character (a share).
-    juce::Point<float> onsetPoint() const;
-    juce::Point<float> swirlPoint() const;
-    double kneeSecondsAt (double character) const;
-    juce::Point<float> swirlCentre() const;
-    float swirlHalfWidth (double character) const;
-    // "Character · 30%".
-    juce::String characterReadout() const;
-    // Frequency: the Post EQ (eq1's display and floating node cards over the post EQ's six Bands) and the Decay EQ (Low Decay
-    // and High Decay as shelves), one shown at a time, picked by the tabs at the top right; and two frequencies in the
-    // lows and the highs, for a test of the decay curve.
     FrequencyEq& eq() { return postEq; }
     FrequencyEq& decayEqLayer() { return decayEq; }
     void showDecayEq (bool decay);
@@ -134,103 +90,28 @@ public:
     double decaySecondsAt (double hz) const;
     // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
     // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
-    juce::String preDelayReadout() const;
-    juce::String toneReadout() const;
-    juce::String decayReadout() const;
+    juce::String preDelayReadout() const override;
+    juce::String toneReadout() const override;
+    juce::String decayReadout() const override;
     // "Low Decay · " and "High Decay · " with the multiplier, on a pill while their handle is lit.
-    juce::String lowDecayReadout() const;
-    juce::String highDecayReadout() const;
-    juce::String sizeReadout() const;
-    juce::String distanceReadout() const;
-    juce::String widthReadout() const;
-    juce::String gateReadout() const;
-    double gateReleaseSeconds() const;
-    // Where the Gate closes, in seconds after your input, while it is on.
-    std::optional<double> gateClosesAt() const;
+    juce::String lowDecayReadout() const override;
+    juce::String highDecayReadout() const override;
+    juce::String sizeReadout() const override;
+    juce::String distanceReadout() const override;
+    juce::String widthReadout() const override;
+    juce::String gateReadout() const override;
 
-    void resized() override;
-
-    // The span's steps, in seconds.
-    static constexpr double spanSteps[] { 1.0, 2.0, 5.0, 10.0, 20.0 };
+    juce::String characterReadout() const override;
 
 private:
-    void paintView (juce::Graphics& g) override;
-    void paintOverFades (juce::Graphics& g) override;
-    // The floating slab covers a new share of the view's bottom (setCoveredBottom): each view keeps its picture above it.
-    void openAreaChanged() override;
-    // Reads the settings and the tempo, picks the span, and places the handles for the view.
-    void layOut();
-    void placeHandles();
-
-    void paintTail (juce::Graphics& g);
-    void paintRoom (juce::Graphics& g);
-    void paintPlate (juce::Graphics& g);
-    void paintField (juce::Graphics& g);
-    // The Frequency view: the EQ display over the view's open area, and the decay curve drawn under its Bands' curves,
-    // from its 20 Hz to its 20 kHz (frequencyArea, in the view's coordinates).
+    void syncOptions();
+    void layoutFrequency (bool frequency) override;
     void paintDecayCurve (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape, bool edited);
     juce::Rectangle<float> eqArea() const;
     juce::Rectangle<float> frequencyArea() const;
-    void paintSparks (juce::Graphics& g, juce::Rectangle<float> over, float scale);
-
-    // The span the settings ask for, one of spanSteps.
-    double wantedSpan() const;
-    // Pre-delay in seconds, for the settings and the host's tempo, or with Pre-delay's (or its Note Value's) host value
-    // at value.
-    double preDelaySeconds() const;
-    double preDelaySecondsAt (double value) const;
-    // The Pre-delay host value (ms, or a Note Value's index while Sync is on) for a Pre-delay of seconds.
-    double preDelayValueFor (double seconds) const;
-    // Decay in seconds as the picture draws it: Infinite as the span, so its tail runs off the edge.
-    double shownDecay() const;
-    double shownDecayAt (double value) const;
-    // How loud the tail is at seconds after its start, in dB, for a band ringing for rt60 seconds (flat under Freeze),
-    // its build by the Space and, with the Gate on, its closing.
-    double tailDb (double seconds, double rt60) const;
-    double bloomSeconds() const;
-    // How long the tail's head takes to build up (a time constant): the Space's bloom, longer with Character.
-    double onsetSeconds (double character) const;
-    // Where along the tail the Tone handle stands, in seconds after its start.
-    double toneSeconds() const;
-    // The tail's height at Tone's host value (normalised), from the centre line, at its loudest.
-    float tailHeight (double toneNormalised) const;
-    float tallestTail() const;
-    // Where a band's handle stands on its lower edge: share of the way along a band ringing for rt60 seconds, scale
-    // its height (the highs' band is drawn inside the lows').
-    juce::Point<float> bandPoint (double rt60, double share, float scale) const;
-    // The Low Decay or High Decay multiplier a drag of pixels sideways from the multiplier from lands on, the band ringing
-    // for Decay times the multiplier times scale.
-    double bandDraggedBy (const juce::RangedAudioParameter& multiplier, double share, double scale, double from, float pixels, bool fine) const;
-    // Tail's time for an x.
-    double timeAtX (float x) const;
-    // Room's back wall half-width at a Size (a share, 1 for 100%), and the listener's y at a Distance (a share).
-    float backHalfWidth (double size) const;
-    float listenerY (double distance) const;
-    juce::Point<float> soundPoint() const;
-    // Room's echo rings: how far the outer ring reaches sideways for a Decay in seconds (Infinite reaching the floor's
-    // edge), the shortest and longest reach, and the rings' height over their width on the floor.
-    float ringReach (double decaySeconds) const;
-    float shortestReach() const;
-    float longestReach() const;
-    float ringAspect() const;
-    void paintEchoRings (juce::Graphics& g);
-    // How much the haze is dimmed now: by Duck as the key plays, and by a closed Gate.
-    float hazeDim() const;
-    // Field's depth for a time.
-    juce::Point<float> fieldPoint (double seconds, double pan) const;
 
     PluginProcessor& processor;
-    juce::RangedAudioParameter &preDelayMs, &preDelayNote, &decay, &tone, &character, &size, &distance, &width, &lowDecay, &highDecay;
-    Settings settings;
-    double bpm = plugkit::fallbackBpm;
-
-    plugkit::ui::InputHistory history;
-    plugkit::ui::LevelBallistics tailBallistics, keyBallistics;
-    double tailLevelDb = plugkit::levelFloorDb, keyLevelDb = plugkit::levelFloorDb;
-    double sparkPhase = 0.0;
-    std::vector<double> hitAges;
-    double inputFollowDb = plugkit::levelFloorDb, sinceHit = 1.0;
-    plugkit::ui::FieldFloor floor;
+    reverb1::Settings current;
     plugkit::ui::DecayResponse decayCurve;
     // The Frequency view's EQ, whose display reads the analysis taps on the editor's tick (drained while another view
     // shows, analysed only while Frequency does).
@@ -238,13 +119,6 @@ private:
     staple::SectionTab postTab { "Post EQ" }, decayTab { "Decay EQ" };
     bool decayShown = false;
 
-    double shownSpan = 5.0;            // the span drawn, easing to the one wanted
-    std::optional<double> heldSpan;    // the span a drag started with, held until it ends
-    bool layingOut = false;
-
-    Handle &decayHandle, &toneHandle, &preDelayHandle, &sizeHandle, &distanceHandle, &widthLeft, &widthRight, &lowDecayHandle,
-        &highDecayHandle, &roomDecayHandle, &onsetHandle,
-        &swirlHandle;
 };
 
 } // namespace reverb1
