@@ -217,7 +217,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK_FALSE (body.duckGatePanel().isVisible());
 }
 
-TEST_CASE ("No Advanced: the footer holds Global Bypass, the Output readout and UI Scale; the strip fits the smallest window")
+TEST_CASE ("No Advanced: the footer holds the Output readout and UI Scale; the strip fits the smallest window")
 {
     Editor host;
     auto& editor = editorOf (host);
@@ -227,8 +227,8 @@ TEST_CASE ("No Advanced: the footer holds Global Bypass, the Output readout and 
     for (auto* c : footer.getChildren())
         if (c->isVisible())
             shown.push_back (c);
-    CHECK (shown.size() == 3);
-    CHECK (footer.globalBypass().getX() < footer.outputReadout().getX());
+    CHECK (shown.size() == 2);
+    CHECK (editor.header().globalBypass().isShowing());
     CHECK (footer.outputReadout().getRight() <= footer.uiScaleMenu().getX());
     CHECK (host.findAll<plugkit::ui::FooterSelector>().empty());
 
