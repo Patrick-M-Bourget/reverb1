@@ -58,16 +58,9 @@ Body::Body (PluginProcessor& p)
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&output),
                                 static_cast<juce::Component*> (&outputLabel), static_cast<juce::Component*> (&strip),
                                 static_cast<juce::Component*> (&preDelay), static_cast<juce::Component*> (&sync),
-                                static_cast<juce::Component*> (&wheel), static_cast<juce::Component*> (&views),
+                                static_cast<juce::Component*> (&wheel),
                                 static_cast<juce::Component*> (&freeze) })
         addAndMakeVisible (*c);
-
-    // The view selector in place of the visualizer's switch, which still holds the view.
-    picture.viewSwitch().setVisible (false);
-    views.setChoices ({ "Tail", "Room", "Field", "Frequency" });
-    views.setCurrent (static_cast<int> (processor.view()));
-    views.onChange = [this] (int choice) { setView (viewAt (choice)); };
-    staple::setHelp (views, "What the display shows: the Tail, the Room, the Field, or the decay and tone across Frequency", "View");
 
     // Every control in the refined look.
     preDelay.setLook (staple::Knob::Look::refined);
@@ -193,8 +186,7 @@ Body::Body (PluginProcessor& p)
     // Tab goes as the eye does: the view and Freeze on its top bar, then the strip left to right, each knob's icons
     // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), and the card after Mix's ring.
     int order = 0;
-    for (juce::Component* c : { static_cast<juce::Component*> (&views), static_cast<juce::Component*> (&freeze),
-                                static_cast<juce::Component*> (&picture),
+    for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
                                 static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&preDelay),
                                 static_cast<juce::Component*> (characterKnob), static_cast<juce::Component*> (shimmerKnob),
                                 static_cast<juce::Component*> (shimmerPitchRing.get()), static_cast<juce::Component*> (distanceKnob),
@@ -298,14 +290,13 @@ void Body::setView (View v)
 {
     processor.setView (v);
     picture.setView (v);
-    views.setCurrent (static_cast<int> (v));
 }
 
 juce::Rectangle<int> Body::cardArea() const
 {
-    // Over the display, under the view selector, down to the strip's line.
+    // Over the display, under the view tabs, down to the strip's line.
     const auto display = picture.getBounds();
-    const int top = views.getBottom() + layout::gap;
+    const int top = freeze.getBottom() + layout::gap;
     const int bottom = strip.getY() + juce::roundToInt (strip.bulgeHeight());
     return juce::Rectangle<int>::leftTopRightBottom (display.getX() + layout::gap, top, display.getRight() - layout::gap, bottom);
 }
@@ -313,7 +304,7 @@ juce::Rectangle<int> Body::cardArea() const
 void Body::tick (double seconds)
 {
     // A restored session can change the view.
-    if (picture.viewSwitch().chosen() != static_cast<int> (processor.view()) || views.getCurrent() != static_cast<int> (processor.view()))
+    if (picture.viewSwitch().chosen() != static_cast<int> (processor.view()))
         setView (processor.view());
 
     const auto levels = processor.readLevels();
@@ -374,13 +365,8 @@ void Body::resized()
     picture.setBounds (top);
     picture.setCoveredBottom (staple::ControlStrip::coveredDisplay (wheelSide));
 
-    // The view selector where the visualizer's switch was, and Freeze after it.
-    {
-        const auto switchAt = picture.viewSwitch().getBounds() + picture.getPosition();
-        const int w = static_cast<int> (staple::tokens::tab::selectorWidth), h = static_cast<int> (staple::tokens::tab::selectorHeight);
-        views.setBounds (switchAt.getX(), switchAt.getCentreY() - h / 2, w, h);
-        freeze.setBounds (plugkit::ui::TimeEffectView::freezeBounds (views.getBounds()));
-    }
+    // Keep the four views one click away and Freeze next to them, as in Delay1.
+    freeze.setBounds (plugkit::ui::TimeEffectView::freezeBounds (picture.viewSwitch().getBounds() + picture.getPosition()));
 
     // The knobs' centres from the wheel's, as Pro-R 2 spaces them, closer together where the window is narrower.
     const int centre = stripBounds.getCentreX();

@@ -20,7 +20,7 @@
 // Every knob is refined (a navy face, a thin amber arc, a glyph saying what it does) with its name UPPERCASE under it,
 // all on one line: its value shows while the pointer is over it or it is dragged (plugkit's light Knob Readout, where a
 // double-click types one), and its short plain hint in the help strip under the footer. The Pre-delay knob sets its
-// Note Value while Sync is on, else the time in ms. The view selector (Tail, Room, Field) and Freeze sit at the top left
+// Note Value while Sync is on, else the time in ms. The view tabs (Tail, Room, Field, Frequency) and Freeze sit at the top left
 // of the visualizer. Low Decay and High Decay are the Tail view's LOWS and HIGHS handles. Which view the visualizer shows
 // the processor holds and saves with the session, in no Preset or A/B side and no undo step.
 
@@ -37,7 +37,6 @@
 #include "plugkit/ui/staple/controls/ParameterRing.h"
 #include "plugkit/ui/staple/controls/SectionTab.h"
 #include "plugkit/ui/staple/controls/SlideOutPanel.h"
-#include "plugkit/ui/staple/controls/ViewSelector.h"
 #include "plugkit/ui/staple/controls/Wheel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -64,9 +63,7 @@ public:
     Visualizer& visualizer() { return picture; }
     plugkit::ui::OutputMeter& outputMeter() { return output; }
     staple::ControlStrip& controlStrip() { return strip; }
-    // The visualizer's own switch, hidden: it holds the view the view selector shows.
     SegmentedSwitch& viewSwitch() { return picture.viewSwitch(); }
-    staple::ViewSelector& viewSelector() { return views; }
     // Decay, with Size as its satellite and the Space as its dots.
     staple::Wheel& decayWheel() { return wheel; }
     staple::Knob& preDelayKnob() { return preDelay; }
@@ -112,7 +109,6 @@ private:
     plugkit::ui::OutputMeter output;
     plugkit::ui::MeterLabel outputLabel { "Out" };
     staple::ControlStrip strip;
-    staple::ViewSelector views;
 
     staple::Knob preDelay;
     std::unique_ptr<juce::SliderParameterAttachment> preDelayAttachment;
