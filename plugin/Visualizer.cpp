@@ -43,7 +43,6 @@ Visualizer::Visualizer (PluginProcessor& p)
                           *p.parameterState().getParameter (ids::highDecayId) }, true),
       processor (p)
 {
-    staple::setHelp (viewSwitch(), "Show Tail, Room, Field or Frequency", "View");
     // The Frequency view's EQs, each a display with eq1's floating node card (no Band panel), one shown at a time (the tabs pick
     // it). The Post EQ's display reads the Analyzer's taps, and the Decay EQ draws its spectra.
     postEq.analyzerShown = [this] { return view() == View::frequency; };

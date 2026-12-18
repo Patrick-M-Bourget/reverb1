@@ -459,7 +459,8 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
     juce::KeyboardFocusTraverser traverser;
     const auto all = traverser.getAllComponents (host.editor.get());
     const auto at = [&all] (juce::Component* c) { return std::find (all.begin(), all.end(), c) - all.begin(); };
-    const std::vector<juce::Component*> order { &body.viewSelector(),
+    const std::vector<juce::Component*> order { &body.viewSwitch().segment (0),
+                                                &body.viewSwitch().segment (3),
                                                 &body.freezeButton(),
                                                 &body.syncButton(),
                                                 &body.preDelayKnob(),
@@ -1030,7 +1031,10 @@ TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
     CHECK (freeze.hasMomentaryHold());
     CHECK (freeze.getIcon() == staple::Icon::freeze);
     CHECK (freeze.getTitle() == "Freeze");
-    CHECK (freeze.getBounds() == plugkit::ui::TimeEffectView::freezeBounds (bodyOf (host).viewSelector().getBounds()));
+    auto& tabs = bodyOf (host).viewSwitch();
+    CHECK (tabs.isVisible());
+    const auto tabBounds = bodyOf (host).getLocalArea (&tabs, tabs.getLocalBounds());
+    CHECK (freeze.getBounds() == plugkit::ui::TimeEffectView::freezeBounds (tabBounds));
     // A quick click: on at the press, and still on after the release.
     const auto centre = freeze.getLocalBounds().getCentre().toFloat();
     const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
@@ -1243,10 +1247,10 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
     auto& picture = body.visualizer();
     auto& eq = picture.eq();
     auto& display = eq.display();
-    body.viewSelector().pick (3);
+    click (body.viewSwitch().segment (3));
     host.settle (200);
     CHECK (host.processor.view() == reverb1::PluginProcessor::View::frequency);
-    CHECK (body.viewSelector().currentName() == "Frequency");
+    CHECK (body.viewSwitch().chosen() == 3);
     CHECK (display.isVisible());
     CHECK (picture.plotArea().getY() <= static_cast<float> (display.getY()) + 1.0f);
 
@@ -1337,12 +1341,12 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
     CHECK_FALSE (decayEq.display().isVisible());
 
     // Another view hides the EQ.
-    body.viewSelector().pick (0);
+    click (body.viewSwitch().segment (0));
     host.settle (50);
     CHECK_FALSE (display.isVisible());
 
     // The view is saved with the session and comes back.
-    body.viewSelector().pick (3);
+    click (body.viewSwitch().segment (3));
     host.settle (50);
     const auto saved = harness::savedXml (host.processor);
     CHECK (saved->toString().contains ("frequency"));
@@ -1353,7 +1357,7 @@ TEST_CASE ("Frequency shows what plays: the input's spectrum and the reverb's, f
     Editor host;
     auto& body = bodyOf (host);
     const auto& picture = body.visualizer();
-    body.viewSelector().pick (3);
+    click (body.viewSwitch().segment (3));
     host.settle (100);
     playHits (host, 1.0);
     // The hits are a 440 Hz tone: both spectra show it well above the floor, and far above 5 kHz.
