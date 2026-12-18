@@ -7,8 +7,8 @@
 // behind the bulge.
 //
 // The strip, left to right, in three sizes (small 56, medium 92 and the 168 wheel, tokens::knob::refined), spaced as
-// Pro-R 2's (tokens::strip: small knobs 104 apart, 120 to a medium one, 180 to the wheel): Pre-delay (a Sync tab over
-// it, a music note), Character, Shimmer (Shimmer Pitch on its hairline ring, a detent per interval) and Distance; the
+// Pro-R 2's (tokens::strip: small knobs 104 apart, 120 to a medium one, 180 to the wheel): Pre-delay (a Sync note at
+// the upper right), Character, Shimmer (Shimmer Pitch on its hairline ring, a detent per interval) and Distance; the
 // Decay wheel in the middle (plugkit's Wheel), rising into the bulge, the decay time and the Space's name always in its
 // face, Size as a satellite on its upper-right rim showing its value and the Space as a dot per choice round its upper
 // left; then Tone, Low Cut, Width and Mix. Duck is on Mix's ring (Pat's point 3). Over Mix, a Duck & Gate tab: its power
@@ -81,8 +81,7 @@ public:
     juce::StringArray labels() const;
     // The ID of the host parameter the Pre-delay knob sets now: its Note Value while Sync is on, else Pre-delay.
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
-    juce::Button& syncButton() { return sync.face(); }
-    staple::SectionTab& syncTab() { return sync; }
+    juce::Button& syncButton() { return sync; }
     staple::IconButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
     staple::IconButton& holdSyncButton() { return holdSync; }
@@ -114,7 +113,8 @@ private:
     std::unique_ptr<juce::SliderParameterAttachment> preDelayAttachment;
     juce::String preDelayAttachedTo;
     staple::Wheel wheel;
-    staple::SectionTab sync { "Sync" };
+    staple::IconButton sync { "Sync", staple::Icon::note };
+    std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment;
     staple::IconButton clear { "Clear Duck & Gate", staple::Icon::close };
     staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
