@@ -15,6 +15,7 @@
 #include "plugkit/ui/PresetBar.h"
 #include "plugkit/ui/staple/Fonts.h"
 #include "plugkit/ui/staple/Help.h"
+#include "plugkit/ui/staple/LookAndFeel.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -999,22 +1000,26 @@ TEST_CASE ("The view's hints (L and R, your input) show only while the pointer i
     CHECK (picture.hintAlpha() < 0.01f);
 }
 
-TEST_CASE ("Freeze tints the view ice blue, the state light reading Frozen, and lights the Freeze button")
+TEST_CASE ("Freeze lights its icon and temporarily replaces the view accent with ice blue")
 {
     Editor host;
     auto& body = bodyOf (host);
     auto& picture = body.visualizer();
     host.settle();
     CHECK_FALSE (picture.isFrozen());
-    CHECK (picture.accent() == staple::tokens::colour::curveMain);
+    CHECK (picture.accent() == staple::tokens::colour::text1);
+    picture.setColour (staple::LookAndFeel::accentId, staple::tokens::colour::greenAccent);
+    CHECK (picture.accent() == staple::tokens::colour::greenAccent);
     host.processor.setFreeze (true);
     host.settleUntil ([&] { return picture.isFrozen(); });
     CHECK (picture.isFrozen());
     CHECK (picture.accent() == staple::tokens::colour::freeze);
-    CHECK (body.freezeButton().getToggleState());
+    CHECK (body.freezeButton().isLit());
     host.processor.setFreeze (false);
     host.settleUntil ([&] { return ! picture.isFrozen(); });
     CHECK_FALSE (picture.isFrozen());
+    CHECK_FALSE (body.freezeButton().isLit());
+    CHECK (picture.accent() == staple::tokens::colour::greenAccent);
 }
 
 TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
@@ -1023,6 +1028,9 @@ TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
     auto& freeze = bodyOf (host).freezeButton();
     host.settle();
     CHECK (freeze.hasMomentaryHold());
+    CHECK (freeze.getIcon() == staple::Icon::freeze);
+    CHECK (freeze.getTitle() == "Freeze");
+    CHECK (freeze.getBounds() == plugkit::ui::TimeEffectView::freezeBounds (bodyOf (host).viewSelector().getBounds()));
     // A quick click: on at the press, and still on after the release.
     const auto centre = freeze.getLocalBounds().getCentre().toFloat();
     const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };

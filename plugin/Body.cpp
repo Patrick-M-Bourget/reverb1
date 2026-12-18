@@ -1,3 +1,4 @@
+#include "plugkit/ui/TimeEffectView.h"
 #include "Body.h"
 
 #include "Parameters.h"
@@ -116,12 +117,7 @@ Body::Body (PluginProcessor& p)
     sync.setToggle (parameter (ids::preDelaySyncId));
     staple::setHelp (sync.face(), "Pre-delay in Note Values at the host's tempo", "Sync");
 
-    freeze.setClickingTogglesState (true);
-    // A click holds it on; pressed and held, it freezes only while held (Pro-R 2's Freeze).
-    freeze.setMomentaryHold (true);
-    staple::setHelp (freeze, "Hold what rings: click to keep it, or press and hold to freeze only while held", "Freeze");
-    // A compact pill on the visualizer's top bar, as delay1's.
-    freeze.setCompact (staple::Icon::freeze);
+    plugkit::ui::TimeEffectView::configureFreeze (freeze, "Holds the current reverb tail.");
     // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
     // load.
     freeze.setToggleState (processor.freezeOn(), juce::dontSendNotification);
@@ -383,8 +379,7 @@ void Body::resized()
         const auto switchAt = picture.viewSwitch().getBounds() + picture.getPosition();
         const int w = static_cast<int> (staple::tokens::tab::selectorWidth), h = static_cast<int> (staple::tokens::tab::selectorHeight);
         views.setBounds (switchAt.getX(), switchAt.getCentreY() - h / 2, w, h);
-        freeze.setBounds (juce::Rectangle<int> (freeze.idealWidth(), PillButton::compactHeight)
-                              .withPosition (views.getRight() + layout::gap, views.getBounds().getCentreY() - PillButton::compactHeight / 2));
+        freeze.setBounds (plugkit::ui::TimeEffectView::freezeBounds (views.getBounds()));
     }
 
     // The knobs' centres from the wheel's, as Pro-R 2 spaces them, closer together where the window is narrower.
