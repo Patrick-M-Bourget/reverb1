@@ -82,7 +82,6 @@ Body::Body (PluginProcessor& p)
                        "The kind of space: Room, Chamber, Hall or Plate. Click one, or drag between them to blend");
     wheel.setLook (staple::Knob::Look::refined);
     staple::useDecayEntry (wheel.knob());
-    staple::useUnitEntry (duckGate.firstKnob(), "ms");
 
     // The multi-function knobs: Shimmer Pitch on Shimmer's ring (a detent per interval), Duck on Mix's (Pat's point 3).
     const auto makeRing = [this] (staple::Knob& dial, const char* id, const juce::String& help) {
@@ -142,52 +141,19 @@ Body::Body (PluginProcessor& p)
     addChildComponent (duckGate);
     duckGateRow.setCard (duckGate, duckGateRow, [this] { return cardArea(); });
 
-    // The card: the Gate's threshold fader over the key's level, its on switch at the top, the Key choice under it, and
-    // the Gate's Release with Hold on its ring.
-    gateOn.setClickingTogglesState (true);
-    gateOn.setTitle ("Gate");
-    staple::setHelp (gateOn, "Turns the Gate on or off", "Gate");
-    gateOn.setLitColour (colour::dynRange);
-    gateAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateId), gateOn);
-    auto& fader = duckGate.threshold();
-    // Auto Gate at the fader's top step: the threshold follows the key, and Release follows Hold.
-    fader.setAuto ("Auto", "A");
-    gateThresholdAttachment = std::make_unique<staple::ThresholdAttachment> (fader, parameter (ids::gateThresholdId),
-                                                                            &parameter (ids::gateAutoId),
-                                                                            &processor.session().editHistory());
-    fader.readLevel = [this] { return keyDb; };
-    fader.setName (parameter (ids::gateThresholdId).getName (64));
-    fader.setTitle (parameter (ids::gateThresholdId).getName (64));
-    staple::setHelp (fader, "Stop with the key: the space stops when the key falls under this, or at Auto, wherever the key plays. The bar is the key's level",
-                     "Gate Threshold");
-    duckGate.setIcons (&clear, &gateOn);
+    using Binding = plugkit::ui::WetGateBinding;
+    duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
+    wetGate = std::make_unique<Binding> (duckGate, gateOn,
+                                         Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
+                                                               parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
+                                         processor.session().editHistory(), &clear);
+    duckGate.threshold().readLevel = [this] { return keyDb; };
     duckGate.setMiddle (&keyChip);
     staple::setHelp (keyChip, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
-    duckGate.setAccentColour (colour::dynRange);
-    duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
     auto& release = duckGate.firstKnob();
-    release.setGlyph (staple::Icon::release);
-    release.setBipolar (false);
-    release.setName (parameter (ids::gateReleaseId).getName (64));
-    release.setTitle (parameter (ids::gateReleaseId).getName (64));
-    staple::setHelp (release, "How fast it closes", parameter (ids::gateReleaseId).getName (64));
-    releaseAttachment = std::make_unique<juce::SliderParameterAttachment> (parameter (ids::gateReleaseId), release);
-    release.textFromValueFunction = [] (double plain) { return readoutText (ids::gateReleaseId, plain); };
-    holdRing = makeRing (release, ids::gateHoldId, "Set how long the gate stays open before release begins.");
-    holdNoteRing = makeRing (release, ids::gateHoldNoteId, "Set how long the gate stays open in beats, up to one second.");
-    holdNoteRing->textFromValueFunction = [] (double choice) { return parameters::noteValueNames()[juce::roundToInt (choice)]; };
-    holdNoteRing->spokenValue = holdNoteRing->textFromValueFunction;
-    staple::useNoteEntry (*holdNoteRing, noteValueCount);
-    for (auto* r : { holdRing.get(), holdNoteRing.get() })
-        r->setColour (colour::dynRange);
-    // Sync, a music note over Release and Hold's ring, as Pre-delay's: Gate Hold in Note Values at the host's tempo.
-    holdSync.setClickingTogglesState (true);
-    holdSync.setTitle (parameter (ids::gateHoldSyncId).getName (64));
-    holdSync.setLitColour (colour::dynRange);
-    staple::setHelp (holdSync, "Gate Hold in Note Values at the host's tempo", "Sync");
-    holdSyncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::gateHoldSyncId), holdSync);
-    duckGate.setKnobIcon (&holdSync);
-    attachHold (processor.heldSettings());
+    holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
+    holdNoteRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldNoteId));
+    wetGate->bindHold (*holdRing, *holdNoteRing, holdSync, parameter (ids::gateHoldSyncId), parameter (ids::gateHoldNoteId));
 
     // Tab goes as the eye does: the view and Freeze on its top bar, then the strip left to right, each knob's icons
     // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), and the card after Mix's ring.
@@ -206,16 +172,6 @@ Body::Body (PluginProcessor& p)
     attachPreDelay (processor.heldSettings());
     setView (processor.view());
     tick (0.0);
-}
-
-void Body::attachHold (const Settings& settings)
-{
-    auto& wanted = settings.gateHoldSync ? *holdNoteRing : *holdRing;
-    if (wanted.getParentComponent() == &duckGate)
-        return;
-    auto& other = settings.gateHoldSync ? *holdRing : *holdNoteRing;
-    other.setVisible (false);
-    duckGate.addRing (wanted);
 }
 
 Body::~Body()
@@ -313,14 +269,6 @@ void Body::tick (double seconds)
     if (freeze.getToggleState() != settings.freeze)
         freeze.setToggleState (settings.freeze, juce::dontSendNotification);
     attachPreDelay (settings);
-    attachHold (settings);
-
-    // What does nothing now is greyed: the Gate's fader, Release and Hold while it is off, and Release under Auto,
-    // which sets it from Hold (Hold, on Release's ring, stays lit).
-    if (duckGate.threshold().isEnabled() != settings.gateOn)
-        duckGate.threshold().setEnabled (settings.gateOn);
-    if (const bool releaseOn = settings.gateOn && ! settings.gateAuto; duckGate.firstKnob().isEnabled() != releaseOn)
-        duckGate.firstKnob().setEnabled (releaseOn);
     if (! (settings == shown))
     {
         for (auto& k : knobs)

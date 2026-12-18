@@ -397,9 +397,19 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     CHECK (card.isParentOf (&body.keyChoice()));
     CHECK (card.threshold().getTitle() == host.parameter (ids::gateThresholdId).getName (64));
 
+    auto& releaseDial = card.firstKnob();
+    auto& freeRing = body.ring (ids::gateHoldId);
+    const auto dragHold = [&] {
+        const auto start = releaseDial.getFaceCentre().translated (0, -releaseDial.getFaceRadius() - 4.0f);
+        const auto before = freeRing.getValue();
+        drag (releaseDial, start, start.translated (0, before < freeRing.getMaximum() / 2 ? -30.0f : 30.0f));
+        CHECK (freeRing.getValue() != before);
+    };
     // The Gate off greys its fader, Release and Hold.
     host.set (ids::gateId, 0.0f);
     host.settle();
+    CHECK_FALSE (freeRing.isEnabled());
+    CHECK_FALSE (body.holdSyncButton().isEnabled());
     CHECK_FALSE (card.threshold().isEnabled());
     CHECK_FALSE (card.firstKnob().isEnabled());
     host.set (ids::gateId, 1.0f);
@@ -414,6 +424,7 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     CHECK (card.threshold().isEnabled());
     CHECK_FALSE (card.firstKnob().isEnabled());
     CHECK (body.ring (ids::gateHoldId).isEnabled());
+    dragHold();
     host.set (ids::gateAutoId, 0.0f);
     host.set (ids::gateThresholdId, -30.0f);
     host.settle();
@@ -423,8 +434,8 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     // Sync, a note over Release, puts Gate Hold in Note Values: the ring then sets the Note Value.
     auto& sync = body.holdSyncButton();
     CHECK (card.isParentOf (&sync));
-    CHECK (sync.getBounds().getCentreX() == card.firstKnob().getBounds().getCentreX());
-    CHECK (sync.getBottom() <= card.firstKnob().getY() + 8);
+    CHECK (sync.getX() > card.firstKnob().getBounds().getCentreX());
+    CHECK (sync.getBottom() < card.firstKnob().getBounds().getCentreY());
     CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
     sync.setToggleState (true, juce::sendNotificationSync);
     host.settle();
@@ -438,6 +449,9 @@ TEST_CASE ("Open sets Duck & Gate on a card over the display above Mix: the Gate
     sync.setToggleState (false, juce::sendNotificationSync);
     host.settle();
     CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
+
+    dragHold();
+    CHECK (noteRing.getValue() == noteRing.getMaximum());
 
     // It stays open as the editor closes and opens again, though no Preset or session holds it.
     reopen (host);
