@@ -86,7 +86,7 @@ public:
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
     juce::Button& syncButton() { return sync.face(); }
     staple::SectionTab& syncTab() { return sync; }
-    PillButton& freezeButton() { return freeze; }
+    staple::IconButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
     staple::IconButton& holdSyncButton() { return holdSync; }
 
@@ -120,7 +120,7 @@ private:
     staple::Wheel wheel;
     staple::SectionTab sync { "Sync" };
     staple::IconButton clear { "Clear Duck & Gate", staple::Icon::close };
-    PillButton freeze { "Freeze", staple::tokens::colour::freeze };
+    staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
     std::unique_ptr<juce::ButtonParameterAttachment> gateAttachment, holdSyncAttachment;

@@ -2,14 +2,13 @@
 
 // The editor's readouts. Its colours are Staple's tokens (Freeze's ice is tokens::colour::freeze, the tail's and the
 // handles' amber curveMain, Duck and the Gate's red dynRange, as delay1's and gate1's), and its controls are the suite's, from plugkit's Staple (LabelledKnob, HeroControl,
-// PillButton, SegmentedSwitch and ControlSlab), as delay1's and gate1's are.
+// SegmentedSwitch and ControlSlab), as delay1's and gate1's are.
 
 #include "reverb1/Settings.h"
 #include "plugkit/ui/staple/Tokens.h"
 #include "plugkit/ui/staple/controls/ControlSlab.h"
 #include "plugkit/ui/staple/controls/HeroControl.h"
 #include "plugkit/ui/staple/controls/LabelledKnob.h"
-#include "plugkit/ui/staple/controls/PillButton.h"
 #include "plugkit/ui/staple/controls/SegmentedSwitch.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -29,7 +28,6 @@ juce::String decayReadout (double seconds);
 using staple::ControlSlab;
 using staple::HeroControl;
 using staple::LabelledKnob;
-using staple::PillButton;
 using staple::SegmentedSwitch;
 
 
