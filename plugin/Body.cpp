@@ -81,6 +81,8 @@ Body::Body (PluginProcessor& p)
     wheel.setStopDots (parameter (ids::spaceId), parameters::spaceNames(),
                        "The kind of space: Room, Chamber, Hall or Plate. Click one, or drag between them to blend");
     wheel.setLook (staple::Knob::Look::refined);
+    staple::useDecayEntry (wheel.knob());
+    staple::useUnitEntry (duckGate.firstKnob(), "ms");
 
     // The multi-function knobs: Shimmer Pitch on Shimmer's ring (a detent per interval), Duck on Mix's (Pat's point 3).
     const auto makeRing = [this] (staple::Knob& dial, const char* id, const juce::String& help) {
@@ -173,6 +175,8 @@ Body::Body (PluginProcessor& p)
     holdNoteRing = makeRing (release, ids::gateHoldNoteId, "Gate Hold, on Release's ring: how long it stays open, in Note Values");
     holdNoteRing->textFromValueFunction = [] (double choice) { return parameters::noteValueNames()[juce::roundToInt (choice)]; };
     holdNoteRing->spokenValue = holdNoteRing->textFromValueFunction;
+    staple::useUnitEntry (*holdRing, "ms");
+    staple::useNoteEntry (*holdNoteRing, noteValueCount);
     for (auto* r : { holdRing.get(), holdNoteRing.get() })
         r->setColour (colour::dynRange);
     // Sync, a music note over Release and Hold's ring, as Pre-delay's: Gate Hold in Note Values at the host's tempo.
@@ -270,18 +274,10 @@ void Body::attachPreDelay (const Settings& settings)
     preDelay.setTitle (p.getName (64));
     preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, preDelay);
     preDelay.textFromValueFunction = [id] (double plain) { return readoutText (id, plain); };
-    // While Sync is on, a note typed into Pre-delay reads as plugkit's ParseValue reads one ("1/8", "1/4d", "1/8t", or a
-    // bare "d" or "t" for the current note dotted or as a triplet), held to reverb1's 1/64 to 1/2; anything else as
-    // the parameter's own text.
     if (settings.preDelaySync)
-        preDelay.valueFromTextFunction = [&p, this] (const juce::String& text) {
-            const auto current = plugkit::noteValueAt (juce::roundToInt (preDelay.getValue()), noteValueCount);
-            if (const auto typed = staple::parseNoteValue (text, current))
-                return static_cast<double> (plugkit::noteValueIndex (*typed, noteValueCount));
-            return static_cast<double> (p.convertFrom0to1 (p.getValueForText (text)));
-        };
+        staple::useNoteEntry (preDelay, noteValueCount);
     else
-        preDelay.valueFromTextFunction = nullptr;
+        staple::useUnitEntry (preDelay, "ms");
     preDelayAttachedTo = id;
 }
 
