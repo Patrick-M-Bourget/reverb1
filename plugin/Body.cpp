@@ -106,12 +106,13 @@ Body::Body (PluginProcessor& p)
     for (auto* r : { shimmerPitchRing.get(), duckRing.get() })
         addAndMakeVisible (*r);
 
-    // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); Sync a tab above it, a music
-    // note (Pat's choice).
+    // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); the note sits on its upper right.
     staple::setHelp (preDelay, preDelayHint, "Pre-delay");
-    sync.setIcon (staple::Icon::note);
-    sync.setToggle (parameter (ids::preDelaySyncId));
-    staple::setHelp (sync.face(), "Pre-delay in Note Values at the host's tempo", "Sync");
+    sync.setClickingTogglesState (true);
+    sync.setTitle ("Pre-delay Sync");
+    sync.setLitColour (colour::dynRange);
+    syncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::preDelaySyncId), sync);
+    staple::setHelp (sync, "Pre-delay in Note Values at the host's tempo", "Sync");
 
     plugkit::ui::TimeEffectView::configureFreeze (freeze, "Holds the current reverb tail.");
     // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
@@ -383,7 +384,7 @@ void Body::resized()
     const int m = stripTokens::mediumToWheel, s1 = m + stripTokens::toMedium, s2 = s1 + stripTokens::smallPitch,
               s3 = s2 + stripTokens::smallPitch;
 
-    // Pre-delay, its name drawn by the body, Sync's tab over it.
+    // Pre-delay, its name drawn by the body, Sync anchored to its upper right.
     {
         const int side = preDelay.getIdealSize();
         const int x = at (-s3);
@@ -402,10 +403,10 @@ void Body::resized()
     for (auto [r, k] : { std::pair { shimmerPitchRing.get(), shimmerKnob }, std::pair { duckRing.get(), mixKnob } })
         r->setBounds (getLocalArea (&k->knob(), k->knob().getLocalBounds()));
 
-    // The tabs on one row under the strip's line: Sync over Pre-delay, Duck & Gate over Mix (inside the strip).
+    // Duck & Gate stays on the strip edge above Mix.
     const int tabTop = line + tabGap;
     const int tabHeight = staple::SectionTab::idealHeight();
-    sync.setBounds (juce::Rectangle<int> (sync.idealWidth(), tabHeight).withPosition (at (-s3) - sync.idealWidth() / 2, tabTop));
+    sync.setBounds (staple::Wheel::cornerBounds (preDelay, *this, staple::Wheel::Corner::upperRight));
     {
         const int w = duckGateRow.idealWidth();
         const int x = std::min (at (s3) - w / 2, stripBounds.getRight() - layout::gap - w);

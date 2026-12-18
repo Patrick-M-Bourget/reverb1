@@ -204,17 +204,17 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK (body.preDelayKnob().getLook() == staple::Knob::Look::refined);
     CHECK (body.ring (ids::shimmerPitchId).getStyle() == staple::ParameterRing::Style::hairline);
     CHECK (body.ring (ids::duckId).getStyle() == staple::ParameterRing::Style::hairline);
-    // Sync's tab over Pre-delay; Shimmer Pitch on Shimmer's ring and Duck on Mix's.
-    const auto syncTab = body.syncTab().getBounds();
-    CHECK (syncTab.getBottom() <= body.preDelayKnob().getY() + 10);
-    CHECK (std::abs (syncTab.getCentreX() - body.preDelayKnob().getBounds().getCentreX()) <= 1);
+    const auto sync = body.syncButton().getBounds();
+    CHECK (sync == staple::Wheel::cornerBounds (body.preDelayKnob(), body, staple::Wheel::Corner::upperRight));
+    CHECK (sync.getCentreX() > body.preDelayKnob().getBounds().getCentreX());
+    CHECK (sync.getCentreY() < body.preDelayKnob().getBounds().getCentreY());
     CHECK (body.ring (ids::shimmerPitchId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::shimmerId).knob(), body.labelledKnob (ids::shimmerId).knob().getLocalBounds()));
     CHECK (body.ring (ids::duckId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::mixId).knob(), body.labelledKnob (ids::mixId).knob().getLocalBounds()));
     CHECK (staple::helpAt (&body.ring (ids::duckId)).text.startsWith ("Lower the reverb while the input plays"));
     // Duck & Gate's tab over Mix, unlit until it does something; its card closed.
     CHECK (body.duckGateTab().isVisible());
     CHECK_FALSE (body.duckGateTab().isLit());
-    CHECK (body.duckGateTab().getY() == syncTab.getY());
+    CHECK (body.duckGateTab().getBottom() < body.labelledKnob (ids::mixId).getBounds().getCentreY());
     CHECK_FALSE (body.duckGatePanel().isVisible());
 }
 
