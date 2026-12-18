@@ -162,6 +162,7 @@ Body::Body (PluginProcessor& p)
     duckGate.setAccentColour (colour::dynRange);
     duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
     auto& release = duckGate.firstKnob();
+    release.setGlyph (staple::Icon::release);
     release.setBipolar (false);
     release.setName (parameter (ids::gateReleaseId).getName (64));
     release.setTitle (parameter (ids::gateReleaseId).getName (64));
