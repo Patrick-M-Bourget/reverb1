@@ -97,10 +97,11 @@ Body::Body (PluginProcessor& p)
         staple::setHelp (*made, help, parameter (id).getName (64));
         return made;
     };
-    shimmerPitchRing = makeRing (shimmerKnob->knob(), ids::shimmerPitchId, "Shimmer Pitch, on Shimmer's ring: interval the tail climbs");
+    shimmerPitchRing = makeRing (shimmerKnob->knob(), ids::shimmerPitchId, "Shift the tail by -12, +7, +12, +19 or +24 semitones.");
     shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
     shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
-    duckRing = makeRing (mixKnob->knob(), ids::duckId, "Duck, on Mix's ring: dip the space while you play");
+    staple::useSemitoneEntry (*shimmerPitchRing);
+    duckRing = makeRing (mixKnob->knob(), ids::duckId, "Lower the reverb while the input plays so the dry sound stays clear.");
     duckRing->setColour (colour::dynRange);
     for (auto* r : { shimmerPitchRing.get(), duckRing.get() })
         addAndMakeVisible (*r);
@@ -171,11 +172,10 @@ Body::Body (PluginProcessor& p)
     staple::setHelp (release, "How fast it closes", parameter (ids::gateReleaseId).getName (64));
     releaseAttachment = std::make_unique<juce::SliderParameterAttachment> (parameter (ids::gateReleaseId), release);
     release.textFromValueFunction = [] (double plain) { return readoutText (ids::gateReleaseId, plain); };
-    holdRing = makeRing (release, ids::gateHoldId, "Gate Hold, on Release's ring: how long it stays open");
-    holdNoteRing = makeRing (release, ids::gateHoldNoteId, "Gate Hold, on Release's ring: how long it stays open, in Note Values");
+    holdRing = makeRing (release, ids::gateHoldId, "Set how long the gate stays open before release begins.");
+    holdNoteRing = makeRing (release, ids::gateHoldNoteId, "Set how long the gate stays open in beats, up to one second.");
     holdNoteRing->textFromValueFunction = [] (double choice) { return parameters::noteValueNames()[juce::roundToInt (choice)]; };
     holdNoteRing->spokenValue = holdNoteRing->textFromValueFunction;
-    staple::useUnitEntry (*holdRing, "ms");
     staple::useNoteEntry (*holdNoteRing, noteValueCount);
     for (auto* r : { holdRing.get(), holdNoteRing.get() })
         r->setColour (colour::dynRange);

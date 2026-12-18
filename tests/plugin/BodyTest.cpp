@@ -210,7 +210,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK (std::abs (syncTab.getCentreX() - body.preDelayKnob().getBounds().getCentreX()) <= 1);
     CHECK (body.ring (ids::shimmerPitchId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::shimmerId).knob(), body.labelledKnob (ids::shimmerId).knob().getLocalBounds()));
     CHECK (body.ring (ids::duckId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::mixId).knob(), body.labelledKnob (ids::mixId).knob().getLocalBounds()));
-    CHECK (staple::helpAt (&body.ring (ids::duckId)).text.endsWith ("dip the space while you play"));
+    CHECK (staple::helpAt (&body.ring (ids::duckId)).text.startsWith ("Lower the reverb while the input plays"));
     // Duck & Gate's tab over Mix, unlit until it does something; its card closed.
     CHECK (body.duckGateTab().isVisible());
     CHECK_FALSE (body.duckGateTab().isLit());
@@ -525,6 +525,20 @@ TEST_CASE ("The Pre-delay knob sets the Note Value while Sync is on, the time in
     host.settleUntil ([&] { return body.preDelayKnob().tooltipValue() == "45 ms"; });
     CHECK (body.preDelayParameterId() == ids::preDelayId);
     CHECK (body.preDelayKnob().tooltipValue() == "45 ms");
+}
+
+TEST_CASE ("Shimmer Pitch accepts the displayed semitones and leaves Shimmer unchanged")
+{
+    Editor host;
+    auto& pitch = bodyOf (host).ring (ids::shimmerPitchId);
+    const auto amount = host.value (ids::shimmerId);
+    REQUIRE (pitch.commitTypedText ("+7 st"));
+    CHECK_THAT (host.value (ids::shimmerPitchId), WithinAbs (1.0, 1.0e-3));
+    CHECK_FALSE (pitch.commitTypedText ("+9 st"));
+    CHECK_THAT (host.value (ids::shimmerPitchId), WithinAbs (1.0, 1.0e-3));
+    REQUIRE (pitch.commitTypedText ("-12"));
+    CHECK_THAT (host.value (ids::shimmerPitchId), WithinAbs (0.0, 1.0e-3));
+    CHECK_THAT (host.value (ids::shimmerId), WithinAbs (amount, 1.0e-3));
 }
 
 TEST_CASE ("Typed values take plugkit's shortcuts: a k for thousands on Tone, a % on Mix")
