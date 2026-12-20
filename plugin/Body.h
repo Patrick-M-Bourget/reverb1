@@ -1,5 +1,7 @@
 #pragma once
 
+#include "plugkit/ui/WetGateBinding.h"
+
 // reverb1's editor body, in FabFilter Pro-R 2's compact layout and proportions (Pat, 2026-12-14; ideas and measurements,
 // not its look), in plugkit's refined look: the visualizer (Visualizer.h) fills the window, with plugkit's Output Meter
 // at its right, and every control sits in one strip along the bottom (plugkit's ControlStrip: no slab and no dividers,
@@ -119,18 +121,15 @@ private:
     staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
-    std::unique_ptr<juce::ButtonParameterAttachment> gateAttachment, holdSyncAttachment;
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
                  *lowCutKnob = nullptr, *widthKnob = nullptr, *mixKnob = nullptr;
-    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing, holdNoteRing;
-    // Puts Hold's ring on Release: its time, or its Note Value while Gate Hold Sync is on.
-    void attachHold (const Settings& settings);
     staple::SectionTab duckGateRow { "Duck & Gate" };
     staple::SlideOutPanel duckGate;
+    // Ring destructors detach from the knobs, including Release inside duckGate.
+    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing, holdNoteRing;
     staple::ChoiceChip keyChip;
-    std::unique_ptr<staple::ThresholdAttachment> gateThresholdAttachment;
-    std::unique_ptr<juce::SliderParameterAttachment> releaseAttachment;
+    std::unique_ptr<plugkit::ui::WetGateBinding> wetGate;
     // The key's level as last read, for the Gate's fader.
     double keyDb = plugkit::levelFloorDb;
     // Pre-delay's name, which the body draws on the strip's name line.
