@@ -53,7 +53,7 @@ Body::Body (PluginProcessor& p)
       preDelay (smallKnob),
       wheel (parameter (ids::decayId), "Decay", refined::wheel, [] (double seconds) { return decayReadout (seconds); },
              "How long it rings"),
-      duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Gate Release", "Release", "Unused", ""),
+      duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Gate Release", "RELEASE", "Unused", ""),
       keyChip (parameter (ids::keySourceId), p.session().editHistory(), {})
 {
     setName ("Body");
