@@ -103,11 +103,11 @@ void Visualizer::syncOptions()
     current = processor.heldSettings();
     auto* note = dynamic_cast<juce::AudioParameterChoice*> (processor.parameterState().getParameter (ids::preDelayNoteId));
     setOptions ({ .space = static_cast<ReverbVisualizer::Space> (current.space),
-                  .freeze = current.freeze, .gateOn = current.gateOn, .gateAuto = current.gateAuto,
+                  .freeze = current.freeze, .gateOn = ! current.duckGateBypass && current.gateOn, .gateAuto = current.gateAuto,
                   .gateHoldMs = current.gateHoldMs, .gateReleaseMs = current.gateReleaseMs,
-                  .gateThresholdDb = current.gateThresholdDb, .shimmer = current.shimmer, .duck = current.duck,
+                  .gateThresholdDb = current.gateThresholdDb, .shimmer = current.shimmer, .duck = current.duckGateBypass ? 0.0 : current.duck,
                   .preDelayNote = current.preDelaySync ? note : nullptr, .bpm = processor.tempo() });
-    setMessage (current.keySource == KeySource::sidechain && ! processor.sidechainConnected() ? juce::String (missingSidechainText) : juce::String());
+    setMessage (! current.duckGateBypass && current.keySource == KeySource::sidechain && ! processor.sidechainConnected() ? juce::String (missingSidechainText) : juce::String());
 }
 
 void Visualizer::update (const PluginProcessor::Levels& levels, double seconds)

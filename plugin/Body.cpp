@@ -70,7 +70,7 @@ Body::Body (PluginProcessor& p)
 
     // The strip, left to right; Distance and Tone a step larger, as Pro-R 2's.
     characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob, staple::Icon::character);
-    shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Rising octaves", smallKnob, staple::Icon::shimmer);
+    shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Blend a pitch-shifted tail. Set the interval on the outer ring.", smallKnob, staple::Icon::shimmer);
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob, staple::Icon::distance);
     toneKnob = &addKnob (ids::toneId, "Brightness", "Dark to bright; darker highs also die sooner", mediumKnob, staple::Icon::tone);
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space", smallKnob, staple::Icon::lowCut);
@@ -135,6 +135,7 @@ Body::Body (PluginProcessor& p)
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
                                                                parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
                                          processor.session().editHistory(), &clear);
+    wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing);
     Binding::configureKey (duckGate, keyChip, [this] { return keyDb; });
     auto& release = duckGate.firstKnob();
     holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
