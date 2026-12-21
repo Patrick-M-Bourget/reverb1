@@ -24,6 +24,7 @@ using View = PluginProcessor::View;
 
 namespace
 {
+constexpr auto mixHint = "Blend dry and wet. Use 100% on a return. The outer ring sets Duck.";
 const char* preDelayHint = "Gap before the space";
 
 // Shimmer Pitch's detents read as the mockups do ("+12"), one an interval of shimmerIntervals; its parameter's names
@@ -74,8 +75,8 @@ Body::Body (PluginProcessor& p)
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob, staple::Icon::distance);
     toneKnob = &addKnob (ids::toneId, "Brightness", "Dark to bright; darker highs also die sooner", mediumKnob, staple::Icon::tone);
     lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space", smallKnob, staple::Icon::lowCut);
-    widthKnob = &addKnob (ids::widthId, "Width", "Stereo size", smallKnob, staple::Icon::width);
-    mixKnob = &addKnob (ids::mixId, "Mix", "How much space you hear", smallKnob, staple::Icon::mix);
+    widthKnob = &addKnob (ids::widthId, "Width", "Set the wet stereo width. 0% is mono, 100% keeps the original width.", smallKnob, staple::Icon::width);
+    mixKnob = &addKnob (ids::mixId, "Mix", mixHint, smallKnob, staple::Icon::mix);
 
     // Decay's wheel: Size on its rim, the Space as its dots (Space left the footer).
     wheel.setSatellite (parameter (ids::sizeId), "Size", [] (double plain) { return readoutText (ids::sizeId, plain); }, "Room size");
@@ -101,7 +102,7 @@ Body::Body (PluginProcessor& p)
     shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
     shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
     staple::useSemitoneEntry (*shimmerPitchRing);
-    duckRing = makeRing (mixKnob->knob(), ids::duckId, "Lower the reverb while the input plays so the dry sound stays clear.");
+    duckRing = makeRing (mixKnob->knob(), ids::duckId, "Lower the reverb while the selected key plays. Also available in Duck & Gate.");
     duckRing->setColour (colour::dynRange);
     for (auto* r : { shimmerPitchRing.get(), duckRing.get() })
         addAndMakeVisible (*r);
@@ -250,6 +251,9 @@ void Body::tick (double seconds)
     attachPreDelay (settings);
     if (! (settings == shown))
     {
+        if (settings.duckGateBypass != shown.duckGateBypass)
+            mixKnob->setHint (settings.duckGateBypass ? "Blend dry and wet. Switch Duck & Gate back on above Mix to edit the ring."
+                                                     : mixHint);
         for (auto& k : knobs)
             k->repaint();
         wheel.repaint();
