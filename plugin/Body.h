@@ -112,6 +112,7 @@ private:
     staple::Knob preDelay;
     std::unique_ptr<juce::SliderParameterAttachment> preDelayAttachment;
     juce::String preDelayAttachedTo;
+    bool preDelayLimited = false;
     staple::Wheel wheel;
     staple::IconButton sync { "Sync", staple::Icon::note };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment;

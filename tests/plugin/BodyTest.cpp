@@ -518,6 +518,35 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
     CHECK (at (order.back()) < static_cast<std::ptrdiff_t> (all.size()));
 }
 
+TEST_CASE ("Synced Pre-delay reports the line limit only while the tempo is too slow")
+{
+    struct PlayHead : juce::AudioPlayHead
+    {
+        double bpm = 30.0;
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo position;
+            position.setBpm (bpm);
+            position.setIsPlaying (true);
+            return position;
+        }
+    } playHead;
+    Editor host;
+    auto& knob = bodyOf (host).preDelayKnob();
+    host.processor.setPlayHead (&playHead);
+    host.set (ids::preDelaySyncId, 1.0f);
+    host.set (ids::preDelayNoteId, noteChoice (plugkit::NoteLength::half));
+    playHits (host, 0.1);
+    host.settleUntil ([&] { return staple::helpAt (&knob).text.startsWith ("Limited"); });
+    CHECK (staple::helpAt (&knob).text.startsWith ("Limited to 2.00 s at this tempo"));
+    playHead.bpm = 60.0;
+    playHits (host, 0.1);
+    host.settleUntil ([&] { return staple::helpAt (&knob).text == "Gap before the space"; });
+    CHECK (staple::helpAt (&knob).text == "Gap before the space");
+    CHECK (knob.tooltipValue() == "1/2");
+    host.processor.setPlayHead (nullptr);
+}
+
 TEST_CASE ("The Pre-delay knob sets the Note Value while Sync is on, the time in ms while off")
 {
     Editor host;
