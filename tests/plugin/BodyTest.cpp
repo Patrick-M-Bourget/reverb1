@@ -12,6 +12,7 @@
 #include "plugkit/test/EditorHarness.h"
 #include "plugkit/ui/KeyMeter.h"
 #include "plugkit/ui/FooterSelector.h"
+#include "plugkit/ui/FooterReadout.h"
 #include "plugkit/ui/PresetBar.h"
 #include "plugkit/ui/staple/Fonts.h"
 #include "plugkit/ui/staple/Help.h"
@@ -323,6 +324,32 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     CHECK (host.processor.heldSettings().space == reverb1::Space::hall);
     CHECK (std::abs (host.processor.heldSettings().spaceMorph - 0.5) < 0.02);
     CHECK (history.undoSteps() == steps + 1);
+}
+
+TEST_CASE ("Duck in the card follows the Mix ring independently of Gate and Mix")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    body.duckGateTab().setOpen (true);
+    host.settle (300);
+    auto& panel = body.duckGatePanel();
+    auto* amount = harness::findChild<plugkit::ui::FooterReadout> (panel);
+    REQUIRE (amount != nullptr);
+    REQUIRE (amount->isShowing());
+    CHECK (amount->isEnabled());
+    CHECK (panel.getLocalBounds().contains (amount->getBounds()));
+    CHECK_FALSE (amount->getBounds().intersects (body.keyChoice().getBounds()));
+    const double mix = body.labelledKnob (ids::mixId).knob().getValue();
+    host.set (ids::duckId, 100.0f);
+    host.settle();
+    CHECK (amount->getButtonText().contains ("100%"));
+    amount->setting().setValue (42.0, juce::sendNotificationSync);
+    host.settle();
+    CHECK (std::abs (body.ring (ids::duckId).getValue() - 42.0) < 0.01);
+    CHECK (juce::exactlyEqual (mix, body.labelledKnob (ids::mixId).knob().getValue()));
+    host.set (ids::duckGateBypassId, 1.0f);
+    host.settle();
+    CHECK_FALSE (amount->isEnabled());
 }
 
 TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is on; X in its card puts both back as one undo step; power bypasses them")

@@ -119,7 +119,7 @@ Body::Body (PluginProcessor& p)
         return settings.duck > 0.0 || settings.gateOn;
     };
     clear.setTitle ("Clear Duck & Gate");
-    staple::setHelp (clear, "Puts Duck and the Gate back, so they do nothing", "Clear Duck & Gate");
+    staple::setHelp (clear, "Reset Duck to zero and turn Gate off. Undo restores both.", "Clear Duck & Gate");
     clear.onClick = [this] {
         auto& duck = parameter (ids::duckId);
         auto& gate = parameter (ids::gateId);
@@ -134,7 +134,7 @@ Body::Body (PluginProcessor& p)
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
                                                                parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
                                          processor.session().editHistory(), &clear);
-    wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing);
+    wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing, parameter (ids::duckId));
     Binding::configureKey (duckGate, keyChip, [this] { return keyDb; });
     auto& release = duckGate.firstKnob();
     holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
