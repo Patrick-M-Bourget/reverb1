@@ -1,3 +1,4 @@
+#include "plugkit/ui/TimeEffectActions.h"
 #include "plugkit/ui/TimeEffectView.h"
 #include "Body.h"
 
@@ -107,17 +108,9 @@ Body::Body (PluginProcessor& p)
 
     // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); the note sits on its upper right.
     staple::setHelp (preDelay, preDelayHint, "Pre-delay");
-    sync.setClickingTogglesState (true);
-    sync.setTitle ("Pre-delay Sync");
-    sync.setLitColour (colour::dynRange);
-    syncAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (ids::preDelaySyncId), sync);
-    staple::setHelp (sync, "Pre-delay in Note Values at the host's tempo", "Sync");
-
-    plugkit::ui::TimeEffectView::configureFreeze (freeze, "Holds the current reverb tail.");
-    // Freeze is no host parameter (PluginProcessor::setFreeze): the button sets it, and tick shows it turned off by a
-    // load.
-    freeze.setToggleState (processor.freezeOn(), juce::dontSendNotification);
-    freeze.onClick = [this] { processor.setFreeze (freeze.getToggleState()); };
+    namespace action = plugkit::ui::timeEffect;
+    syncAttachment = action::bindSync (sync, parameter (ids::preDelaySyncId), action::Target::preDelay);
+    action::bindFreeze (freeze, "Holds the current reverb tail.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
 
     // Duck & Gate: a tab over Mix, lit while Duck is up or the Gate is on; its power the bypass, its face or » opening the
     // card over the display, X in the card.
@@ -227,14 +220,8 @@ void Body::attachPreDelay (const Settings& settings)
         return;
     preDelayAttachment.reset();
     auto& p = parameter (id);
-    preDelay.setName (p.getName (64));
-    preDelay.setTitle (p.getName (64));
     preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, preDelay);
-    preDelay.textFromValueFunction = [id] (double plain) { return readoutText (id, plain); };
-    if (settings.preDelaySync)
-        staple::useNoteEntry (preDelay, noteValueCount);
-    else
-        staple::useUnitEntry (preDelay, "ms");
+    plugkit::ui::timeEffect::configureTime (preDelay, p, settings.preDelaySync, false);
     preDelayAttachedTo = id;
 }
 
@@ -266,8 +253,7 @@ void Body::tick (double seconds)
     keyDb = levels.keyDb;
 
     const auto settings = processor.heldSettings();
-    if (freeze.getToggleState() != settings.freeze)
-        freeze.setToggleState (settings.freeze, juce::dontSendNotification);
+    plugkit::ui::timeEffect::showFreeze (freeze, settings.freeze);
     attachPreDelay (settings);
     if (! (settings == shown))
     {
