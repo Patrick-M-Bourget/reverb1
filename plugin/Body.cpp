@@ -140,9 +140,7 @@ Body::Body (PluginProcessor& p)
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
                                                                parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
                                          processor.session().editHistory(), &clear);
-    duckGate.threshold().readLevel = [this] { return keyDb; };
-    duckGate.setMiddle (&keyChip);
-    staple::setHelp (keyChip, "What Duck and the Gate listen to: your input, or a sidechain from your DAW", "Key");
+    Binding::configureKey (duckGate, keyChip, [this] { return keyDb; });
     auto& release = duckGate.firstKnob();
     holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
     holdNoteRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldNoteId));
@@ -292,8 +290,7 @@ void Body::resized()
     auto top = area.withBottom (line);
     auto meters = top.removeFromRight (outputMeterWidth).withBottom (stripBounds.getY());
     top.removeFromRight (layout::gap);
-    outputLabel.setBounds (meters.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
-    output.setBounds (meters);
+    outputLabel.place (output, meters);
     picture.setBounds (top);
     picture.setCoveredBottom (staple::ControlStrip::coveredDisplay (wheelSide));
 
