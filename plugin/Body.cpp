@@ -127,14 +127,9 @@ Body::Body (PluginProcessor& p)
         processor.session().editHistory().setAsOneEdit ({ { &duck, duck.convertTo0to1 (0.0f) }, { &gate, 0.0f } });
     };
     duckGateRow.setPower (parameter (ids::duckGateBypassId));
-    staple::setHelp (*duckGateRow.powerButton(), "Turns Duck and the Gate off, keeping their settings", "Duck & Gate Bypass");
-    duckGateRow.setOpener ([this] (bool open) { processor.setDuckGateOpen (open); });
-    staple::setHelp (duckGateRow.face(), "Opens Duck and the Gate: dip the space while you play, or stop it with the key", "Duck & Gate");
-    staple::setHelp (*duckGateRow.openButton(), "Opens Duck and the Gate: dip the space while you play, or stop it with the key", "Duck & Gate");
     addChildComponent (duckGate);
-    duckGateRow.setCard (duckGate, duckGateRow, [this] { return picture.duckGateArea(); });
-
     using Binding = plugkit::ui::WetGateBinding;
+    Binding::attachTab (duckGateRow, duckGate, picture, [this] (bool open) { processor.setDuckGateOpen (open); });
     duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
     wetGate = std::make_unique<Binding> (duckGate, gateOn,
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
