@@ -132,7 +132,7 @@ Body::Body (PluginProcessor& p)
     staple::setHelp (duckGateRow.face(), "Opens Duck and the Gate: dip the space while you play, or stop it with the key", "Duck & Gate");
     staple::setHelp (*duckGateRow.openButton(), "Opens Duck and the Gate: dip the space while you play, or stop it with the key", "Duck & Gate");
     addChildComponent (duckGate);
-    duckGateRow.setCard (duckGate, duckGateRow, [this] { return cardArea(); });
+    duckGateRow.setCard (duckGate, duckGateRow, [this] { return picture.duckGateArea(); });
 
     using Binding = plugkit::ui::WetGateBinding;
     duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
@@ -231,15 +231,6 @@ void Body::setView (View v)
     picture.setView (v);
 }
 
-juce::Rectangle<int> Body::cardArea() const
-{
-    // Over the display, under the view tabs, down to the strip's line.
-    const auto display = picture.getBounds();
-    const int top = freeze.getBottom() + layout::gap;
-    const int bottom = strip.getY() + juce::roundToInt (strip.bulgeHeight());
-    return juce::Rectangle<int>::leftTopRightBottom (display.getX() + layout::gap, top, display.getRight() - layout::gap, bottom);
-}
-
 void Body::tick (double seconds)
 {
     // A restored session can change the view.
@@ -295,7 +286,7 @@ void Body::resized()
     picture.setCoveredBottom (staple::ControlStrip::coveredDisplay (wheelSide));
 
     // Keep the four views one click away and Freeze next to them, as in Delay1.
-    freeze.setBounds (plugkit::ui::TimeEffectView::freezeBounds (picture.viewSwitch().getBounds() + picture.getPosition()));
+    freeze.setBounds (picture.freezeTarget());
 
     // The knobs' centres from the wheel's, as Pro-R 2 spaces them, closer together where the window is narrower.
     const int centre = stripBounds.getCentreX();
@@ -354,7 +345,7 @@ void Body::resized()
                 duckGateRow.setOpen (true);
         }
         else if (duckGate.isCard())
-            duckGate.showAsCard (duckGateRow, cardArea(), &duckGateRow);
+            duckGate.showAsCard (duckGateRow, picture.duckGateArea(), &duckGateRow);
     }
 }
 

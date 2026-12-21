@@ -102,8 +102,6 @@ private:
     juce::RangedAudioParameter& parameter (const juce::String& id);
     // Attaches the Pre-delay knob to the parameter it sets now, if that changed.
     void attachPreDelay (const Settings& settings);
-    // Where the Duck & Gate card may float: over the display, inside its edges.
-    juce::Rectangle<int> cardArea() const;
 
     PluginProcessor& processor;
     Visualizer picture;

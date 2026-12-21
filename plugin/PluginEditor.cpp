@@ -31,14 +31,7 @@ Footer::Footer (PluginProcessor& p) : PluginFooter (p, p.parameterState(), p.ses
 PluginEditor::PluginEditor (PluginProcessor& p)
     : EditorShell (p, p.session(), { "reverb1", parameters::globalBypassId }), bodyComponent (p), footerComponent (p)
 {
-    content().addAndMakeVisible (bodyComponent);
-    bodyComponent.setExplicitFocusOrder (firstFocusOrder);
-    open (footerComponent);
-}
-
-void PluginEditor::layOutBody (juce::Rectangle<int> area)
-{
-    bodyComponent.setBounds (area);
+    open (bodyComponent, footerComponent);
 }
 
 } // namespace reverb1
