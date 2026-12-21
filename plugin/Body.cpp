@@ -107,7 +107,6 @@ Body::Body (PluginProcessor& p)
         addAndMakeVisible (*r);
 
     // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); the note sits on its upper right.
-    staple::setHelp (preDelay, preDelayHint, "Pre-delay");
     namespace action = plugkit::ui::timeEffect;
     syncAttachment = action::bindSync (sync, parameter (ids::preDelaySyncId), action::Target::preDelay);
     action::bindFreeze (freeze, "Holds the current reverb tail.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
@@ -210,13 +209,22 @@ juce::StringArray Body::labels() const { return { "Pre-delay" }; }
 void Body::attachPreDelay (const Settings& settings)
 {
     const juce::String id = settings.preDelaySync ? ids::preDelayNoteId : ids::preDelayId;
-    if (id == preDelayAttachedTo)
-        return;
-    preDelayAttachment.reset();
-    auto& p = parameter (id);
-    preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, preDelay);
-    plugkit::ui::timeEffect::configureTime (preDelay, p, settings.preDelaySync, false);
-    preDelayAttachedTo = id;
+    const bool rebind = id != preDelayAttachedTo;
+    if (rebind)
+    {
+        preDelayAttachment.reset();
+        auto& p = parameter (id);
+        preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, preDelay);
+        plugkit::ui::timeEffect::configureTime (preDelay, p, settings.preDelaySync, false);
+        preDelayAttachedTo = id;
+    }
+    // The host can change tempo without a knob or Sync edit.
+    const bool limited = settings.preDelaySync && plugkit::noteSeconds (settings.preDelayNote, processor.tempo()) > longestPreDelaySeconds;
+    if (limited != preDelayLimited || rebind)
+    {
+        preDelayLimited = limited;
+        plugkit::ui::timeEffect::showTimeHelp (preDelay, preDelayHint, limited, longestPreDelaySeconds);
+    }
 }
 
 View Body::view() const { return processor.view(); }
