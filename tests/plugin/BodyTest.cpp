@@ -143,7 +143,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     Editor host;
     auto& body = bodyOf (host);
     host.settle();
-    const std::pair<const char*, const char*> strip[] = { { ids::characterId, "Clean to lively to chorus" }, { ids::shimmerId, "Rising octaves" },
+    const std::pair<const char*, const char*> strip[] = { { ids::characterId, "Clean to lively to chorus" }, { ids::shimmerId, "Blend a pitch-shifted tail. Set the interval on the outer ring." },
                                                           { ids::distanceId, "Near to far" },  { ids::toneId, "Dark to bright; darker highs also die sooner" },
                                                           { ids::lowCutId, "Thin the space" }, { ids::widthId, "Stereo size" },
                                                           { ids::mixId, "How much space you hear" } };
@@ -350,10 +350,29 @@ TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is 
     icons.powerButton()->setToggleState (true, juce::sendNotificationSync);
     host.settle();
     CHECK (host.processor.heldSettings().duckGateBypass);
+    CHECK_FALSE (body.ring (ids::duckId).isEnabled());
+    CHECK (body.labelledKnob (ids::mixId).knob().isEnabled());
+    CHECK (icons.powerButton()->isEnabled());
+    icons.setOpen (true);
+    host.settle();
+    CHECK (body.duckGatePanel().isShowing());
+    CHECK_FALSE (body.gateButton().isEnabled());
+    CHECK_FALSE (body.clearButton().isEnabled());
+    CHECK_FALSE (body.keyChoice().isEnabled());
+    CHECK_FALSE (body.duckGatePanel().threshold().isEnabled());
+    CHECK_FALSE (body.holdSyncButton().isEnabled());
+    host.set (ids::gateAutoId, 0.0f);
+    host.settle();
+    CHECK_FALSE (body.duckGatePanel().firstKnob().isEnabled());
     CHECK (host.processor.heldSettings().gateOn);
     icons.powerButton()->setToggleState (false, juce::sendNotificationSync);
     host.settle();
     CHECK_FALSE (host.processor.heldSettings().duckGateBypass);
+    CHECK (body.gateButton().isEnabled());
+    CHECK (body.keyChoice().isEnabled());
+    CHECK (body.ring (ids::duckId).isEnabled());
+    CHECK (body.duckGatePanel().firstKnob().isEnabled());
+    icons.setOpen (false);
 
     // X: Duck to 0 and the Gate off, one undo step, and the row goes.
     host.set (ids::duckId, 50.0f);
@@ -774,6 +793,10 @@ TEST_CASE ("The LOWS and HIGHS handles hide while the tail is held (Freeze) and 
     host.set (ids::gateId, 1.0f);
     settleSpan (host);
     CHECK_FALSE (picture.hitTest (juce::roundToInt (picture.lowDecayPoint().x), juce::roundToInt (picture.lowDecayPoint().y)));
+    host.set (ids::duckGateBypassId, 1.0f);
+    settleSpan (host);
+    CHECK (picture.hitTest (juce::roundToInt (picture.lowDecayPoint().x), juce::roundToInt (picture.lowDecayPoint().y)));
+    host.set (ids::duckGateBypassId, 0.0f);
     host.set (ids::gateId, 0.0f);
     settleSpan (host);
     CHECK (picture.hitTest (juce::roundToInt (highs.x), juce::roundToInt (highs.y)));
