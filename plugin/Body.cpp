@@ -292,8 +292,7 @@ void Body::resized()
     auto top = area.withBottom (line);
     auto meters = top.removeFromRight (outputMeterWidth).withBottom (stripBounds.getY());
     top.removeFromRight (layout::gap);
-    outputLabel.setBounds (meters.removeFromBottom (plugkit::ui::MeterLabel::lineHeight));
-    output.setBounds (meters);
+    outputLabel.place (output, meters);
     picture.setBounds (top);
     picture.setCoveredBottom (staple::ControlStrip::coveredDisplay (wheelSide));
 
