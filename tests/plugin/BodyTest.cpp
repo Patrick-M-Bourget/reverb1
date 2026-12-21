@@ -146,8 +146,8 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     host.settle();
     const std::pair<const char*, const char*> strip[] = { { ids::characterId, "Clean to lively to chorus" }, { ids::shimmerId, "Blend a pitch-shifted tail. Set the interval on the outer ring." },
                                                           { ids::distanceId, "Near to far" },  { ids::toneId, "Dark to bright; darker highs also die sooner" },
-                                                          { ids::lowCutId, "Thin the space" }, { ids::widthId, "Stereo size" },
-                                                          { ids::mixId, "How much space you hear" } };
+                                                          { ids::lowCutId, "Thin the space" }, { ids::widthId, "Set the wet stereo width. 0% is mono, 100% keeps the original width." },
+                                                          { ids::mixId, "Blend dry and wet. Use 100% on a return. The outer ring sets Duck." } };
     int lastX = body.preDelayKnob().getBounds().getCentreX();
     const int nameLine = body.getLocalPoint (&body.labelledKnob (ids::mixId), juce::Point<int> (0, body.labelledKnob (ids::mixId).labelTop())).y;
     for (const auto& [id, hint] : strip)
@@ -211,7 +211,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK (sync.getCentreY() < body.preDelayKnob().getBounds().getCentreY());
     CHECK (body.ring (ids::shimmerPitchId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::shimmerId).knob(), body.labelledKnob (ids::shimmerId).knob().getLocalBounds()));
     CHECK (body.ring (ids::duckId).getBounds() == body.getLocalArea (&body.labelledKnob (ids::mixId).knob(), body.labelledKnob (ids::mixId).knob().getLocalBounds()));
-    CHECK (staple::helpAt (&body.ring (ids::duckId)).text.startsWith ("Lower the reverb while the input plays"));
+    CHECK (staple::helpAt (&body.ring (ids::duckId)).text.startsWith ("Lower the reverb while the selected key plays"));
     // Duck & Gate's tab over Mix, unlit until it does something; its card closed.
     CHECK (body.duckGateTab().isVisible());
     CHECK_FALSE (body.duckGateTab().isLit());
@@ -326,7 +326,7 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     CHECK (history.undoSteps() == steps + 1);
 }
 
-TEST_CASE ("Duck in the card follows the Mix ring independently of Gate and Mix")
+TEST_CASE ("Duck in the card follows the Mix ring independently of Gate, Mix and Width")
 {
     Editor host;
     auto& body = bodyOf (host);
@@ -339,7 +339,11 @@ TEST_CASE ("Duck in the card follows the Mix ring independently of Gate and Mix"
     CHECK (amount->isEnabled());
     CHECK (panel.getLocalBounds().contains (amount->getBounds()));
     CHECK_FALSE (amount->getBounds().intersects (body.keyChoice().getBounds()));
-    const double mix = body.labelledKnob (ids::mixId).knob().getValue();
+    host.set (ids::mixId, 100.0f);
+    host.set (ids::widthId, 73.0f);
+    host.settle();
+    auto& mixFace = body.labelledKnob (ids::mixId).knob();
+    const double mix = mixFace.getValue();
     host.set (ids::duckId, 100.0f);
     host.settle();
     CHECK (amount->getButtonText().contains ("100%"));
@@ -350,6 +354,14 @@ TEST_CASE ("Duck in the card follows the Mix ring independently of Gate and Mix"
     host.set (ids::duckGateBypassId, 1.0f);
     host.settle();
     CHECK_FALSE (amount->isEnabled());
+    CHECK (staple::helpAt (&mixFace).text.contains ("Switch Duck & Gate back on"));
+    CHECK (mixFace.isEnabled());
+    CHECK (body.labelledKnob (ids::widthId).knob().getValue() == 73.0);
+    host.set (ids::duckGateBypassId, 0.0f);
+    host.settle();
+    CHECK (staple::helpAt (&mixFace).text.contains ("outer ring sets Duck"));
+    CHECK (amount->isEnabled());
+    CHECK (amount->getButtonText().contains ("42%"));
 }
 
 TEST_CASE ("The Duck & Gate tab over Mix lights while Duck is up or the Gate is on; X in its card puts both back as one undo step; power bypasses them")
