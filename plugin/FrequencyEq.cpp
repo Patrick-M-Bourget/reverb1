@@ -3,6 +3,7 @@
 #include "Parameters.h"
 
 #include "plugkit/ui/AssumedSampleRate.h"
+#include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/staple/Tokens.h"
 
 #include <algorithm>
@@ -72,7 +73,7 @@ FrequencyEq::FrequencyEq (PluginProcessor& p, Layer layer)
         // A multiplier drawn as dB: 2x is +6 dB, 0.5x -6 dB.
         const eq::BandParameters::GainMapping multiplier { .toDb = [] (double times) { return 20.0 * std::log10 (std::max (times, 1.0e-6)); },
                                                            .fromDb = [] (double db) { return std::pow (10.0, db / 20.0); },
-                                                           .format = [] (double times) { return juce::String (times, 2) + juce::String::charToString (0x00d7); } };
+                                                           .format = plugkit::ui::valueText::decayMultiplier };
         bands.setFixed (lowDecaySlot, lowDecayBand());
         bands.setFixed (highDecaySlot, highDecayBand());
         bands.setGainMapping (lowDecaySlot, multiplier);
