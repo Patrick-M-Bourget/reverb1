@@ -52,7 +52,7 @@ TEST_CASE ("Mono and stereo tracks play out in stereo, with a stereo, mono or no
     CHECK_FALSE (processor.checkBusesLayoutSupported (layoutOf (juce::AudioChannelSet::create5point1(), none)));
 }
 
-TEST_CASE ("The Sidechain is never heard: a loud one leaves the output as it is")
+TEST_CASE ("Without Key Listen the Sidechain is never heard: a loud one leaves the output as it is")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     const auto mono = juce::AudioChannelSet::mono(), stereo = juce::AudioChannelSet::stereo();
@@ -157,5 +157,32 @@ TEST_CASE ("Duck activity follows the measured key and clears during bypass")
     set (processor, reverb1::parameters::duckGateBypassId, 1.0f);
     play();
     CHECK (processor.readLevels().duckReductionDb == 0.0);
+    processor.releaseResources();
+}
+
+TEST_CASE ("Key Listen hears a mono Sidechain shared with the right output and never comes back with a session")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    const auto mono = juce::AudioChannelSet::mono();
+    REQUIRE (processor.setBusesLayout (layoutOf (mono, mono)));
+    set (processor, reverb1::parameters::keySourceId, 1.0f);
+    processor.prepareToPlay (48000.0, 64);
+    processor.setKeyListen (true);
+    juce::AudioBuffer<float> audio (2, 257);
+    juce::MidiBuffer midi;
+    for (int block = 0; block < 64; ++block)
+    {
+        audio.clear();
+        std::fill_n (audio.getWritePointer (1), 257, 0.25f);
+        processor.processBlock (audio, midi);
+    }
+    for (int ch = 0; ch < 2; ++ch)
+        CHECK (std::all_of (audio.getReadPointer (ch), audio.getReadPointer (ch) + 257, [] (float sample) { return sample == 0.25f; }));
+
+    juce::MemoryBlock state;
+    processor.getStateInformation (state);
+    processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    CHECK_FALSE (processor.keyListen());
     processor.releaseResources();
 }

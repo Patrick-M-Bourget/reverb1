@@ -62,6 +62,7 @@
 #include "plugkit/Ducker.h"
 #include "plugkit/EarlyReflections.h"
 #include "plugkit/Freeze.h"
+#include "plugkit/KeyListen.h"
 #include "plugkit/KeySource.h"
 #include "plugkit/MeasuredAutoGain.h"
 #include "plugkit/OnePole.h"
@@ -211,6 +212,7 @@ private:
     plugkit::BandEq<4> postEq;
     plugkit::Smoother width;
     plugkit::DryWet dryWet;
+    plugkit::KeyListen keyListen;
     plugkit::InputStage inputStage;
     float blockInputPeak = 0.0f;
     plugkit::OutputStage output;

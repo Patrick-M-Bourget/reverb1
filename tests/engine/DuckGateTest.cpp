@@ -233,3 +233,54 @@ TEST_CASE ("Key Source Sidechain: the Sidechain keys Duck and the Gate, stereo o
         CHECK (std::abs (ratioDb (d[0], e[0], 24000, 48000) + 24.0) < 0.5);
     }
 }
+
+TEST_CASE ("Key Listen follows the selected detector input and stays out of the reverb tank")
+{
+    auto settings = wetHall();
+    settings.keySource = reverb1::KeySource::sidechain;
+    settings.duck = 0.3;
+    auto reference = prepared (settings);
+    auto listening = prepared (settings);
+    settings.keyListen = true;
+    listening->setSettings (settings);
+    const auto external = plugkit::test::noise (2, 24000, 123);
+    auto heard = tone (24000, 0.5f);
+    auto normal = heard;
+    play (*reference, normal, &external, 257);
+    play (*listening, heard, &external, 257);
+    for (std::size_t ch = 0; ch < 2; ++ch)
+        CHECK (std::equal (heard[ch].begin() + 12000, heard[ch].end(), external[ch].begin() + 12000));
+
+    settings.keyListen = false;
+    listening->setSettings (settings);
+    normal = heard = tone (24000, 0.0f);
+    play (*reference, normal);
+    play (*listening, heard);
+    CHECK (peak (normal[0], 12000, 24000) > 0.0f);
+    for (std::size_t ch = 0; ch < 2; ++ch)
+        CHECK (std::equal (heard[ch].begin() + 12000, heard[ch].end(), normal[ch].begin() + 12000));
+}
+
+TEST_CASE ("Key Listen hears trimmed Internal, silence for absent External and the normal bypass path under Global Bypass")
+{
+    auto settings = wetHall();
+    settings.keyListen = true;
+    settings.inputGainDb = -6.0;
+    auto engine = prepared (settings);
+    const auto input = tone (24000, 0.5f);
+    auto audio = input;
+    play (*engine, audio);
+    CHECK (std::abs (peak (audio[0], 12000, 24000) - 0.25059f) < 0.0001f);
+
+    settings.keySource = reverb1::KeySource::sidechain;
+    engine->setSettings (settings);
+    audio = input;
+    play (*engine, audio);
+    CHECK (peak (audio[0], 12000, 24000) == 0.0f);
+
+    settings.globalBypass = true;
+    engine = prepared (settings);
+    audio = input;
+    play (*engine, audio);
+    CHECK (audio == input);
+}

@@ -130,6 +130,12 @@ TEST_CASE ("Auto Gain brings the reverb back to the input's loudness, and holds 
     CHECK (std::abs (offDb) < 1.0);
     CHECK (std::abs (engine.autoGainDb()) > 1.0);
 
+    // Auditioning a detector should not change the gain when the listener returns to the mix.
+    const double correction = engine.autoGainDb();
+    engine.setSettings ({ .mix = 1.0, .keyListen = true, .autoGain = true });
+    playNoise (engine, 1.0);
+    CHECK (engine.autoGainDb() == correction);
+
     // Without it, the reverb plays at its own level, further off.
     reverb1::Engine plain;
     plain.setSettings ({ .mix = 1.0 });

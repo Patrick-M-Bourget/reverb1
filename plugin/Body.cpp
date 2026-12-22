@@ -55,7 +55,7 @@ Body::Body (PluginProcessor& p)
                                 static_cast<juce::Component*> (&outputLabel), static_cast<juce::Component*> (&strip),
                                 static_cast<juce::Component*> (&preDelay), static_cast<juce::Component*> (&sync),
                                 static_cast<juce::Component*> (&wheel),
-                                static_cast<juce::Component*> (&freeze) })
+                                static_cast<juce::Component*> (&freeze), static_cast<juce::Component*> (&keyListen) })
         addAndMakeVisible (*c);
 
     // Every control in the refined look.
@@ -104,6 +104,7 @@ Body::Body (PluginProcessor& p)
     // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); the note sits on its upper right.
     namespace action = plugkit::ui::timeEffect;
     syncAttachment = action::bindSync (sync, parameter (ids::preDelaySyncId), action::Target::preDelay);
+    action::bindKeyListen (keyListen, [&p] (bool held) { p.setKeyListen (held); });
     action::bindFreeze (freeze, "Holds the current reverb tail.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
 
     addAndMakeVisible (duckGateRow);
@@ -126,11 +127,12 @@ Body::Body (PluginProcessor& p)
     holdNoteRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldNoteId));
     wetGate->bindHold (*holdRing, *holdNoteRing, holdSync, parameter (ids::gateHoldSyncId), parameter (ids::gateHoldNoteId));
 
-    // Tab goes as the eye does: the view and Freeze on its top bar, then the strip left to right, each knob's icons
+    // Tab goes as the eye does: the view, Freeze and Key Listen on its top bar, then the strip left to right, each knob's icons
     // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), then Gate, Width and Duck.
     int order = 0;
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
-                                static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&preDelay),
+                                static_cast<juce::Component*> (&keyListen), static_cast<juce::Component*> (&sync),
+                                static_cast<juce::Component*> (&preDelay),
                                 static_cast<juce::Component*> (shimmerKnob),
                                 static_cast<juce::Component*> (shimmerPitchRing.get()), static_cast<juce::Component*> (distanceKnob),
                                 static_cast<juce::Component*> (&wheel), static_cast<juce::Component*> (toneKnob),
@@ -147,6 +149,7 @@ Body::Body (PluginProcessor& p)
 
 Body::~Body()
 {
+    processor.setKeyListen (false);
     duckGateRow.setOpener (nullptr);
 }
 
@@ -222,6 +225,15 @@ void Body::setView (View v)
     picture.setView (v);
 }
 
+void Body::visibilityChanged()
+{
+    if (! isShowing())
+    {
+        keyListen.setState (juce::Button::buttonNormal);
+        processor.setKeyListen (false);
+    }
+}
+
 void Body::tick (double seconds)
 {
     // A restored session can change the view.
@@ -235,6 +247,12 @@ void Body::tick (double seconds)
 
     const auto settings = processor.heldSettings();
     plugkit::ui::timeEffect::showFreeze (freeze, settings.freeze);
+    if (settings.globalBypass)
+        processor.setKeyListen (false);
+    keyListen.setEnabled (! settings.globalBypass);
+    const bool listening = processor.keyListen();
+    if (keyListen.getToggleState() != listening)
+        keyListen.setToggleState (listening, juce::dontSendNotification);
     attachPreDelay (settings);
     if (! (settings == shown))
     {
@@ -275,6 +293,7 @@ void Body::resized()
 
     // Keep the four views one click away and Freeze next to them, as in Delay1.
     freeze.setBounds (picture.freezeTarget());
+    keyListen.setBounds (picture.keyListenTarget());
 
     const auto pre = controls::layOut (strip, wheel, *shimmerKnob, *distanceKnob, *toneKnob, *characterKnob, *widthKnob,
                                      *shimmerPitchRing, *lowCutRing, *duckRing, duckGateRow);

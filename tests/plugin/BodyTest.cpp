@@ -508,6 +508,7 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
     const std::vector<juce::Component*> order { &body.viewSwitch().segment (0),
                                                 &body.viewSwitch().segment (3),
                                                 &body.freezeButton(),
+                                                &body.keyListenButton(),
                                                 &body.syncButton(),
                                                 &body.preDelayKnob(),
                                                 &body.labelledKnob (ids::shimmerId).knob(),
@@ -1157,6 +1158,46 @@ TEST_CASE ("Freeze lights its icon and temporarily replaces the view accent with
     CHECK_FALSE (picture.isFrozen());
     CHECK_FALSE (body.freezeButton().isLit());
     CHECK (picture.accent() == staple::tokens::colour::greenAccent);
+}
+
+TEST_CASE ("Key Listen beside Freeze releases on mouse up, keyboard focus loss, hide and editor close")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& listen = body.keyListenButton();
+    host.settle();
+    CHECK (listen.isShowing());
+    CHECK (listen.getIcon() == staple::Icon::headphones);
+    CHECK_FALSE (listen.getBounds().intersects (body.freezeButton().getBounds()));
+    CHECK (listen.getBounds() == body.visualizer().keyListenTarget());
+    listen.setState (juce::Button::buttonDown);
+    REQUIRE (host.processor.keyListen());
+    listen.setState (juce::Button::buttonNormal);
+    CHECK_FALSE (host.processor.keyListen());
+    listen.grabKeyboardFocus();
+    REQUIRE (host.hold (juce::KeyPress (juce::KeyPress::spaceKey)));
+    REQUIRE (host.processor.keyListen());
+    body.freezeButton().grabKeyboardFocus();
+    CHECK_FALSE (host.processor.keyListen());
+    host.release();
+
+    listen.setState (juce::Button::buttonDown);
+    REQUIRE (host.processor.keyListen());
+    body.setVisible (false);
+    CHECK_FALSE (host.processor.keyListen());
+    body.setVisible (true);
+    listen.setState (juce::Button::buttonDown);
+    REQUIRE (host.processor.keyListen());
+    host.set (ids::globalBypassId, 1.0f);
+    host.settleUntil ([&] { return ! listen.isEnabled(); });
+    CHECK_FALSE (host.processor.keyListen());
+    host.set (ids::globalBypassId, 0.0f);
+    host.settleUntil ([&] { return listen.isEnabled(); });
+    CHECK_FALSE (host.processor.keyListen());
+    listen.setState (juce::Button::buttonDown);
+    REQUIRE (host.processor.keyListen());
+    host.editor.reset();
+    CHECK_FALSE (host.processor.keyListen());
 }
 
 TEST_CASE ("Freeze holds while pressed: a click keeps it on, as before")
