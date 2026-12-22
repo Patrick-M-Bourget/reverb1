@@ -1,18 +1,14 @@
 #pragma once
 
 // The visualizer that fills the top of reverb1's editor, drawn from the Engine's Settings and the processor's level feed
-// (the spec's Layout and visualizer), in three views on one switch: Tail, Room and Field.
+// (the spec's Layout and visualizer), in four views on one switch: Tail, Room, Field and Frequency.
 //
 // Tail: time runs left to right after your input, level up and down from the centre line. Your input shows as a faint
 // grey picture travelling along it, Pre-delay as the gap before the space, the early reflections as thin amber ticks,
 // and the tail as a glowing slope that falls to -60 dB at Decay: a warm band for the lows, ringing for Decay times Low
-// Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. Five handles: the Pre-delay edge
-// sideways sets Pre-delay (the nearest Note Value while Sync is on), the top of the tail up and down sets Tone, the
-// tail's end sideways sets Decay, and a handle on each band's lower edge, LOWS and HIGHS, sideways stretches that band:
-// Low Decay and High Decay (hidden while the tail is held, by Freeze or an Infinite Decay, and while the Gate is on).
-// The tail's head builds up over a time that follows Character, and a knee on its top edge where the build-up ends sets
-// Character sideways: early for a hard, dense start, late for a soft swell. With the Gate on the view fits the short gated tail, a red line where the gate closes
-// after Gate Hold. Duck draws plugkit's Duck band along the top and bottom edges, deeper where the key plays.
+// Decay, and a paler one inside it for the highs, ringing for Decay times High Decay. PlugKit places and names the six Tail handles.
+// Brightness is the vertical ring. Pre-delay, Character, Decay, Low Decay and High Decay move horizontally.
+// The band handles hide during Freeze, Infinite or Gate. Gate also hides Decay if the gate cuts off the end.
 //
 // Room: the Space as a room in perspective (Room, Chamber, Hall), its size following the Space and Size, with a
 // glowing dot for your sound, a listener's dot, the early reflections as rays off its walls and the tail as a haze; a
@@ -88,19 +84,12 @@ public:
     // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows, and the decay time at hz.
     const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const;
     double decaySecondsAt (double hz) const;
-    // The readouts on the value pills: "Pre-delay · 20 ms", "Tone · 7 kHz", "Decay · 2.4 s", "Size · 100%",
-    // "Distance · 40%", "Width · 100%", and with the Gate on "Gate closes · hold 250 ms".
+    // PlugKit supplies Brightness, the decay multipliers and Gate from the same settings as the Space study.
     juce::String preDelayReadout() const override;
-    juce::String toneReadout() const override;
     juce::String decayReadout() const override;
-    // "Low Decay · " and "High Decay · " with the multiplier, on a pill while their handle is lit.
-    juce::String lowDecayReadout() const override;
-    juce::String highDecayReadout() const override;
     juce::String sizeReadout() const override;
     juce::String distanceReadout() const override;
     juce::String widthReadout() const override;
-    juce::String gateReadout() const override;
-
     juce::String characterReadout() const override;
 
 private:

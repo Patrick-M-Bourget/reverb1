@@ -1,4 +1,4 @@
-#include "plugkit/ui/TimeEffectActions.h"
+#include "plugkit/ui/ReverbControls.h"
 #include "plugkit/ui/TimeEffectView.h"
 #include "Body.h"
 
@@ -40,9 +40,6 @@ juce::StringArray intervalNames()
 View viewAt (int index) { return index == 1 ? View::room : index == 2 ? View::field : index == 3 ? View::frequency : View::tail; }
 
 namespace refined = staple::tokens::knob::refined;
-namespace stripTokens = staple::tokens::strip;
-// The gap between a tab and the knob under it, and under the strip's names.
-constexpr int tabGap = 4, bottomGap = 12;
 } // namespace
 
 Body::Body (PluginProcessor& p)
@@ -70,11 +67,10 @@ Body::Body (PluginProcessor& p)
     preDelay.onLitChange = [this] { repaint (preDelayLabel); };
 
     // The strip, left to right; Distance and Tone a step larger, as Pro-R 2's.
-    characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob, staple::Icon::character);
     shimmerKnob = &addKnob (ids::shimmerId, "Shimmer", "Blend a pitch-shifted tail. Set the interval on the outer ring.", smallKnob, staple::Icon::shimmer);
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob, staple::Icon::distance);
-    toneKnob = &addKnob (ids::toneId, "Brightness", "Dark to bright; darker highs also die sooner", mediumKnob, staple::Icon::tone);
-    lowCutKnob = &addKnob (ids::lowCutId, "Low Cut", "Thin the space", smallKnob, staple::Icon::lowCut);
+    toneKnob = &addKnob (ids::toneId, "Tone", {}, mediumKnob, staple::Icon::tone);
+    characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob, staple::Icon::character);
     widthKnob = &addKnob (ids::widthId, "Width", "Set the wet stereo width. 0% is mono, 100% keeps the original width.", smallKnob, staple::Icon::width);
     mixKnob = &addKnob (ids::mixId, "Mix", mixHint, smallKnob, staple::Icon::mix);
 
@@ -85,7 +81,7 @@ Body::Body (PluginProcessor& p)
     wheel.setLook (staple::Knob::Look::refined);
     staple::useDecayEntry (wheel.knob());
 
-    // The multi-function knobs: Shimmer Pitch on Shimmer's ring (a detent per interval), Duck on Mix's (Pat's point 3).
+    // Shimmer Pitch, Low Cut and Duck share the same ring interaction.
     const auto makeRing = [this] (staple::Knob& dial, const char* id, const juce::String& help) {
         auto made = std::make_unique<staple::ParameterRing> (dial, parameter (id), staple::ParameterRing::Fill::fromStart);
         made->setStyle (staple::ParameterRing::Style::hairline);
@@ -102,9 +98,11 @@ Body::Body (PluginProcessor& p)
     shimmerPitchRing->textFromValueFunction = [] (double choice) { return intervalNames()[juce::roundToInt (choice)]; };
     shimmerPitchRing->spokenValue = shimmerPitchRing->textFromValueFunction;
     staple::useSemitoneEntry (*shimmerPitchRing);
+    lowCutRing = std::make_unique<staple::ParameterRing> (toneKnob->knob(), parameter (ids::lowCutId));
+    plugkit::ui::reverbControls::configureTone (*toneKnob, *lowCutRing);
     duckRing = makeRing (mixKnob->knob(), ids::duckId, "Lower the reverb while the selected key plays. Also available in Duck & Gate.");
     duckRing->setColour (colour::dynRange);
-    for (auto* r : { shimmerPitchRing.get(), duckRing.get() })
+    for (auto* r : { shimmerPitchRing.get(), lowCutRing.get(), duckRing.get() })
         addAndMakeVisible (*r);
 
     // Pre-delay: its knob sets the time, or its Note Value while Sync is on (attachPreDelay); the note sits on its upper right.
@@ -147,10 +145,11 @@ Body::Body (PluginProcessor& p)
     int order = 0;
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
                                 static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&preDelay),
-                                static_cast<juce::Component*> (characterKnob), static_cast<juce::Component*> (shimmerKnob),
+                                static_cast<juce::Component*> (shimmerKnob),
                                 static_cast<juce::Component*> (shimmerPitchRing.get()), static_cast<juce::Component*> (distanceKnob),
                                 static_cast<juce::Component*> (&wheel), static_cast<juce::Component*> (toneKnob),
-                                static_cast<juce::Component*> (lowCutKnob), static_cast<juce::Component*> (widthKnob),
+                                static_cast<juce::Component*> (lowCutRing.get()), static_cast<juce::Component*> (characterKnob),
+                                static_cast<juce::Component*> (widthKnob),
                                 static_cast<juce::Component*> (&duckGateRow), static_cast<juce::Component*> (mixKnob),
                                 static_cast<juce::Component*> (duckRing.get()), static_cast<juce::Component*> (&duckGate) })
         c->setExplicitFocusOrder (++order);
@@ -185,6 +184,8 @@ LabelledKnob& Body::addKnob (const juce::String& parameterId, const juce::String
 
 staple::ParameterRing& Body::ring (const juce::String& parameterId)
 {
+    if (parameterId == ids::lowCutId)
+        return *lowCutRing;
     if (parameterId == ids::duckId)
         return *duckRing;
     if (parameterId == ids::gateHoldId)
@@ -273,14 +274,9 @@ void Body::paintOverChildren (juce::Graphics& g)
 void Body::resized()
 {
     auto area = getLocalBounds();
-    // The strip's rows: the tabs, the knobs (the tallest small or medium knob with its name) and a gap under the names.
-    int knobHeight = preDelay.getIdealSize() + LabelledKnob::gap + LabelledKnob::labelHeight;
-    for (auto& k : knobs)
-        knobHeight = std::max (knobHeight, k->idealHeight());
-    const int tabRow = staple::SectionTab::idealHeight() + tabGap;
-    const int stripHeight = tabRow + knobHeight + bottomGap;
+    namespace controls = plugkit::ui::reverbControls;
     const float wheelSide = wheel.knob().getDiameter();
-    const auto stripBounds = staple::ControlStrip::bounds (area, stripHeight, wheelSide);
+    const auto stripBounds = controls::stripBounds (area, *toneKnob, wheelSide);
     strip.setBounds (stripBounds);
     const int line = staple::ControlStrip::displayBottom (stripBounds, wheelSide);
 
@@ -296,52 +292,12 @@ void Body::resized()
     // Keep the four views one click away and Freeze next to them, as in Delay1.
     freeze.setBounds (picture.freezeTarget());
 
-    // The knobs' centres from the wheel's, as Pro-R 2 spaces them, closer together where the window is narrower.
-    const int centre = stripBounds.getCentreX();
-    strip.setBulge (static_cast<float> (centre - stripBounds.getX()), wheelSide);
-    const int reach = stripTokens::mediumToWheel + stripTokens::toMedium + 2 * stripTokens::smallPitch;
-    const int half = reach + juce::roundToInt (refined::small);
-    const double fit = std::min (1.0, static_cast<double> (stripBounds.getWidth() / 2 - layout::gap) / half);
-    const auto at = [&] (int offset) { return centre + static_cast<int> (std::lround (offset * fit)); };
-    const int nameTop = stripBounds.getBottom() - bottomGap - LabelledKnob::labelHeight;
-    const int pitch = static_cast<int> (std::lround (stripTokens::smallPitch * fit));
-
-    // A knob centred at x, its name on the strip's name line.
-    const auto place = [&] (LabelledKnob& k, int x) {
-        const int w = std::max (pitch, k.knob().getIdealSize());
-        k.setBounds (x - w / 2, nameTop - k.labelTop(), w, k.idealHeight());
-    };
-    const int m = stripTokens::mediumToWheel, s1 = m + stripTokens::toMedium, s2 = s1 + stripTokens::smallPitch,
-              s3 = s2 + stripTokens::smallPitch;
-
-    // Pre-delay, its name drawn by the body, Sync anchored to its upper right.
-    {
-        const int side = preDelay.getIdealSize();
-        const int x = at (-s3);
-        preDelay.setBounds (x - side / 2, nameTop - LabelledKnob::gap - side, side, side);
-        preDelayLabel = { x - pitch / 2, nameTop, pitch, LabelledKnob::labelHeight };
-    }
-    place (*characterKnob, at (-s2));
-    place (*shimmerKnob, at (-s1));
-    place (*distanceKnob, at (-m));
-    // The Decay wheel, its name on the name line, rising into the bulge.
-    wheel.setBounds (centre - wheel.idealWidth() / 2, nameTop - wheel.labelTop(), wheel.idealWidth(), wheel.idealHeight());
-    place (*toneKnob, at (m));
-    place (*lowCutKnob, at (s1));
-    place (*widthKnob, at (s2));
-    place (*mixKnob, at (s3));
-    for (auto [r, k] : { std::pair { shimmerPitchRing.get(), shimmerKnob }, std::pair { duckRing.get(), mixKnob } })
-        r->setBounds (getLocalArea (&k->knob(), k->knob().getLocalBounds()));
-
-    // Duck & Gate stays on the strip edge above Mix.
-    const int tabTop = line + tabGap;
-    const int tabHeight = staple::SectionTab::idealHeight();
+    const auto pre = controls::layOut (strip, wheel, *shimmerKnob, *distanceKnob, *toneKnob, *characterKnob, *widthKnob, *mixKnob,
+                                     *shimmerPitchRing, *lowCutRing, *duckRing, duckGateRow);
+    const int side = preDelay.getIdealSize();
+    preDelay.setBounds (pre.getCentreX() - side / 2, pre.getY() - side / 2, side, side);
+    preDelayLabel = { pre.getX(), pre.getBottom(), pre.getWidth(), LabelledKnob::labelHeight };
     sync.setBounds (staple::Wheel::cornerBounds (preDelay, *this, staple::Wheel::Corner::upperRight));
-    {
-        const int w = duckGateRow.idealWidth();
-        const int x = std::min (at (s3) - w / 2, stripBounds.getRight() - layout::gap - w);
-        duckGateRow.setBounds (x, tabTop, w, tabHeight);
-    }
 
     // The card the processor holds open comes back with the editor; an open card follows the layout.
     if (! getLocalBounds().isEmpty())

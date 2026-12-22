@@ -126,8 +126,6 @@ plugkit::ui::Session::Config sessionConfig (juce::File userSettingsFile, juce::F
     // The root type is the saved state's, reverb1. The extension and the type are permanent once released: a Preset
     // file keeps both.
     config.presetFileExtension = ".reverb1preset";
-    // Lock Mix, in the preset bar, keeps Mix when a Preset loads.
-    config.mixParameterId = parameters::mixId;
     config.factoryPresets = factoryPresets (config.presetFileExtension);
     config.stateVersion = PluginProcessor::stateVersion;
     config.migrate = [freezeOff = std::move (freezeOff)] (juce::ValueTree& state) {
@@ -209,7 +207,7 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
     const auto sidechainBuffer = getBusBuffer (buffer, true, 1);
     const int samples = main.getNumSamples();
     const int keyChannels = std::min (sidechainBuffer.getNumChannels(), 2);
-    // The level feed: the input's peak before the Engine plays it, and the key's (getMagnitude allocates nothing).
+    // Measure the external key separately. Input trim applies only to the main signal.
     const auto magnitude = [samples] (const juce::AudioBuffer<float>& audio, int channels) {
         float peak = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
@@ -219,10 +217,7 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
     const float sidechainLevel = magnitude (sidechainBuffer, keyChannels);
     if (sidechainLevel > 0.0f && ! sidechainHeard.load (std::memory_order_relaxed))
         sidechainHeard.store (true, std::memory_order_relaxed);
-    const float inputLevel = magnitude (main, getMainBusNumInputChannels());
-    raise (inputPeak, inputLevel);
-    // Keyed by the Sidechain, the key is the Sidechain's, silent while none is connected.
-    raise (keyPeak, settings.keySource == KeySource::sidechain ? sidechainLevel : inputLevel);
+    float inputLevel = 0.0f;
 
     // A mono track feeds both sides: its input is copied to the second channel, which the host's buffer may share with
     // the Sidechain's first, so the Sidechain is copied aside first, a piece at a time.
@@ -249,7 +244,10 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
             mainPointers[static_cast<std::size_t> (ch)] = main.getWritePointer (ch, start);
         const ConstAudioBlock sidechain { keyPointers.data(), keyChannels, length };
         engine.process ({ mainPointers.data(), main.getNumChannels(), length }, keyChannels > 0 ? &sidechain : nullptr);
+        inputLevel = std::max (inputLevel, engine.lastInputPeak());
     }
+    raise (inputPeak, inputLevel);
+    raise (keyPeak, settings.keySource == KeySource::sidechain ? sidechainLevel : inputLevel);
     for (int ch = 0; ch < std::min (main.getNumChannels(), static_cast<int> (outputLevels.size())); ++ch)
         outputLevels[static_cast<std::size_t> (ch)].process (main.getReadPointer (ch), samples);
 }

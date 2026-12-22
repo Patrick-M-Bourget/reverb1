@@ -158,6 +158,9 @@ public:
     // The tail's level for these settings (see the wet level, above), before Distance, as a gain. Any thread.
     static double lateLevelFor (const Settings& settings);
 
+    // Audio thread only, after process(). Includes input gain and balance.
+    float lastInputPeak() const { return blockInputPeak; }
+
 private:
     // Hands the current settings and transport to every stage, at once with snap.
     void apply (bool snap);
@@ -206,6 +209,7 @@ private:
     plugkit::Smoother width;
     plugkit::DryWet dryWet;
     plugkit::InputStage inputStage;
+    float blockInputPeak = 0.0f;
     plugkit::OutputStage output;
     plugkit::MeasuredAutoGain autoGain;
     std::atomic<double> autoGainNow { 0.0 };

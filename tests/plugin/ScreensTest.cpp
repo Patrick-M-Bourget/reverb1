@@ -1,6 +1,6 @@
 // The editor at its default size, at 2x, with a hall ringing, for a design review: the advanced row closed, opened by
 // the footer's Advanced, and Freeze on; then each view (Tail, Room, Field) ringing and frozen; then the help strip
-// saying what Tone does with the pointer on it, and eq1's output popover open from the footer; Tail's LOWS and HIGHS handles at rest, hovered and stretched; and each view with and without the pointer over it. Hidden; run it alone with REVERB1_SCREENS set.
+// saying what Tone does with the pointer on it, and eq1's output popover open from the footer; Tail’s Low Decay and High Decay handles at rest, hovered and stretched; and each view with and without the pointer over it. Hidden; run it alone with REVERB1_SCREENS set.
 
 #include "FrequencyEq.h"
 #include "PluginEditor.h"
@@ -152,7 +152,7 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
 
     auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
     body.setView (reverb1::PluginProcessor::View::tail);
-    auto& tone = host.showing<staple::Knob> ("Tone");
+    auto& tone = host.showing<staple::Knob> ("Brightness");
     const auto at = tone.getLocalBounds().toFloat().getCentre();
     tone.mouseEnter (harness::mouseEvent (tone, at, {}, at));
     editor.helpStrip().showHelpOf (&tone);
@@ -182,7 +182,7 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     shot (host, "output-popover");
 }
 
-TEST_CASE ("Screens for review: Tail's LOWS and HIGHS handles, at rest, hovered and stretched", "[.screens]")
+TEST_CASE ("Screens for review: Tail’s Low Decay and High Decay handles, at rest, hovered and stretched", "[.screens]")
 {
     Editor host;
     auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
