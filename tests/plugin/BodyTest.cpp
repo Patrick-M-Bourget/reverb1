@@ -1482,9 +1482,22 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
 
     // The Decay EQ tab: Low Decay and High Decay as shelves, each as high as its multiplier, at its crossover.
     CHECK (picture.decaySecondsAt (reverb1::Visualizer::lowDecayHz) > picture.decaySecondsAt (reverb1::Visualizer::highDecayHz));
-    CHECK (picture.postEqTab().isVisible());
-    picture.decayEqTab().face().onClick();
-    host.settle (50);
+    auto& layers = picture.layerSwitch();
+    const auto pickLayer = [&] (int index) {
+        const int steps = history.undoSteps();
+        auto& button = layers.segment (index);
+        const auto at = host.editor->getLocalPoint (&button, button.getLocalBounds().getCentre());
+        auto* target = host.editor->getComponentAt (at);
+        REQUIRE (target == &button);
+        click (*target);
+        host.settle (50);
+        CHECK (layers.chosen() == index);
+        CHECK (button.getToggleState());
+        CHECK (history.undoSteps() == steps);
+    };
+    CHECK (layers.isVisible());
+    CHECK (layers.chosen() == 0);
+    pickLayer (1);
     auto& decayEq = picture.decayEqLayer();
     CHECK (picture.isDecayEqShown());
     CHECK (decayEq.display().isVisible());
@@ -1498,6 +1511,11 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         CHECK_THAT (high.frequency, Catch::Matchers::WithinRel (4000.0, 1.0e-4));
         CHECK_THAT (low.gain, Catch::Matchers::WithinAbs (20.0 * std::log10 (static_cast<double> (host.value (ids::lowDecayId))), 1.0e-3));
         CHECK_FALSE (shelves.canDelete (1));
+        const auto& format = shelves.parameters().gainMapping (1).format;
+        REQUIRE (format);
+        CHECK (format (1.5) == "1.50" + juce::String::charToString (0x00d7));
+        auto& multiplier = host.parameter (ids::lowDecayId);
+        CHECK_THAT (multiplier.convertFrom0to1 (multiplier.getValueForText (format (1.5))), WithinAbs (1.5, 0.001));
 
         // Up 6 dB on the low shelf doubles Low Decay (within its range); sideways moves the crossover. One undo step.
         const double before = host.value (ids::lowDecayId);
@@ -1517,8 +1535,8 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         shelves.endDrag();
         CHECK (host.value (ids::highDecayId) < highBefore);
     }
-    picture.postEqTab().face().onClick();
-    host.settle (50);
+    pickLayer (0);
+    CHECK (display.selection() == std::set<int> { 2 });
     CHECK (display.isVisible());
     CHECK_FALSE (decayEq.display().isVisible());
 
@@ -1526,6 +1544,8 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
     click (body.viewSwitch().segment (0));
     host.settle (50);
     CHECK_FALSE (display.isVisible());
+
+    CHECK_FALSE (layers.isVisible());
 
     // The view is saved with the session and comes back.
     click (body.viewSwitch().segment (3));

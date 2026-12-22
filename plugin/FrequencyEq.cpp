@@ -3,7 +3,6 @@
 #include "Parameters.h"
 
 #include "plugkit/ui/AssumedSampleRate.h"
-#include "plugkit/ui/staple/Help.h"
 #include "plugkit/ui/staple/Tokens.h"
 
 #include <algorithm>
@@ -59,25 +58,28 @@ FrequencyEq::FrequencyEq (PluginProcessor& p, Layer layer)
       bands (p.parameterState(), layer == Layer::post ? postSlots : decaySlots, layer == Layer::post ? &FrequencyEq::postIdOf : &FrequencyEq::decayIdOf),
       bandEditing (bands, p.session().editHistory()), eqDisplay (*this, bandEditing)
 {
+    eqDisplay.cardDuringDrag = true;
     if (layer == Layer::post)
     {
         bands.setFixed (lowCutSlot, lowCutBand());
         bands.setFixed (brightnessSlot, brightnessBand());
-        staple::setHelp (eqDisplay,
-                         "Double-click to add a Band and EQ the reverb; drag a Band to move it. Bands 1 and 6 are Low Cut and Brightness",
-                         "Post EQ");
+        bands.setFixedName (lowCutSlot, "Low Cut");
+        bands.setFixedName (brightnessSlot, "Brightness");
+        eqDisplay.setDisplayHelp ("Double-click to add a band. Move Low Cut or Brightness sideways to adjust the cutoff.", "Post EQ");
     }
     else
     {
         // A multiplier drawn as dB: 2x is +6 dB, 0.5x -6 dB.
         const eq::BandParameters::GainMapping multiplier { .toDb = [] (double times) { return 20.0 * std::log10 (std::max (times, 1.0e-6)); },
-                                                           .fromDb = [] (double db) { return std::pow (10.0, db / 20.0); } };
+                                                           .fromDb = [] (double db) { return std::pow (10.0, db / 20.0); },
+                                                           .format = [] (double times) { return juce::String (times, 2) + juce::String::charToString (0x00d7); } };
         bands.setFixed (lowDecaySlot, lowDecayBand());
         bands.setFixed (highDecaySlot, highDecayBand());
         bands.setGainMapping (lowDecaySlot, multiplier);
         bands.setGainMapping (highDecaySlot, multiplier);
-        staple::setHelp (eqDisplay, "Drag a shelf up to make that end ring longer, down for shorter; sideways to move where it takes over",
-                         "Decay EQ");
+        bands.setFixedName (lowDecaySlot, "Low Decay");
+        bands.setFixedName (highDecaySlot, "High Decay");
+        eqDisplay.setDisplayHelp ("Move a shelf sideways to set the crossover, up for longer decay or down for shorter.", "Decay EQ");
     }
 }
 
