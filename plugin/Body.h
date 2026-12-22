@@ -10,10 +10,10 @@
 //
 // The strip, left to right, in three sizes (small 56, medium 92 and the 168 wheel, tokens::knob::refined), spaced as
 // Pro-R 2's (tokens::strip: small knobs 104 apart, 120 to a medium one, 180 to the wheel): Pre-delay (a Sync note at
-// the upper right), Character, Shimmer (Shimmer Pitch on its hairline ring, a detent per interval) and Distance; the
+// the upper right), Shimmer (Shimmer Pitch on its hairline ring, a detent per interval) and Distance; the
 // Decay wheel in the middle (plugkit's Wheel), rising into the bulge, the decay time and the Space's name always in its
 // face, Size as a satellite on its upper-right rim showing its value and the Space as a dot per choice round its upper
-// left; then Tone, Low Cut, Width and Mix. Duck is on Mix's ring (Pat's point 3). Over Mix, a Duck & Gate tab: its power
+// left; then Tone (Brightness with Low Cut on its ring), Character, Width and Mix. Duck is on Mix's ring (Pat's point 3). Over Mix, a Duck & Gate tab: its power
 // is Duck & Gate Bypass, and its face or » opens Duck & Gate as a card floating over the display above Mix (plugkit's
 // SlideOutPanel::showAsCard), so the strip never widens: X (puts Duck and the Gate back) and the Gate's on switch at its
 // top, the Gate's threshold fader over the key's level, the Key choice, and Gate Release with Hold on its ring. Whether
@@ -69,9 +69,9 @@ public:
     // Decay, with Size as its satellite and the Space as its dots.
     staple::Wheel& decayWheel() { return wheel; }
     staple::Knob& preDelayKnob() { return preDelay; }
-    // The small knob on the host parameter with this ID (Character, Shimmer, Distance, Tone, Low Cut, Width, Mix).
+    // The small knob on the host parameter with this ID (Shimmer, Distance, Tone, Character, Width, Mix).
     LabelledKnob& labelledKnob (const juce::String& parameterId);
-    // The ring on a knob that sets the host parameter with this ID (Shimmer Pitch on Shimmer, Duck on Mix, Gate Hold on
+    // The ring on a knob that sets the host parameter with this ID (Low Cut on Tone, Shimmer Pitch on Shimmer, Duck on Mix, Gate Hold on
     // Gate Release in the card).
     staple::ParameterRing& ring (const juce::String& parameterId);
     // The Duck & Gate tab over Mix (power and »), the card it opens, and X in the card.
@@ -122,11 +122,11 @@ private:
     staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
-                 *lowCutKnob = nullptr, *widthKnob = nullptr, *mixKnob = nullptr;
+                 *widthKnob = nullptr, *mixKnob = nullptr;
     staple::SectionTab duckGateRow { "Duck & Gate" };
     staple::SlideOutPanel duckGate;
     // Ring destructors detach from the knobs, including Release inside duckGate.
-    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, duckRing, holdRing, holdNoteRing;
+    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, lowCutRing, duckRing, holdRing, holdNoteRing;
     staple::ChoiceChip keyChip;
     std::unique_ptr<plugkit::ui::WetGateBinding> wetGate;
     // The key's level as last read, for the Gate's fader.

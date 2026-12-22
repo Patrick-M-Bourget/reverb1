@@ -1,7 +1,7 @@
 // The editor's body: the strip's controls (the Decay wheel with Size and the Space on it), each on its host parameter
 // and titled for a screen reader; no Advanced; Duck & Gate's icons over Mix and its card; the Pre-delay knob following
 // Sync; the visualizer's view, kept with the session but in no Preset and no undo step, the view staying as a Preset loads; the Gate reading Off while off; the
-// preset bar's Lock Mix and its modified mark; the Key meter and its Gate Threshold line; the visualizer's drags
+// preset bar's modified mark; the Key meter and its Gate Threshold line; the visualizer's drags
 // (Pre-delay, Tone and Decay in Tail; Size and Distance in Room; Pre-delay, Decay and Width in Field); Freeze's tint,
 // caption, with no state light; Duck's band; no Space name in the corner; the missing-Sidechain message; the level feed; Tab's order;
 // and the snapshots.
@@ -139,14 +139,15 @@ void writeShot (Editor& host, const juce::String& name)
 
 } // namespace
 
-TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel, Tone, Low Cut, Width and Mix, each titled with its hint")
+TEST_CASE ("The strip: Pre-delay, Shimmer, Distance, the Decay wheel, Tone with Low Cut, Character, Width and Mix, each titled with its hint")
 {
     Editor host;
     auto& body = bodyOf (host);
     host.settle();
-    const std::pair<const char*, const char*> strip[] = { { ids::characterId, "Clean to lively to chorus" }, { ids::shimmerId, "Blend a pitch-shifted tail. Set the interval on the outer ring." },
-                                                          { ids::distanceId, "Near to far" },  { ids::toneId, "Dark to bright; darker highs also die sooner" },
-                                                          { ids::lowCutId, "Thin the space" }, { ids::widthId, "Set the wet stereo width. 0% is mono, 100% keeps the original width." },
+    const std::pair<const char*, const char*> strip[] = { { ids::shimmerId, "Blend a pitch-shifted tail. Set the interval on the outer ring." },
+                                                          { ids::distanceId, "Near to far" },  { ids::toneId, "Turn the centre for a darker or brighter tail. The outer ring cuts bass." },
+                                                          { ids::characterId, "Clean to lively to chorus" },
+                                                          { ids::widthId, "Set the wet stereo width. 0% is mono, 100% keeps the original width." },
                                                           { ids::mixId, "Blend dry and wet. Use 100% on a return. The outer ring sets Duck." } };
     int lastX = body.preDelayKnob().getBounds().getCentreX();
     const int nameLine = body.getLocalPoint (&body.labelledKnob (ids::mixId), juce::Point<int> (0, body.labelledKnob (ids::mixId).labelTop())).y;
@@ -156,7 +157,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
         auto& k = body.labelledKnob (id);
         CHECK (k.isShowing());
         CHECK (k.hintText() == hint);
-        CHECK (k.knob().getTitle() == host.parameter (id).getName (64));
+        CHECK (k.knob().getTitle() == (juce::String (id) == ids::toneId ? "Brightness" : host.parameter (id).getName (64)));
         // Left to right, the wheel between Distance and Tone, every name on one line.
         const int x = k.getBounds().getCentreX();
         if (juce::String (id) == ids::toneId)
@@ -196,7 +197,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK (body.visualizer().getBottom() == line);
     CHECK (controlStrip.bulgeHeight() > 0.0f);
     // Every knob refined, with a glyph; the rings hairlines.
-    for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::lowCutId, ids::widthId, ids::mixId })
+    for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::widthId, ids::mixId })
     {
         CAPTURE (id);
         CHECK (body.labelledKnob (id).knob().getLook() == staple::Knob::Look::refined);
@@ -219,7 +220,7 @@ TEST_CASE ("The strip: Pre-delay, Character, Shimmer, Distance, the Decay wheel,
     CHECK_FALSE (body.duckGatePanel().isVisible());
 }
 
-TEST_CASE ("No Advanced: the footer holds the Output readout and UI Scale; the strip fits the smallest window")
+TEST_CASE ("No Advanced: the footer holds Input and Output readouts and UI Scale; the strip fits the smallest window")
 {
     Editor host;
     auto& editor = editorOf (host);
@@ -229,7 +230,8 @@ TEST_CASE ("No Advanced: the footer holds the Output readout and UI Scale; the s
     for (auto* c : footer.getChildren())
         if (c->isVisible())
             shown.push_back (c);
-    CHECK (shown.size() == 2);
+    CHECK (shown.size() == 3);
+    CHECK (footer.inputReadout().getRight() < footer.outputReadout().getX());
     CHECK (editor.header().globalBypass().isShowing());
     CHECK (footer.outputReadout().getRight() <= footer.uiScaleMenu().getX());
     CHECK (host.findAll<plugkit::ui::FooterSelector>().empty());
@@ -244,7 +246,7 @@ TEST_CASE ("No Advanced: the footer holds the Output readout and UI Scale; the s
         auto& body = bodyOf (host);
         const auto slab = body.controlStrip().getBounds();
         CHECK (body.getLocalBounds().contains (slab));
-        for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::lowCutId, ids::widthId, ids::mixId })
+        for (auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::widthId, ids::mixId })
         {
             CAPTURE (id);
             const auto face = body.getLocalArea (&body.labelledKnob (id).knob(), body.labelledKnob (id).knob().getLocalBounds());
@@ -261,7 +263,7 @@ TEST_CASE ("Every strip control moves its own host parameter: the knobs, their r
     Editor host;
     auto& body = bodyOf (host);
     host.settle();
-    for (const auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::lowCutId, ids::widthId, ids::mixId })
+    for (const auto* id : { ids::characterId, ids::shimmerId, ids::distanceId, ids::toneId, ids::widthId, ids::mixId })
     {
         CAPTURE (id);
         auto& knob = body.labelledKnob (id).knob();
@@ -279,7 +281,7 @@ TEST_CASE ("Every strip control moves its own host parameter: the knobs, their r
         dial->setValue (dial->getMaximum(), juce::sendNotificationSync);
         CHECK_THAT (host.parameter (id).getValue(), WithinAbs (1.0, 1.0e-6));
     }
-    for (const auto* id : { ids::shimmerPitchId, ids::duckId, ids::gateHoldId })
+    for (const auto* id : { ids::shimmerPitchId, ids::lowCutId, ids::duckId, ids::gateHoldId })
     {
         CAPTURE (id);
         auto& ring = body.ring (id);
@@ -536,7 +538,6 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
                                                 &body.freezeButton(),
                                                 &body.syncButton(),
                                                 &body.preDelayKnob(),
-                                                &body.labelledKnob (ids::characterId).knob(),
                                                 &body.labelledKnob (ids::shimmerId).knob(),
                                                 &body.ring (ids::shimmerPitchId),
                                                 &body.labelledKnob (ids::distanceId).knob(),
@@ -544,7 +545,8 @@ TEST_CASE ("Tab goes as the eye does: the view and Freeze, then the strip left t
                                                 body.decayWheel().satellite(),
                                                 body.decayWheel().choiceDots(),
                                                 &body.labelledKnob (ids::toneId).knob(),
-                                                &body.labelledKnob (ids::lowCutId).knob(),
+                                                &body.ring (ids::lowCutId),
+                                                &body.labelledKnob (ids::characterId).knob(),
                                                 &body.labelledKnob (ids::widthId).knob(),
                                                 body.duckGateTab().openButton(),
                                                 &body.labelledKnob (ids::mixId).knob(),
@@ -642,12 +644,40 @@ TEST_CASE ("Shimmer Pitch accepts the displayed semitones and leaves Shimmer unc
     CHECK_THAT (host.value (ids::shimmerId), WithinAbs (amount, 1.0e-3));
 }
 
+TEST_CASE ("Tone keeps Brightness independent of the Low Cut ring, from Off clockwise")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    host.settle();
+    auto& tone = body.labelledKnob (ids::toneId);
+    auto& lowCut = body.ring (ids::lowCutId);
+    CHECK (tone.labelText() == "Tone");
+    CHECK (staple::helpAt (&tone.knob()).title == "Brightness");
+    CHECK (lowCut.ringTitle() == "Low Cut");
+    CHECK (lowCut.getFill() == staple::ParameterRing::Fill::fromStart);
+    CHECK (lowCut.getStyle() == staple::ParameterRing::Style::hairline);
+    CHECK (body.getLocalArea (&tone.knob(), tone.knob().getLocalBounds()) == lowCut.getBounds());
+    const auto brightness = host.value (ids::toneId);
+    REQUIRE (lowCut.commitTypedText ("Off"));
+    CHECK (lowCut.ringValue() == "Off");
+    const auto start = tone.knob().getFaceCentre().translated (0, -tone.knob().getDiameter() / 2 - 8);
+    REQUIRE (tone.knob().isOnRing (start));
+    drag (tone.knob(), start, start.translated (60, 0));
+    CHECK (host.value (ids::lowCutId) > 20);
+    CHECK_THAT (host.value (ids::toneId), WithinAbs (brightness, 0.01));
+    REQUIRE (lowCut.commitTypedText ("150 Hz"));
+    CHECK_FALSE (lowCut.commitTypedText ("12 dB"));
+    REQUIRE (tone.knob().commitTypedText ("4.5k"));
+    CHECK_THAT (host.value (ids::lowCutId), WithinAbs (150.0, 0.01));
+    CHECK_THAT (host.value (ids::toneId), WithinAbs (4500.0, 0.1));
+}
+
 TEST_CASE ("Typed values take plugkit's shortcuts: a k for thousands on Tone, a % on Mix")
 {
     Editor host;
     auto& body = bodyOf (host);
     host.settle();
-    auto& tone = host.showing<staple::Knob> ("Tone");
+    auto& tone = host.showing<staple::Knob> ("Brightness");
     CHECK (tone.commitTypedText ("4.5k"));
     CHECK_THAT (host.value (ids::toneId), WithinAbs (4500.0, 1.0));
     auto& mix = body.labelledKnob (ids::mixId).knob();
@@ -704,13 +734,10 @@ TEST_CASE ("The Tail, Room and Field switch picks the view, saved with the sessi
     CHECK (bodyOf (host).visualizer().view() == View::tail);
 }
 
-TEST_CASE ("The preset bar offers Lock Mix, and a changed Preset shows its name with the modified mark, never Custom")
+TEST_CASE ("A changed Preset shows its name with the modified mark, never Custom")
 {
     Editor host;
     host.settle();
-    auto& lock = host.showing<juce::Button> ("Lock Mix");
-    CHECK_FALSE (lock.getToggleState());
-    CHECK (host.processor.session().offersLockMix());
     {
         host::TemporaryProcessor other;
         REQUIRE (host.processor.session().loadPreset (other.session().presetState(), "Big hall"));
@@ -775,12 +802,32 @@ TEST_CASE ("In Tail, dragging the Pre-delay edge sideways sets Pre-delay (a Note
     CHECK (picture.preDelayReadout() == "Pre-delay" + dot + "1/8");
 }
 
+TEST_CASE ("A gated Tail keeps Brightness and Character independently draggable")
+{
+    Editor host;
+    auto& picture = bodyOf (host).visualizer();
+    host.set (ids::gateId, 1.0f);
+    settleSpan (host);
+    const auto tone = picture.tonePoint();
+    const auto character = host.value (ids::characterId);
+    CHECK (tone.getDistanceFrom (picture.onsetPoint()) >= 26.0f);
+    drag (picture, tone, tone.translated (0.0f, 25.0f));
+    settleSpan (host);
+    CHECK (host.value (ids::toneId) < 7000.0f);
+    CHECK_THAT (host.value (ids::characterId), WithinAbs (character, 1.0e-6));
+    const auto darker = host.value (ids::toneId);
+    const auto knee = picture.onsetPoint();
+    drag (picture, knee, knee.translated (25.0f, 0.0f));
+    CHECK (host.value (ids::characterId) > character);
+    CHECK_THAT (host.value (ids::toneId), WithinAbs (darker, 1.0e-6));
+}
+
 TEST_CASE ("In Tail, dragging the top of the tail up brightens Tone and the tail's end sideways sets Decay, a double-click resetting it")
 {
     Editor host;
     auto& picture = bodyOf (host).visualizer();
     settleSpan (host);
-    CHECK (picture.toneReadout() == "Tone" + dot + "7.00 kHz");
+    CHECK (picture.toneReadout() == "Brightness" + dot + "7.00 kHz");
     CHECK (picture.decayReadout() == "Decay" + dot + "2.40 s");
     const auto tone = picture.tonePoint();
     CHECK (picture.hitTest (juce::roundToInt (tone.x), juce::roundToInt (tone.y)));
@@ -1225,6 +1272,7 @@ TEST_CASE ("With Key on Sidechain and no Sidechain connected, the visualizer say
 TEST_CASE ("The level feed: the input's peak, the key's (the input, or the Sidechain on Key Source Sidechain), and the tail's")
 {
     Editor host;
+    host.set (ids::inputGainId, -6.0f);
     playHits (host, 0.6);
     host.editor.reset();
     host.processor.readLevels();
@@ -1239,8 +1287,8 @@ TEST_CASE ("The level feed: the input's peak, the key's (the input, or the Sidec
     }
     host.processor.processBlock (buffer, midi);
     auto levels = host.processor.readLevels();
-    CHECK_THAT (levels.inputDb, WithinAbs (-12.04, 0.05));
-    CHECK_THAT (levels.keyDb, WithinAbs (-12.04, 0.05));
+    CHECK_THAT (levels.inputDb, WithinAbs (-18.04, 0.05));
+    CHECK_THAT (levels.keyDb, WithinAbs (-18.04, 0.05));
     CHECK (levels.tailDb > plugkit::levelFloorDb);
     host.set (ids::keySourceId, static_cast<float> (reverb1::KeySource::sidechain));
     for (int ch = 0; ch < 2; ++ch)
@@ -1404,6 +1452,10 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         editing.endDrag();
         CHECK_THAT (host.value (ids::lowCutId), Catch::Matchers::WithinRel (before * 2.0, 0.01));
     }
+
+    host.settle();
+    CHECK_THAT (body.ring (ids::lowCutId).getValue(), WithinAbs (host.value (ids::lowCutId), 0.01));
+    CHECK_THAT (body.labelledKnob (ids::toneId).knob().getValue(), WithinAbs (host.value (ids::toneId), 0.01));
 
     // A double-click on the display adds a Bell in Band 2, which the Engine then runs, selected. No Band panel: its
     // settings are on the node's floating card.

@@ -160,7 +160,7 @@ TEST_CASE ("A state of another plugin's type changes nothing")
     CHECK_THAT (value (processor, reverb1::parameters::outputGainId), Catch::Matchers::WithinAbs (3.0, 1.0e-4));
 }
 
-TEST_CASE ("Every Factory Preset is bundled, and Default loads with Output Gain at 0 dB")
+TEST_CASE ("Every Factory Preset is bundled, and Default preserves Output Gain")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     host::TemporaryProcessor processor;
@@ -173,7 +173,7 @@ TEST_CASE ("Every Factory Preset is bundled, and Default loads with Output Gain 
     const auto found = std::find_if (factory.begin(), factory.end(), [] (const auto& preset) { return preset.name == "Default"; });
     REQUIRE (found != factory.end());
     REQUIRE (session.loadPreset (found->preset, found->name));
-    CHECK (value (processor, reverb1::parameters::outputGainId) == 0.0f);
+    CHECK_THAT (value (processor, reverb1::parameters::outputGainId), Catch::Matchers::WithinAbs (6.0, 1.0e-4));
     CHECK (session.loadedPresetName() == "Default");
 }
 

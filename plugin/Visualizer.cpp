@@ -193,16 +193,7 @@ juce::String Visualizer::preDelayReadout() const
            + (current.preDelaySync ? valueText::noteValue (current.preDelayNote) : valueText::time (current.preDelayMs));
 }
 
-juce::String Visualizer::toneReadout() const
-{
-    return "Tone" + middleDot + readoutText (ids::toneId, current.toneHz);
-}
-
 juce::String Visualizer::decayReadout() const { return "Decay" + middleDot + reverb1::decayReadout (current.decaySeconds); }
-
-juce::String Visualizer::lowDecayReadout() const { return "Low Decay" + middleDot + readoutText (ids::lowDecayId, current.lowDecay); }
-
-juce::String Visualizer::highDecayReadout() const { return "High Decay" + middleDot + readoutText (ids::highDecayId, current.highDecay); }
 
 juce::String Visualizer::sizeReadout() const { return "Size" + middleDot + readoutText (ids::sizeId, current.size * parameters::percent); }
 
@@ -213,10 +204,4 @@ juce::String Visualizer::distanceReadout() const
 
 juce::String Visualizer::widthReadout() const { return "Width" + middleDot + readoutText (ids::widthId, current.width * parameters::percent); }
 
-juce::String Visualizer::gateReadout() const
-{
-    return (current.gateAuto ? "Auto Gate closes" : "Gate closes") + middleDot + "hold " + valueText::time (current.gateHoldMs);
-}
-
-// Auto Gate's release follows Gate Hold, as the Engine's does.
 } // namespace reverb1

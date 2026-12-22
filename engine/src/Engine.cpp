@@ -257,7 +257,7 @@ void Engine::process (AudioBlock main, const ConstAudioBlock* sidechain)
     // every sample after it NaN.
     plugkit::silenceNonFinite (main);
     // Input Gain and Input Pan, before anything hears the input.
-    inputStage.process (main);
+    blockInputPeak = inputStage.processAndMeasurePeak (main);
     // Auto Gain measures the input here and what Mix gives at the end, while Global Bypass is off, so the tail ringing
     // out over the dry signal under it never moves the correction.
     const bool measuring = ! current.globalBypass;

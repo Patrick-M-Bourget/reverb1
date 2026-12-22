@@ -55,17 +55,28 @@ TEST_CASE ("The Output readout reads Output Gain, and greys out under Global Byp
     CHECK (output.isNotApplied());
 }
 
-TEST_CASE ("The Output readout opens eq1's output popover, over the Output section's host parameters")
+TEST_CASE ("Input and Output open separate trays and share the main Mix parameter")
 {
     Editor host;
     auto& editor = dynamic_cast<reverb1::PluginEditor&> (*host.editor);
     auto& output = editor.footer().outputReadout();
     auto& popover = editor.footer().outputPopover();
     CHECK_FALSE (popover.isOpen());
-    CHECK_FALSE (popover.hasMeterToggle());
+    auto& input = editor.footer().inputPopover();
+    editor.footer().inputReadout().onClick();
+    REQUIRE (input.isOpen());
+    for (const auto* title : { "Input Gain", "Input Pan" })
+        CHECK (harness::findChild<juce::Component> (input, [title] (juce::Component& c) { return c.getTitle() == title; }) != nullptr);
     output.onClick();
+    CHECK_FALSE (input.isOpen());
+    auto* mix = popover.mixKnob();
+    REQUIRE (mix != nullptr);
+    mix->setValue (37.0, juce::sendNotificationSync);
+    CHECK (std::abs (host.value (reverb1::parameters::mixId) - 37.0f) < 0.001f);
+    host.set (reverb1::parameters::mixId, 62.0f);
+    CHECK (std::abs (mix->getValue() - 62.0) < 0.001);
     REQUIRE (popover.isOpen());
-    for (const auto* title : { "Output Gain", "Output Pan", "Input Gain", "Input Pan" })
+    for (const auto* title : { "Output Gain", "Output Pan", "Mix" })
     {
         CAPTURE (title);
         CHECK (harness::findChild<juce::Component> (popover, [title] (juce::Component& c) { return c.getTitle() == title; }) != nullptr);
@@ -85,13 +96,13 @@ TEST_CASE ("Every knob's name is under it, and what it does shows in the help st
     auto& strip = editor.helpStrip();
     CHECK (strip.isVisible());
     CHECK (strip.getY() > editor.footer().getBottom());
-    auto& tone = host.showing<staple::Knob> ("Tone");
-    CHECK (staple::helpAt (&tone).text == "Dark to bright; darker highs also die sooner");
-    CHECK (staple::helpAt (&tone).title == "Tone");
+    auto& tone = host.showing<staple::Knob> ("Brightness");
+    CHECK (staple::helpAt (&tone).text == "Turn the centre for a darker or brighter tail. The outer ring cuts bass.");
+    CHECK (staple::helpAt (&tone).title == "Brightness");
     auto& decay = host.showing<staple::Knob> ("Decay");
     CHECK (staple::helpAt (&decay).text == "How long it rings");
     strip.showHelpOf (&tone);
-    CHECK (strip.shown().text == "Dark to bright; darker highs also die sooner");
+    CHECK (strip.shown().text == "Turn the centre for a darker or brighter tail. The outer ring cuts bass.");
 }
 
 TEST_CASE ("Cmd-B toggles Global Bypass, as one undo step")

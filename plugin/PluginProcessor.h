@@ -20,7 +20,7 @@ namespace reverb1
 
 // The Plugin Shell: the JUCE processor around the Engine. It turns the host parameters into Settings, and the host's
 // play head into a Transport, once a block, keys Duck and Gate from the optional Sidechain input, and saves, restores
-// and edits them through its Session: Presets (with Lock Mix keeping Mix), A/B Compare and undo and redo. It tells the
+// and edits them through its Session: Presets, A/B Compare and undo and redo. It tells the
 // host the Engine's tail and latency for the settings it plays, and tells it again when a setting changes the latency.
 // It plays a stereo track, or a mono one into stereo, the mono input feeding both sides of the reverb. Not final: a
 // test's processor derives from it only to keep its per-user settings and User Presets in a folder of its own.
@@ -92,7 +92,7 @@ public:
     // The host's tempo in the last block played, 120 BPM until one has played. Any thread.
     double tempo() const { return lastTempo.load(); }
     // The level feed's peaks since the last readLevels(), each over every channel, in dBFS down to plugkit's
-    // levelFloorDb: the input, before the Engine; the tail, the wet signal before Width, Duck, the Gate and Mix
+    // levelFloorDb: the input, after trim and balance; the tail, the wet signal before Width, Duck, the Gate and Mix
     // (Engine::readTailPeak); and the key Duck and the Gate listen to: the input, or the Sidechain on Key Source
     // Sidechain (silent while none is connected).
     struct Levels
