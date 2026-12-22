@@ -209,11 +209,11 @@ void Body::attachPreDelay (const Settings& settings)
         preDelayAttachedTo = id;
     }
     // The host can change tempo without a knob or Sync edit.
-    const bool limited = settings.preDelaySync && plugkit::noteSeconds (settings.preDelayNote, processor.tempo()) > longestPreDelaySeconds;
-    if (limited != preDelayLimited || rebind)
+    const double seconds = settings.preDelaySync ? plugkit::noteSeconds (settings.preDelayNote, processor.tempo()) : 0.0;
+    if (rebind || ! juce::approximatelyEqual (seconds, lastNoteSeconds))
     {
-        preDelayLimited = limited;
-        plugkit::ui::timeEffect::showTimeHelp (preDelay, preDelayHint, limited, longestPreDelaySeconds);
+        lastNoteSeconds = seconds;
+        plugkit::ui::timeEffect::showTimeHelp (preDelay, preDelayHint, seconds > longestPreDelaySeconds, longestPreDelaySeconds, seconds);
     }
 }
 

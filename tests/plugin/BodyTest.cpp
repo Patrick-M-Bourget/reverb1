@@ -554,8 +554,13 @@ TEST_CASE ("Synced Pre-delay reports the line limit only while the tempo is too 
     CHECK (staple::helpAt (&knob).text.startsWith ("Limited to 2.00 s at this tempo"));
     playHead.bpm = 60.0;
     playHits (host, 0.1);
-    host.settleUntil ([&] { return staple::helpAt (&knob).text == "Gap before the space"; });
-    CHECK (staple::helpAt (&knob).text == "Gap before the space");
+    const auto hint = [&] { return staple::helpAt (&knob).text; };
+    host.settleUntil ([&] { return hint().startsWith ("2.00 s at this tempo"); });
+    CHECK (hint().startsWith ("2.00 s at this tempo"));
+    playHead.bpm = 120.0;
+    playHits (host, 0.1);
+    host.settleUntil ([&] { return hint().startsWith ("1.00 s at this tempo"); });
+    CHECK (hint().startsWith ("1.00 s at this tempo"));
     CHECK (knob.tooltipValue() == "1/2");
     host.processor.setPlayHead (nullptr);
 }
