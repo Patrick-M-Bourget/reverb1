@@ -37,7 +37,7 @@ public:
     PluginProcessor (juce::File userSettingsFile, juce::File presetFolder);
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override { duckReductionDb.store (0.0f, std::memory_order_relaxed); }
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override;
     using AudioProcessor::processBlock;
@@ -98,6 +98,7 @@ public:
     struct Levels
     {
         double inputDb = plugkit::levelFloorDb, tailDb = plugkit::levelFloorDb, keyDb = plugkit::levelFloorDb;
+        double duckReductionDb = 0.0; // Most recent block, separate from Gate attenuation.
     };
     // Takes the peaks, which this read resets. One reader thread (the editor's).
     Levels readLevels();
@@ -132,7 +133,7 @@ public:
     // it on its tick.
     View view() const { return heldView.load(); }
     void setView (View v) { heldView.store (v); }
-    // Whether the Duck & Gate card over Mix is open: held here so it stays while the editor closes and opens again,
+    // Whether the Gate card above Width is open: held here so it stays while the editor closes and opens again,
     // and nothing more (no parameter, no Preset, not saved with the session).
     bool duckGateOpen() const { return duckGatePanel.load(); }
     void setDuckGateOpen (bool open) { duckGatePanel.store (open); }
@@ -152,6 +153,7 @@ private:
     std::atomic<bool> sidechainHeard { false };
     // The level feed: peaks raised on the audio thread and taken by the editor, lock-free.
     static void raise (std::atomic<float>& peak, float value);
+    std::atomic<float> duckReductionDb { 0.0f };
     std::atomic<float> inputPeak { 0.0f }, keyPeak { 0.0f };
     std::array<plugkit::OutputLevelTap, plugkit::ui::ClipLights::numChannels> outputLevels;
     plugkit::ui::ClipLights clipLights;

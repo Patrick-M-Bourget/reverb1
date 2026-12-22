@@ -155,6 +155,9 @@ public:
     // Bypass off). Any thread.
     double autoGainDb() const { return autoGainNow.load (std::memory_order_relaxed); }
 
+    // Audio thread only. Read after processing and publish alongside the meter feed.
+    double lastDuckReductionDb() const { return ducker.lastGainReductionDb(); }
+
     // The tail's level for these settings (see the wet level, above), before Distance, as a gain. Any thread.
     static double lateLevelFor (const Settings& settings);
 

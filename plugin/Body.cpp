@@ -16,7 +16,6 @@
 namespace reverb1
 {
 
-namespace colour = staple::tokens::colour;
 namespace layout = staple::tokens::layout;
 namespace ids = parameters;
 namespace valueText = plugkit::ui::valueText;
@@ -24,7 +23,6 @@ using View = PluginProcessor::View;
 
 namespace
 {
-constexpr auto mixHint = "Blend dry and wet. Use 100% on a return. The outer ring sets Duck.";
 const char* preDelayHint = "Gap before the space";
 
 // Shimmer Pitch's detents read as the mockups do ("+12"), one an interval of shimmerIntervals; its parameter's names
@@ -50,8 +48,7 @@ Body::Body (PluginProcessor& p)
       preDelay (smallKnob),
       wheel (parameter (ids::decayId), "Decay", refined::wheel, [] (double seconds) { return decayReadout (seconds); },
              "How long it rings"),
-      duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Gate Release", "RELEASE", "Unused", ""),
-      keyChip (parameter (ids::keySourceId), p.session().editHistory(), {})
+      duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Gate Release", "RELEASE", "Unused", "")
 {
     setName ("Body");
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&output),
@@ -71,8 +68,7 @@ Body::Body (PluginProcessor& p)
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob, staple::Icon::distance);
     toneKnob = &addKnob (ids::toneId, "Tone", {}, mediumKnob, staple::Icon::tone);
     characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob, staple::Icon::character);
-    widthKnob = &addKnob (ids::widthId, "Width", "Set the wet stereo width. 0% is mono, 100% keeps the original width.", smallKnob, staple::Icon::width);
-    mixKnob = &addKnob (ids::mixId, "Mix", mixHint, smallKnob, staple::Icon::mix);
+    widthKnob = &addKnob (ids::widthId, "Width", {}, smallKnob, staple::Icon::width);
 
     // Decay's wheel: Size on its rim, the Space as its dots (Space left the footer).
     wheel.setSatellite (parameter (ids::sizeId), "Size", [] (double plain) { return readoutText (ids::sizeId, plain); }, "Room size");
@@ -100,8 +96,8 @@ Body::Body (PluginProcessor& p)
     staple::useSemitoneEntry (*shimmerPitchRing);
     lowCutRing = std::make_unique<staple::ParameterRing> (toneKnob->knob(), parameter (ids::lowCutId));
     plugkit::ui::reverbControls::configureTone (*toneKnob, *lowCutRing);
-    duckRing = makeRing (mixKnob->knob(), ids::duckId, "Lower the reverb while the selected key plays. Also available in Duck & Gate.");
-    duckRing->setColour (colour::dynRange);
+    duckRing = std::make_unique<staple::ParameterRing> (widthKnob->knob(), parameter (ids::duckId));
+    plugkit::ui::WetGateBinding::configureWidth (*widthKnob, *duckRing);
     for (auto* r : { shimmerPitchRing.get(), lowCutRing.get(), duckRing.get() })
         addAndMakeVisible (*r);
 
@@ -110,21 +106,11 @@ Body::Body (PluginProcessor& p)
     syncAttachment = action::bindSync (sync, parameter (ids::preDelaySyncId), action::Target::preDelay);
     action::bindFreeze (freeze, "Holds the current reverb tail.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
 
-    // Duck & Gate: a tab over Mix, lit while Duck is up or the Gate is on; its power the bypass, its face or » opening the
-    // card over the display, X in the card.
     addAndMakeVisible (duckGateRow);
     duckGateRow.isOn = [this] {
         const auto settings = processor.heldSettings();
-        return settings.duck > 0.0 || settings.gateOn;
+        return settings.gateOn && ! settings.duckGateBypass;
     };
-    clear.setTitle ("Clear Duck & Gate");
-    staple::setHelp (clear, "Reset Duck to zero and turn Gate off. Undo restores both.", "Clear Duck & Gate");
-    clear.onClick = [this] {
-        auto& duck = parameter (ids::duckId);
-        auto& gate = parameter (ids::gateId);
-        processor.session().editHistory().setAsOneEdit ({ { &duck, duck.convertTo0to1 (0.0f) }, { &gate, 0.0f } });
-    };
-    duckGateRow.setPower (parameter (ids::duckGateBypassId));
     addChildComponent (duckGate);
     using Binding = plugkit::ui::WetGateBinding;
     Binding::attachTab (duckGateRow, duckGate, picture, [this] (bool open) { processor.setDuckGateOpen (open); });
@@ -132,16 +118,16 @@ Body::Body (PluginProcessor& p)
     wetGate = std::make_unique<Binding> (duckGate, gateOn,
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
                                                                parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
-                                         processor.session().editHistory(), &clear);
+                                         processor.session().editHistory());
     wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing, parameter (ids::duckId));
-    Binding::configureKey (duckGate, keyChip, [this] { return keyDb; });
+    duckGate.threshold().readLevel = [this] { return keyDb; };
     auto& release = duckGate.firstKnob();
     holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
     holdNoteRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldNoteId));
     wetGate->bindHold (*holdRing, *holdNoteRing, holdSync, parameter (ids::gateHoldSyncId), parameter (ids::gateHoldNoteId));
 
     // Tab goes as the eye does: the view and Freeze on its top bar, then the strip left to right, each knob's icons
-    // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), and the card after Mix's ring.
+    // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), then Gate, Width and Duck.
     int order = 0;
     for (juce::Component* c : { static_cast<juce::Component*> (&picture), static_cast<juce::Component*> (&freeze),
                                 static_cast<juce::Component*> (&sync), static_cast<juce::Component*> (&preDelay),
@@ -149,8 +135,7 @@ Body::Body (PluginProcessor& p)
                                 static_cast<juce::Component*> (shimmerPitchRing.get()), static_cast<juce::Component*> (distanceKnob),
                                 static_cast<juce::Component*> (&wheel), static_cast<juce::Component*> (toneKnob),
                                 static_cast<juce::Component*> (lowCutRing.get()), static_cast<juce::Component*> (characterKnob),
-                                static_cast<juce::Component*> (widthKnob),
-                                static_cast<juce::Component*> (&duckGateRow), static_cast<juce::Component*> (mixKnob),
+                                static_cast<juce::Component*> (&duckGateRow), static_cast<juce::Component*> (widthKnob),
                                 static_cast<juce::Component*> (duckRing.get()), static_cast<juce::Component*> (&duckGate) })
         c->setExplicitFocusOrder (++order);
 
@@ -246,17 +231,16 @@ void Body::tick (double seconds)
     const auto levels = processor.readLevels();
     picture.update (levels, seconds);
     keyDb = levels.keyDb;
+    duckRing->setLiveAmount (levels.duckReductionDb / Engine::fullDuckDb);
 
     const auto settings = processor.heldSettings();
     plugkit::ui::timeEffect::showFreeze (freeze, settings.freeze);
     attachPreDelay (settings);
     if (! (settings == shown))
     {
-        if (settings.duckGateBypass != shown.duckGateBypass)
-            mixKnob->setHint (settings.duckGateBypass ? "Blend dry and wet. Switch Duck & Gate back on above Mix to edit the ring."
-                                                     : mixHint);
         for (auto& k : knobs)
             k->repaint();
+        duckGateRow.repaint();
         wheel.repaint();
         shown = settings;
     }
@@ -292,7 +276,7 @@ void Body::resized()
     // Keep the four views one click away and Freeze next to them, as in Delay1.
     freeze.setBounds (picture.freezeTarget());
 
-    const auto pre = controls::layOut (strip, wheel, *shimmerKnob, *distanceKnob, *toneKnob, *characterKnob, *widthKnob, *mixKnob,
+    const auto pre = controls::layOut (strip, wheel, *shimmerKnob, *distanceKnob, *toneKnob, *characterKnob, *widthKnob,
                                      *shimmerPitchRing, *lowCutRing, *duckRing, duckGateRow);
     const int side = preDelay.getIdealSize();
     preDelay.setBounds (pre.getCentreX() - side / 2, pre.getY() - side / 2, side, side);

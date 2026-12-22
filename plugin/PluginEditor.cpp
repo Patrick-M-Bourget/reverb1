@@ -21,7 +21,13 @@ plugkit::ui::PluginFooter::Config footerConfig (PluginProcessor& p)
 }
 } // namespace
 
-Footer::Footer (PluginProcessor& p) : PluginFooter (p, p.parameterState(), p.session(), footerConfig (p)) {}
+Footer::Footer (PluginProcessor& p)
+    : PluginFooter (p, p.parameterState(), p.session(), footerConfig (p)),
+      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), "Key", plugkit::ui::WetGateBinding::keyConfig())
+{
+    plugkit::ui::WetGateBinding::helpKey (key.chip());
+    addLeft (key);
+}
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : EditorShell (p, p.session(), { "reverb1", parameters::globalBypassId }), bodyComponent (p), footerComponent (p)
