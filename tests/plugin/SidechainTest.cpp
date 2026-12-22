@@ -134,3 +134,28 @@ TEST_CASE ("A mono track plays on both sides, and a mono Sidechain sharing its b
     CAPTURE (openLeft, openRight, closedLeft, closedRight);
     CHECK (10.0 * std::log10 ((closedLeft + closedRight) / (openLeft + openRight)) < -40.0);
 }
+
+TEST_CASE ("Duck activity follows the measured key and clears during bypass")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    set (processor, reverb1::parameters::duckId, 50.0f);
+    processor.prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> buffer (processor.getTotalNumInputChannels(), 256);
+    juce::MidiBuffer midi;
+    const auto play = [&] {
+        buffer.clear();
+        for (int i = 0; i < 256; ++i)
+            buffer.setSample (0, i, 0.5f);
+        processor.processBlock (buffer, midi);
+    };
+    for (int i = 0; i < 100; ++i)
+        play();
+    CHECK (std::abs (processor.readLevels().duckReductionDb - 12.0) < 0.01);
+    processor.processBlockBypassed (buffer, midi);
+    CHECK (processor.readLevels().duckReductionDb == 0.0);
+    set (processor, reverb1::parameters::duckGateBypassId, 1.0f);
+    play();
+    CHECK (processor.readLevels().duckReductionDb == 0.0);
+    processor.releaseResources();
+}

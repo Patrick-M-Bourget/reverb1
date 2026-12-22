@@ -8,16 +8,10 @@
 // a dark gradient under a navy line that rises in a glowing bulge round the Decay wheel), the visualizer running on
 // behind the bulge.
 //
-// The strip, left to right, in three sizes (small 56, medium 92 and the 168 wheel, tokens::knob::refined), spaced as
-// Pro-R 2's (tokens::strip: small knobs 104 apart, 120 to a medium one, 180 to the wheel): Pre-delay (a Sync note at
-// the upper right), Shimmer (Shimmer Pitch on its hairline ring, a detent per interval) and Distance; the
-// Decay wheel in the middle (plugkit's Wheel), rising into the bulge, the decay time and the Space's name always in its
-// face, Size as a satellite on its upper-right rim showing its value and the Space as a dot per choice round its upper
-// left; then Tone (Brightness with Low Cut on its ring), Character, Width and Mix. Duck is on Mix's ring (Pat's point 3). Over Mix, a Duck & Gate tab: its power
-// is Duck & Gate Bypass, and its face or » opens Duck & Gate as a card floating over the display above Mix (plugkit's
-// SlideOutPanel::showAsCard), so the strip never widens: X (puts Duck and the Gate back) and the Gate's on switch at its
-// top, the Gate's threshold fader over the key's level, the Key choice, and Gate Release with Hold on its ring. Whether
-// the card is open the processor holds while the editor closes and opens again.
+// The shared seven-control strip places Pre-delay, Shimmer and Distance before the Decay wheel,
+// with Tone, Character and Width after it. Size is the satellite, Space the dots. Shimmer Pitch,
+// Low Cut and Duck use the rings on Shimmer, Tone and Width. The Gate tab above Width opens
+// a card for threshold and timing. Key and Mix live in the footer and Output tray respectively.
 //
 // Every knob is refined (a navy face, a thin amber arc, a glyph saying what it does) with its name UPPERCASE under it,
 // all on one line: its value shows while the pointer is over it or it is dragged (plugkit's light Knob Readout, where a
@@ -32,7 +26,6 @@
 #include "plugkit/ui/EditorTick.h"
 #include "plugkit/ui/MeterLabel.h"
 #include "plugkit/ui/OutputMeter.h"
-#include "plugkit/ui/staple/controls/ChoiceChip.h"
 #include "plugkit/ui/staple/controls/ControlStrip.h"
 #include "plugkit/ui/staple/controls/IconButton.h"
 #include "plugkit/ui/staple/controls/Knob.h"
@@ -69,16 +62,14 @@ public:
     // Decay, with Size as its satellite and the Space as its dots.
     staple::Wheel& decayWheel() { return wheel; }
     staple::Knob& preDelayKnob() { return preDelay; }
-    // The small knob on the host parameter with this ID (Shimmer, Distance, Tone, Character, Width, Mix).
+    // The small knob on the host parameter with this ID (Shimmer, Distance, Tone, Character, Width).
     LabelledKnob& labelledKnob (const juce::String& parameterId);
-    // The ring on a knob that sets the host parameter with this ID (Low Cut on Tone, Shimmer Pitch on Shimmer, Duck on Mix, Gate Hold on
+    // The ring on a knob that sets the host parameter with this ID (Low Cut on Tone, Shimmer Pitch on Shimmer, Duck on Width, Gate Hold on
     // Gate Release in the card).
     staple::ParameterRing& ring (const juce::String& parameterId);
-    // The Duck & Gate tab over Mix (power and »), the card it opens, and X in the card.
+    // The Gate tab above Width and its timing card.
     staple::SectionTab& duckGateTab() { return duckGateRow; }
-    staple::IconButton& clearButton() { return clear; }
     staple::SlideOutPanel& duckGatePanel() { return duckGate; }
-    staple::ChoiceChip& keyChoice() { return keyChip; }
     // The strip's knob names the body draws itself, as laid out (Pre-delay's: its knob changes parameter with Sync).
     juce::StringArray labels() const;
     // The ID of the host parameter the Pre-delay knob sets now: its Note Value while Sync is on, else Pre-delay.
@@ -116,18 +107,16 @@ private:
     staple::Wheel wheel;
     staple::IconButton sync { "Sync", staple::Icon::note };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment;
-    staple::IconButton clear { "Clear Duck & Gate", staple::Icon::close };
     staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
-                 *widthKnob = nullptr, *mixKnob = nullptr;
-    staple::SectionTab duckGateRow { "Duck & Gate" };
+                 *widthKnob = nullptr;
+    staple::SectionTab duckGateRow { "Gate" };
     staple::SlideOutPanel duckGate;
     // Ring destructors detach from the knobs, including Release inside duckGate.
     std::unique_ptr<staple::ParameterRing> shimmerPitchRing, lowCutRing, duckRing, holdRing, holdNoteRing;
-    staple::ChoiceChip keyChip;
     std::unique_ptr<plugkit::ui::WetGateBinding> wetGate;
     // The key's level as last read, for the Gate's fader.
     double keyDb = plugkit::levelFloorDb;

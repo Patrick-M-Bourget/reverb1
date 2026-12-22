@@ -159,6 +159,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int maximumExpectedSampl
     for (auto& tap : outputLevels)
         tap.prepare (sampleRate);
     sidechainHeard.store (false);
+    duckReductionDb.store (0.0f, std::memory_order_relaxed);
     publishedSincePrepare = false;
     latency.reportNow (Engine::latencySamplesFor (reader.read(), sampleRate));
 }
@@ -246,6 +247,8 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
         engine.process ({ mainPointers.data(), main.getNumChannels(), length }, keyChannels > 0 ? &sidechain : nullptr);
         inputLevel = std::max (inputLevel, engine.lastInputPeak());
     }
+    const bool bypassDuck = settings.globalBypass || settings.duckGateBypass;
+    duckReductionDb.store (bypassDuck ? 0.0f : static_cast<float> (engine.lastDuckReductionDb()), std::memory_order_relaxed);
     raise (inputPeak, inputLevel);
     raise (keyPeak, settings.keySource == KeySource::sidechain ? sidechainLevel : inputLevel);
     for (int ch = 0; ch < std::min (main.getNumChannels(), static_cast<int> (outputLevels.size())); ++ch)
@@ -264,7 +267,8 @@ PluginProcessor::Levels PluginProcessor::readLevels()
 {
     return { .inputDb = peakDb (inputPeak.exchange (0.0f, std::memory_order_relaxed)),
              .tailDb = peakDb (engine.readTailPeak()),
-             .keyDb = peakDb (keyPeak.exchange (0.0f, std::memory_order_relaxed)) };
+             .keyDb = peakDb (keyPeak.exchange (0.0f, std::memory_order_relaxed)),
+             .duckReductionDb = duckReductionDb.load (std::memory_order_relaxed) };
 }
 
 plugkit::OutputLevel PluginProcessor::readOutputLevel (int channel)

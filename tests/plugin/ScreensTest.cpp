@@ -80,7 +80,7 @@ void shot (Editor& host, const juce::String& name)
 
 } // namespace
 
-TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Gate card, and Freeze on", "[.screens]")
+TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Gate card, and Freeze on", "[.screens]")
 {
     Editor host;
     auto& body = dynamic_cast<reverb1::PluginEditor&> (*host.editor).body();
@@ -89,7 +89,7 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     playHits (host, 1.6);
     shot (host, "closed");
 
-    // The rings set: Shimmer Pitch on Shimmer, and Duck on Mix, which lights the Duck & Gate tab over Mix.
+    // The rings set: Shimmer Pitch on Shimmer, and Duck on Width.
     host.set (reverb1::parameters::shimmerId, 40.0f);
     host.set (reverb1::parameters::shimmerPitchId, 3.0f);
     host.set (reverb1::parameters::duckId, 35.0f);
@@ -161,7 +161,7 @@ TEST_CASE ("Screens for review: the strip, its rings and Duck set, the Duck & Ga
     tone.mouseExit (harness::mouseEvent (tone, at, {}, at));
     editor.helpStrip().showHelpOf (nullptr);
 
-    // Duck & Gate's card open over Mix, Duck up and the Gate on, in Tail.
+    // Gate card open over Width, Duck up and the Gate on, in Tail.
     host.set (reverb1::parameters::duckId, 30.0f);
     host.set (reverb1::parameters::gateId, 1.0f);
     host.settle (200);

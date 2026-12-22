@@ -82,8 +82,7 @@ TEST_CASE ("Input and Output open separate trays and share the main Mix paramete
         CHECK (harness::findChild<juce::Component> (popover, [title] (juce::Component& c) { return c.getTitle() == title; }) != nullptr);
     }
 
-    // Auto Gain on shows its correction on the readout too, as eq1's shows its estimate; Output Gain at its bottom
-    // reads -inf.
+    // The manual trim reads -inf at its silent bottom.
     host.set (reverb1::parameters::outputGainId, plugkit::ui::outputGainSilentDb);
     host.settleUntil ([&] { return output.getButtonText() == plugkit::ui::outputReadoutText (-80.0, plugkit::ui::outputGainSilentDb); });
     CHECK (output.getButtonText() == plugkit::ui::outputReadoutText (-80.0, plugkit::ui::outputGainSilentDb));
