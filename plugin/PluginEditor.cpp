@@ -23,7 +23,7 @@ plugkit::ui::PluginFooter::Config footerConfig (PluginProcessor& p)
 
 Footer::Footer (PluginProcessor& p)
     : PluginFooter (p, p.parameterState(), p.session(), footerConfig (p)),
-      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), "Key", plugkit::ui::WetGateBinding::keyConfig())
+      key (*p.parameterState().getParameter (parameters::keySourceId), p.session().editHistory(), "Key", plugkit::ui::FooterSelector::sidechainKey (p))
 {
     plugkit::ui::WetGateBinding::helpKey (key.chip());
     addLeft (key);

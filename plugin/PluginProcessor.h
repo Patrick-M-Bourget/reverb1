@@ -118,8 +118,7 @@ public:
     int analysisCapacity() const { return engine.analysisCapacity(); }
     // Auto Gain's correction now, in dB (Engine::autoGainDb). Any thread.
     double autoGainDb() const { return engine.autoGainDb(); }
-    // Whether a Sidechain is connected: the host gives the Sidechain bus channels, and something other than silence
-    // has arrived on it since playback was prepared. Any thread.
+    // The host enabled the sidechain bus. Its send can still be silent or unrouted.
     bool sidechainConnected() const;
 
     // The Output Meter's source (plugkit::ui::OutputLevelSource), on the message thread: the main bus's channels.
@@ -159,7 +158,6 @@ private:
     bool publishedSincePrepare = false;
     // The host's tempo in the last block played, for the tail.
     std::atomic<double> lastTempo { plugkit::fallbackBpm };
-    std::atomic<bool> sidechainHeard { false };
     // The level feed: peaks raised on the audio thread and taken by the editor, lock-free.
     static void raise (std::atomic<float>& peak, float value);
     std::atomic<float> duckReductionDb { 0.0f };

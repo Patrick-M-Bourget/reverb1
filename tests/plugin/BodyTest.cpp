@@ -1269,8 +1269,10 @@ TEST_CASE ("With Key on Sidechain and no Sidechain connected, the visualizer say
     host.settle();
     CHECK (picture.message().isEmpty());
     host.set (ids::keySourceId, static_cast<float> (reverb1::KeySource::sidechain));
-    host.settleUntil ([&] { return picture.message().isNotEmpty(); });
-    CHECK (juce::String (picture.message()) == reverb1::Visualizer::missingSidechainText);
+    // An enabled sidechain with no audio yet is a valid external key.
+    playHits (host, 0.2, 0.0);
+    CHECK (picture.message().isEmpty());
+    CHECK (editorOf (host).footer().keyChoice().getButtonText() == "External");
     playHits (host, 0.2, 0.5);
     host.settleUntil ([&] { return picture.message().isEmpty(); });
     CHECK (picture.message().isEmpty());
@@ -1279,6 +1281,7 @@ TEST_CASE ("With Key on Sidechain and no Sidechain connected, the visualizer say
     removeSidechain (host);
     reopen (host);
     playHits (host, 0.2, 0.5);
+    CHECK (editorOf (host).footer().keyChoice().getButtonText() == "No bus");
     CHECK (juce::String (bodyOf (host).visualizer().message()) == reverb1::Visualizer::missingSidechainText);
     host.set (ids::keySourceId, static_cast<float> (reverb1::KeySource::input));
     host.settleUntil ([&] { return bodyOf (host).visualizer().message().isEmpty(); });

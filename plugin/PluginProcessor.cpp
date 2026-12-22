@@ -160,7 +160,6 @@ void PluginProcessor::prepareToPlay (double sampleRate, int maximumExpectedSampl
     sidechainCopy.setSize (2, std::max (maximumExpectedSamplesPerBlock, 1));
     for (auto& tap : outputLevels)
         tap.prepare (sampleRate);
-    sidechainHeard.store (false);
     duckReductionDb.store (0.0f, std::memory_order_relaxed);
     publishedSincePrepare = false;
     latency.reportNow (Engine::latencySamplesFor (reader.read(), sampleRate));
@@ -218,8 +217,6 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
         return std::isfinite (peak) ? peak : 0.0f;
     };
     const float sidechainLevel = magnitude (sidechainBuffer, keyChannels);
-    if (sidechainLevel > 0.0f && ! sidechainHeard.load (std::memory_order_relaxed))
-        sidechainHeard.store (true, std::memory_order_relaxed);
     float inputLevel = 0.0f;
 
     // A mono track feeds both sides: its input is copied to the second channel, which the host's buffer may share with
@@ -282,7 +279,7 @@ plugkit::OutputLevel PluginProcessor::readOutputLevel (int channel)
 
 bool PluginProcessor::sidechainConnected() const
 {
-    return getChannelCountOfBus (true, 1) > 0 && sidechainHeard.load (std::memory_order_relaxed);
+    return getChannelCountOfBus (true, 1) > 0;
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
