@@ -52,7 +52,7 @@
 #include "plugkit/ui/InputHistory.h"
 #include "plugkit/ui/LevelBallistics.h"
 #include "plugkit/ui/ReverbVisualizer.h"
-#include "plugkit/ui/staple/controls/SectionTab.h"
+#include "plugkit/ui/staple/controls/SegmentedSwitch.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -77,9 +77,8 @@ public:
     FrequencyEq& eq() { return postEq; }
     FrequencyEq& decayEqLayer() { return decayEq; }
     void showDecayEq (bool decay);
-    bool isDecayEqShown() const { return decayShown; }
-    staple::SectionTab& postEqTab() { return postTab; }
-    staple::SectionTab& decayEqTab() { return decayTab; }
+    bool isDecayEqShown() const { return layers.chosen() == 1; }
+    staple::SegmentedSwitch& layerSwitch() { return layers; }
     static constexpr double lowDecayHz = 60.0, highDecayHz = 12000.0;
     // The Frequency view's Analyzer spectrum for a tap, for a test of what it shows, and the decay time at hz.
     const plugkit::ui::AnalyzerSpectrum& analyzerSpectrum (AnalysisTap tap) const;
@@ -105,8 +104,7 @@ private:
     // The Frequency view's EQ, whose display reads the analysis taps on the editor's tick (drained while another view
     // shows, analysed only while Frequency does).
     FrequencyEq postEq { processor, FrequencyEq::Layer::post }, decayEq { processor, FrequencyEq::Layer::decay };
-    staple::SectionTab postTab { "Post EQ" }, decayTab { "Decay EQ" };
-    bool decayShown = false;
+    staple::SegmentedSwitch layers { "Layer", { "Post EQ", "Decay EQ" }, [this] (int index) { showDecayEq (index == 1); } };
 
 };
 

@@ -43,7 +43,7 @@ Visualizer::Visualizer (PluginProcessor& p)
                           *p.parameterState().getParameter (ids::highDecayId) }, true),
       processor (p)
 {
-    // The Frequency view's EQs, each a display with eq1's floating node card (no Band panel), one shown at a time (the tabs pick
+    // The Frequency view's EQs, each a display with eq1's floating node card (no Band panel), one shown at a time (the switch picks
     // it). The Post EQ's display reads the Analyzer's taps, and the Decay EQ draws its spectra.
     postEq.analyzerShown = [this] { return view() == View::frequency; };
     postEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
@@ -61,15 +61,12 @@ Visualizer::Visualizer (PluginProcessor& p)
         // The Frequency view reveals the selected layer.
         layer->display().setVisible (false);
     }
-    for (auto* tab : { &postTab, &decayTab })
-    {
-        const bool decayTabbed = tab == &decayTab;
-        tab->face().onClick = [this, decayTabbed] { showDecayEq (decayTabbed); };
-        tab->isOn = [this, decayTabbed] { return decayShown == decayTabbed; };
-        addChildComponent (*tab);
-    }
-    staple::setHelp (postTab.face(), "EQ the reverb: Low Cut, Brightness and up to four of eq1's Bands", "Post EQ");
-    staple::setHelp (decayTab.face(), "How long each end rings: the Low Decay and High Decay shelves and where they take over", "Decay EQ");
+    // TimeEffectView routes pointer events only to registered controls.
+    layers.setRefined (true);
+    addControl (layers);
+    for (int i : { 0, 1 }) layers.segment (i).setTooltip ({});
+    staple::setHelp (layers.segment (0), "Shape the reverb with Low Cut, Brightness and up to four extra bands.", "Post EQ");
+    staple::setHelp (layers.segment (1), "Adjust how long the lows and highs ring and where each shelf takes over.", "Decay EQ");
     syncOptions();
     resetSpan();
     setView (processor.view());
@@ -77,6 +74,7 @@ Visualizer::Visualizer (PluginProcessor& p)
 
 Visualizer::~Visualizer()
 {
+    removeControl (layers);
     for (auto* layer : { &postEq, &decayEq })
     {
         removeControl (layer->display());
@@ -85,10 +83,8 @@ Visualizer::~Visualizer()
 
 void Visualizer::showDecayEq (bool decay)
 {
-    decayShown = decay;
+    layers.setChosen (decay ? 1 : 0);
     layoutFrequency (view() == View::frequency);
-    postTab.repaint();
-    decayTab.repaint();
 }
 
 View Visualizer::view() const { return processor.view(); }
@@ -128,18 +124,12 @@ void Visualizer::layoutFrequency (bool frequency)
     for (auto* layer : { &postEq, &decayEq })
     {
         layer->setBounds (eqArea().toNearestInt());
-        const bool shows = frequency && decayShown == (layer == &decayEq);
+        const bool shows = frequency && isDecayEqShown() == (layer == &decayEq);
         layer->display().setVisible (shows);
     }
-    // The tabs at the right of the top row, over the display's right edge.
-    float right = eqArea().getRight();
-    for (auto* tab : { &decayTab, &postTab })
-    {
-        const auto w = static_cast<float> (tab->idealWidth()), h = static_cast<float> (staple::SectionTab::idealHeight());
-        tab->setBounds (juce::Rectangle<float> (right - w, topRow().getCentreY() - h / 2.0f, w, h).toNearestInt());
-        tab->setVisible (frequency);
-        right -= w + 8.0f;
-    }
+    layers.setBounds (juce::roundToInt (eqArea().getRight()) - layers.idealWidth(),
+                      juce::roundToInt (topRow().getCentreY()) - layers.height / 2, layers.idealWidth(), layers.height);
+    layers.setVisible (frequency);
 }
 
 juce::String Visualizer::characterReadout() const

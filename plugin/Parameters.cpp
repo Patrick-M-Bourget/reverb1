@@ -37,7 +37,7 @@ juce::AudioParameterFloatAttributes multiplierText()
     return juce::AudioParameterFloatAttributes()
         .withLabel ("x")
         .withStringFromValueFunction ([] (float value, int) { return "x" + juce::String (value, 2); })
-        .withValueFromStringFunction ([] (const juce::String& text) { return text.trim().trimCharactersAtStart ("xX").getFloatValue(); });
+        .withValueFromStringFunction ([] (const juce::String& text) { return text.trim().trimCharactersAtStart ("xX" + juce::String::charToString (0x00d7)).getFloatValue(); });
 }
 
 } // namespace
