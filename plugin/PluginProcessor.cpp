@@ -192,6 +192,11 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
     // only when they differ from the last. The host's bypass rides along, as Global Bypass.
     auto settings = heldSettings();
     settings.globalBypass = settings.globalBypass || hostBypassed;
+    if (settings.keyListen && (settings.globalBypass || (settings.keySource == KeySource::sidechain && ! sidechainConnected())))
+    {
+        setKeyListen (false);
+        settings.keyListen = false;
+    }
     if (! publishedSincePrepare || settings != publishedSettings)
     {
         publishedSettings = settings;

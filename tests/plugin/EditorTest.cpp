@@ -5,6 +5,7 @@
 #include "plugkit/ui/HeaderBar.h"
 #include "plugkit/ui/HelpStrip.h"
 #include "plugkit/ui/staple/Help.h"
+#include "plugkit/ui/staple/Tokens.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -31,6 +32,11 @@ TEST_CASE ("The editor opens with the product's header, on a stereo and on a mon
     auto* header = harness::findChild<plugkit::ui::HeaderBar> (*host.editor);
     REQUIRE (header != nullptr);
     CHECK (header->wordmark() == "reverb1");
+    auto& footer = dynamic_cast<reverb1::PluginEditor&> (*host.editor).footer();
+    auto* key = footer.keyChoice().findParentComponentOfClass<plugkit::ui::FooterSelector>();
+    REQUIRE (key != nullptr);
+    CHECK (key->getX() == footer.inputReadout().getRight() + staple::tokens::footer::gap);
+    CHECK (key->getExplicitFocusOrder() < footer.outputReadout().getExplicitFocusOrder());
     for (const auto* title : { "Presets", "A/B Compare", "Undo", "Redo" })
     {
         CAPTURE (title);
