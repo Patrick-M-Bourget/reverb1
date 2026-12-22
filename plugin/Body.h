@@ -49,6 +49,7 @@ public:
     ~Body() override;
 
     void resized() override;
+    void visibilityChanged() override;
     void paintOverChildren (juce::Graphics& g) override;
 
     // Which view the visualizer shows: the processor's (PluginProcessor.h).
@@ -75,6 +76,7 @@ public:
     // The ID of the host parameter the Pre-delay knob sets now: its Note Value while Sync is on, else Pre-delay.
     juce::String preDelayParameterId() const { return preDelayAttachedTo; }
     juce::Button& syncButton() { return sync; }
+    staple::IconButton& keyListenButton() { return keyListen; }
     staple::IconButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
     staple::IconButton& holdSyncButton() { return holdSync; }
@@ -107,6 +109,7 @@ private:
     staple::Wheel wheel;
     staple::IconButton sync { "Sync", staple::Icon::note };
     std::unique_ptr<juce::ButtonParameterAttachment> syncAttachment;
+    staple::IconButton keyListen { "Key Listen", staple::Icon::headphones };
     staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
     staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };

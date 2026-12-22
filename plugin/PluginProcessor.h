@@ -81,7 +81,15 @@ public:
     // The host parameters, which the editor's controls attach to.
     juce::AudioProcessorValueTreeState& parameterState() { return parameters; }
     // The Settings the host parameters hold, as the Plugin Shell hands them to the Engine. Any thread.
-    Settings heldSettings() const { return reader.read(); }
+    Settings heldSettings() const
+    {
+        auto settings = reader.read();
+        settings.keyListen = keyListen();
+        return settings;
+    }
+
+    void setKeyListen (bool held) { heldKeyListen.store (held, std::memory_order_relaxed); }
+    bool keyListen() const { return heldKeyListen.load (std::memory_order_relaxed); }
     // Freeze, held by no host parameter, so never saved: the Freeze button sets it, and loading a Preset or restoring
     // a session turns it off. Any thread.
     void setFreeze (bool on) { reader.setFreeze (on); }
@@ -143,6 +151,7 @@ private:
 
     juce::AudioProcessorValueTreeState parameters;
     parameters::SettingsReader reader { parameters };
+    std::atomic<bool> heldKeyListen { false };
     plugkit::ui::Session sessionState;
     Engine engine;
     // The Settings last handed to the Engine, on the audio thread only.

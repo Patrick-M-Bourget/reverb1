@@ -66,6 +66,7 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
     tankEnergyCoefficient = 1.0 - std::exp (-plugkit::runSamples / (tankEnergySeconds * sampleRate));
     // Pieces of at most a run, so the Dry path never holds more.
     dryWet.prepare (sampleRate, channels, plugkit::runSamples, 0);
+    keyListen.prepare (sampleRate);
     ducker.prepare (sampleRate);
     wetGate.prepare (sampleRate, channels);
     inputStage.prepare (sampleRate, channels);
@@ -260,7 +261,8 @@ void Engine::process (AudioBlock main, const ConstAudioBlock* sidechain)
     blockInputPeak = inputStage.processAndMeasurePeak (main);
     // Auto Gain measures the input here and what Mix gives at the end, while Global Bypass is off, so the tail ringing
     // out over the dry signal under it never moves the correction.
-    const bool measuring = ! current.globalBypass;
+    // An audition and its release fade must never teach Auto Gain a new correction.
+    const bool measuring = ! current.globalBypass && ! current.keyListen && ! keyListen.active();
     if (measuring)
         autoGain.measureInput (ConstAudioBlock { main.channels, main.numChannels, main.numSamples });
     for (int start = 0; start < main.numSamples;)
@@ -433,6 +435,11 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
     ducker.process (main, key);
 
     dryWet.sum (main);
+
+    // Audition only at the monitor tap. The tank, gates and analysis keep running normally.
+    keyListen.process (main.channels, main.numChannels, n, input.channels, input.numChannels,
+                       sidechain != nullptr ? sidechain->channels : nullptr, sidechain != nullptr ? sidechain->numChannels : 0,
+                       current.keySource == KeySource::sidechain, current.keyListen && ! current.globalBypass);
 
     // The tail tap: raised to this piece's peak, unless a reader has yet to take a higher one.
     float held = tailPeak.load (std::memory_order_relaxed);

@@ -153,6 +153,7 @@ struct Settings
     bool gateAuto = true;
     double gateReleaseMs = 60.0;
     KeySource keySource = KeySource::input;
+    bool keyListen = false; // Momentary audition, never a host parameter.
     // The Output section, plugkit's and eq1's: Output Gain (-infinity to +36 dB), Output Pan, Pan Mode and Phase
     // Invert, last of all (plugkit's OutputStage).
     plugkit::OutputSettings output;

@@ -117,9 +117,8 @@ std::vector<plugkit::ui::PresetLibrary::FactoryPresetData> factoryPresets (const
         factoryPresetInfo());
 }
 
-// freezeOff turns Freeze off: Freeze never comes back on, so a Preset always plays when it loads, and a restored
-// session, whose tail is gone, doesn't hold silence. Both run the migration, so it turns Freeze off after it.
-plugkit::ui::Session::Config sessionConfig (juce::File userSettingsFile, juce::File presetFolder, std::function<void()> freezeOff)
+// Restore the mix after loading a preset or session. Neither Freeze nor Key Listen is a saved parameter.
+plugkit::ui::Session::Config sessionConfig (juce::File userSettingsFile, juce::File presetFolder, std::function<void()> clearActions)
 {
     plugkit::ui::Session::Config config;
     config.productName = "reverb1";
@@ -128,9 +127,9 @@ plugkit::ui::Session::Config sessionConfig (juce::File userSettingsFile, juce::F
     config.presetFileExtension = ".reverb1preset";
     config.factoryPresets = factoryPresets (config.presetFileExtension);
     config.stateVersion = PluginProcessor::stateVersion;
-    config.migrate = [freezeOff = std::move (freezeOff)] (juce::ValueTree& state) {
+    config.migrate = [reset = std::move (clearActions)] (juce::ValueTree& state) {
         migrate (state);
-        freezeOff();
+        reset();
     };
     config.window = PluginProcessor::window;
     config.userSettingsFile = std::move (userSettingsFile);
@@ -148,7 +147,10 @@ PluginProcessor::PluginProcessor (juce::File userSettingsFile, juce::File preset
                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       parameters (*this, nullptr, "reverb1", parameters::createLayout()),
-      sessionState (*this, parameters, sessionConfig (std::move (userSettingsFile), std::move (presetFolder), [this] { setFreeze (false); }))
+      sessionState (*this, parameters, sessionConfig (std::move (userSettingsFile), std::move (presetFolder), [this] {
+          setFreeze (false);
+          setKeyListen (false);
+      }))
 {
 }
 
@@ -189,7 +191,7 @@ void PluginProcessor::play (juce::AudioBuffer<float>& buffer, bool hostBypassed)
     const plugkit::NoSubnormals noSubnormals;
     // Host Automation arrives on the audio thread, so the Settings are read here, once per block, and handed over
     // only when they differ from the last. The host's bypass rides along, as Global Bypass.
-    auto settings = reader.read();
+    auto settings = heldSettings();
     settings.globalBypass = settings.globalBypass || hostBypassed;
     if (! publishedSincePrepare || settings != publishedSettings)
     {
