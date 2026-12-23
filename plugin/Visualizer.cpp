@@ -65,7 +65,7 @@ Visualizer::Visualizer (PluginProcessor& p)
     layers.setRefined (true);
     addControl (layers);
     for (int i : { 0, 1 }) layers.segment (i).setTooltip ({});
-    staple::setHelp (layers.segment (0), "Shape the reverb with Low Cut, Brightness and up to four extra bands.", "Post EQ");
+    staple::setHelp (layers.segment (0), "Shape the reverb with Low Cut, Brightness and up to four extra bands.", "Tone & EQ");
     staple::setHelp (layers.segment (1), "Adjust how long the lows and highs ring and where each shelf takes over.", "Decay EQ");
     syncOptions();
     resetSpan();

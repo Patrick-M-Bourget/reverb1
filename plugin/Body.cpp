@@ -68,7 +68,7 @@ Body::Body (PluginProcessor& p)
     distanceKnob = &addKnob (ids::distanceId, "Distance", "Near to far", mediumKnob, staple::Icon::distance);
     toneKnob = &addKnob (ids::toneId, "Tone", {}, mediumKnob, staple::Icon::tone);
     characterKnob = &addKnob (ids::characterId, "Character", "Clean to lively to chorus", smallKnob, staple::Icon::character);
-    widthKnob = &addKnob (ids::widthId, "Width", {}, smallKnob, staple::Icon::width);
+    widthKnob = &addKnob (ids::widthId, plugkit::ui::WetGateBinding::widthCaption, {}, smallKnob, staple::Icon::width);
 
     // Decay's wheel: Size on its rim, the Space as its dots (Space left the footer).
     wheel.setSatellite (parameter (ids::sizeId), "Size", [] (double plain) { return readoutText (ids::sizeId, plain); }, "Room size");
@@ -202,6 +202,7 @@ void Body::attachPreDelay (const Settings& settings)
     const bool rebind = id != preDelayAttachedTo;
     if (rebind)
     {
+        preDelay.cancelUserEdit();
         preDelayAttachment.reset();
         auto& p = parameter (id);
         preDelayAttachment = std::make_unique<juce::SliderParameterAttachment> (p, preDelay);
