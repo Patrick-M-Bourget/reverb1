@@ -552,6 +552,8 @@ TEST_CASE ("Synced Pre-delay reports the line limit only while the tempo is too 
     playHits (host, 0.1);
     host.settleUntil ([&] { return staple::helpAt (&knob).text.startsWith ("Limited"); });
     CHECK (staple::helpAt (&knob).text.startsWith ("Limited to 2.00 s at this tempo"));
+    CHECK (staple::helpAt (&knob).text.contains ("4.00 s"));
+    CHECK (knob.tooltipValue() == "1/2");
     playHead.bpm = 60.0;
     playHits (host, 0.1);
     const auto hint = [&] { return staple::helpAt (&knob).text; };
@@ -563,6 +565,32 @@ TEST_CASE ("Synced Pre-delay reports the line limit only while the tempo is too 
     CHECK (hint().startsWith ("1.00 s at this tempo"));
     CHECK (knob.tooltipValue() == "1/2");
     host.processor.setPlayHead (nullptr);
+}
+
+TEST_CASE ("Switching Pre-delay to Sync mid-drag leaves the selected note alone")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& knob = body.preDelayKnob();
+    host.set (ids::preDelayNoteId, noteChoice (plugkit::NoteLength::half));
+    host.settle();
+    const auto note = host.value (ids::preDelayNoteId);
+    const auto initial = host.value (ids::preDelayId);
+    const auto down = knob.getFaceCentre();
+    const auto mods = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+    knob.mouseDown (harness::mouseEvent (knob, down, mods));
+    knob.mouseDrag (harness::mouseEvent (knob, down.translated (0, -20), mods, down));
+    const auto moved = host.value (ids::preDelayId);
+    REQUIRE (moved > initial);
+
+    host.set (ids::preDelaySyncId, 1.0f);
+    host.settleUntil ([&] { return body.preDelayParameterId() == ids::preDelayNoteId; });
+    REQUIRE (body.preDelayParameterId() == ids::preDelayNoteId);
+    const auto move = harness::mouseEvent (knob, down.translated (0, -45), mods, down);
+    knob.mouseDrag (move);
+    knob.mouseUp (move);
+    CHECK (host.value (ids::preDelayId) == moved);
+    CHECK (host.value (ids::preDelayNoteId) == note);
 }
 
 TEST_CASE ("The Pre-delay knob sets the Note Value while Sync is on, the time in ms while off")

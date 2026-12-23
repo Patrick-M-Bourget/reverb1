@@ -104,7 +104,7 @@ private:
     // The Frequency view's EQ, whose display reads the analysis taps on the editor's tick (drained while another view
     // shows, analysed only while Frequency does).
     FrequencyEq postEq { processor, FrequencyEq::Layer::post }, decayEq { processor, FrequencyEq::Layer::decay };
-    staple::SegmentedSwitch layers { "Layer", { "Post EQ", "Decay EQ" }, [this] (int index) { showDecayEq (index == 1); } };
+    staple::SegmentedSwitch layers { "Layer", { "Tone & EQ", "Decay EQ" }, [this] (int index) { showDecayEq (index == 1); } };
 
 };
 

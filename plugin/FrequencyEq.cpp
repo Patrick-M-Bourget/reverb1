@@ -66,7 +66,7 @@ FrequencyEq::FrequencyEq (PluginProcessor& p, Layer layer)
         bands.setFixed (brightnessSlot, brightnessBand());
         bands.setFixedName (lowCutSlot, "Low Cut");
         bands.setFixedName (brightnessSlot, "Brightness");
-        eqDisplay.setDisplayHelp ("Double-click to add a band. Move Low Cut or Brightness sideways to adjust the cutoff.", "Post EQ");
+        eqDisplay.setDisplayHelp ("Double-click to add a band. Move Low Cut or Brightness sideways to adjust the cutoff.", "Tone & EQ");
     }
     else
     {
