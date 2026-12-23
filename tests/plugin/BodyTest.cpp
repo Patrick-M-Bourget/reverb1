@@ -1647,3 +1647,38 @@ TEST_CASE ("Frequency shows what plays: the input's spectrum and the reverb's, f
     CHECK (wet.levelDb (440.0, 0.0) > -60.0);
     CHECK (input.levelDb (440.0, 0.0) > input.levelDb (5000.0, 0.0) + 20.0);
 }
+
+TEST_CASE ("Freeze Space taps latch while long holds release on key-up, focus loss and close")
+{
+    Editor host;
+    host.settle();
+    auto& body = bodyOf (host);
+    auto& freeze = body.freezeButton();
+    const juce::KeyPress space (juce::KeyPress::spaceKey);
+    freeze.grabKeyboardFocus();
+    REQUIRE (host.press (space));
+    CHECK (host.processor.freezeOn());
+    CHECK_FALSE (freeze.isHeldOn());
+    REQUIRE (host.press (space));
+    CHECK_FALSE (host.processor.freezeOn());
+
+    REQUIRE (host.hold (space));
+    REQUIRE (host.processor.freezeOn());
+    REQUIRE (freeze.isHeldOn());
+    juce::Thread::sleep (staple::tokens::controls::momentaryHoldMs + 10);
+    REQUIRE (host.hold (space)); // Key repeat must not restart the clock.
+    host.release();
+    CHECK_FALSE (host.processor.freezeOn());
+    CHECK_FALSE (freeze.isHeldOn());
+
+    REQUIRE (host.hold (space));
+    REQUIRE (host.processor.freezeOn());
+    body.keyListenButton().grabKeyboardFocus();
+    CHECK_FALSE (host.processor.freezeOn());
+    host.release();
+    freeze.grabKeyboardFocus();
+    REQUIRE (host.hold (space));
+    REQUIRE (host.processor.freezeOn());
+    host.editor.reset();
+    CHECK_FALSE (host.processor.freezeOn());
+}
