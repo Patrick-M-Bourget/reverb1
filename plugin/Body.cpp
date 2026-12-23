@@ -252,6 +252,7 @@ void Body::tick (double seconds)
     if (! plugkit::ui::detector::updateAuditionAvailability (keyListen, settings.globalBypass, missingKey))
         processor.setKeyListen (false);
     const bool listening = processor.keyListen();
+    outputLabel.setKeyListen (output, listening);
     if (keyListen.getToggleState() != listening)
         keyListen.setToggleState (listening, juce::dontSendNotification);
     attachPreDelay (settings);
