@@ -1561,7 +1561,20 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
         CHECK_FALSE (shelves.canDelete (1));
         const auto& format = shelves.parameters().gainMapping (1).format;
         REQUIRE (format);
-        CHECK (format (1.5) == "1.50" + juce::String::charToString (0x00d7));
+        const auto times = juce::String::charToString (0x00d7);
+        const auto approx = juce::String::fromUTF8 (" ≈ ");
+        host.set (ids::decayId, 2.0f);
+        CHECK (format (1.5) == "1.50" + times + approx + "3.00 s");
+        const auto& treble = shelves.parameters().gainMapping (2).format;
+        REQUIRE (treble);
+        CHECK (treble (0.25) == "0.25" + times + approx + "500 ms");
+        host.processor.setFreeze (true);
+        CHECK (format (1.5) == "1.50" + times + dot + "Frozen");
+        host.set (ids::decayId, 20.0f);
+        host.processor.setFreeze (false);
+        CHECK (treble (0.25) == "0.25" + times + dot + "Infinite");
+        host.set (ids::decayId, 2.4f);
+        CHECK (format (1.5) == "1.50" + times + approx + "3.60 s");
         auto& multiplier = host.parameter (ids::lowDecayId);
         CHECK_THAT (multiplier.convertFrom0to1 (multiplier.getValueForText (format (1.5))), WithinAbs (1.5, 0.001));
 
