@@ -117,6 +117,7 @@ public:
 
     // The settings for the next block onward. Audio thread; allocates nothing.
     void setSettings (const Settings& settings);
+    void clearAuditionFade() noexcept { keyListen.reset(); }
     const Settings& settings() const { return current; }
 
     // The host's tempo for the next block: a synced Pre-delay follows it, crossfading. Audio thread; allocates nothing.

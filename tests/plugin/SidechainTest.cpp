@@ -5,6 +5,8 @@
 #include "Parameters.h"
 #include "TemporaryProcessor.h"
 
+#include "plugkit/test/OfflineAudition.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -221,4 +223,15 @@ TEST_CASE ("Key Listen releases on the audio block when External is unavailable 
         CHECK_FALSE (processor.keyListen());
         processor.releaseResources();
     }
+}
+
+TEST_CASE ("Offline audio excludes a held detector audition from the first sample and resumes it live")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    const auto stereo = juce::AudioChannelSet::stereo();
+    REQUIRE (processor.setBusesLayout (layoutOf (stereo, stereo)));
+    processor.parameterState().getParameter (reverb1::parameters::keySourceId)->setValueNotifyingHost (1.0f);
+    processor.setKeyListen (true);
+    plugkit::test::checkOfflineAudition (processor);
 }
