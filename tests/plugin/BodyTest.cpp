@@ -19,6 +19,7 @@
 #include "plugkit/ui/staple/LookAndFeel.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
@@ -1260,6 +1261,34 @@ TEST_CASE ("Freeze lights its icon and temporarily replaces the view accent with
     CHECK_FALSE (picture.isFrozen());
     CHECK_FALSE (body.freezeButton().isLit());
     CHECK (picture.accent() == staple::tokens::colour::greenAccent);
+}
+
+TEST_CASE ("Loading a preset releases the pressed icon and key repeat cannot restart the hold")
+{
+    Editor host;
+    host.settle();
+    auto& body = bodyOf (host);
+    const bool freeze = GENERATE (false, true);
+    auto& button = freeze ? body.freezeButton() : body.keyListenButton();
+    const auto active = [&] { return freeze ? host.processor.freezeOn() : host.processor.keyListen(); };
+    const auto preset = host.processor.session().presetState();
+    const juce::KeyPress space (juce::KeyPress::spaceKey);
+    button.grabKeyboardFocus();
+    REQUIRE (host.hold (space));
+    REQUIRE (active());
+    REQUIRE (button.isDown());
+    REQUIRE (host.processor.session().loadPreset (preset, "Reset"));
+    host.settleUntil ([&] { return ! button.getToggleState(); });
+    CHECK_FALSE (button.isDown());
+    CHECK_FALSE (button.getToggleState());
+    CHECK_FALSE (active());
+    REQUIRE (host.hold (space));
+    CHECK_FALSE (active());
+    host.release();
+    CHECK_FALSE (active());
+    REQUIRE (host.hold (space));
+    CHECK (active());
+    host.release();
 }
 
 TEST_CASE ("Key Listen beside Freeze releases on mouse up, keyboard focus loss, hide and editor close")
