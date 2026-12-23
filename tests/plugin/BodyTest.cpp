@@ -1209,6 +1209,37 @@ TEST_CASE ("The view's hints (L and R, your input) show only while the pointer i
     CHECK (picture.hintAlpha() < 0.01f);
 }
 
+TEST_CASE ("Freeze temporarily isolates an Infinite tail without changing Decay or Mix")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& decay = body.decayWheel();
+    auto& picture = body.visualizer();
+    host.set (ids::mixId, 100.0f);
+    REQUIRE (decay.knob().commitTypedText ("Infinite"));
+    REQUIRE (host.settleUntil ([&] { return decay.valueText() == "Infinite"; }));
+    REQUIRE (std::isinf (host.processor.heldSettings().decaySeconds));
+    CHECK_FALSE (picture.isFrozen());
+    CHECK (staple::helpAt (&body.freezeButton()).text.contains ("block new input"));
+
+    const auto steps = host.processor.session().editHistory().undoSteps();
+    for (const bool frozen : { true, false })
+    {
+        click (body.freezeButton());
+        REQUIRE (host.settleUntil ([&] { return picture.isFrozen() == frozen; }));
+        CHECK (body.freezeButton().isLit() == frozen);
+        CHECK (host.processor.freezeOn() == frozen);
+        CHECK (std::isinf (host.processor.heldSettings().decaySeconds));
+        CHECK (decay.valueText() == "Infinite");
+        CHECK_THAT (host.value (ids::mixId), WithinAbs (100.0, 0.001));
+        CHECK (host.processor.session().editHistory().undoSteps() == steps);
+    }
+    REQUIRE (decay.knob().commitTypedText ("2.4 s"));
+    REQUIRE (host.settleUntil ([&] { return decay.valueText() == reverb1::decayReadout (2.4); }));
+    CHECK_FALSE (picture.isFrozen());
+    CHECK_THAT (host.processor.heldSettings().decaySeconds, WithinAbs (2.4, 0.001));
+}
+
 TEST_CASE ("Freeze lights its icon and temporarily replaces the view accent with ice blue")
 {
     Editor host;

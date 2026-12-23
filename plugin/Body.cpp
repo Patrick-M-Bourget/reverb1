@@ -47,7 +47,7 @@ Body::Body (PluginProcessor& p)
       output (p),
       preDelay (smallKnob),
       wheel (parameter (ids::decayId), "Decay", refined::wheel, [] (double seconds) { return decayReadout (seconds); },
-             "How long it rings"),
+             "Turn fully clockwise for Infinite to keep adding sound. Freeze holds the tail and blocks new input."),
       duckGate (parameterRanges::gateThresholdDb.low, parameterRanges::gateThresholdDb.high, "Gate Release", "RELEASE", "Unused", "")
 {
     setName ("Body");
@@ -105,7 +105,7 @@ Body::Body (PluginProcessor& p)
     namespace action = plugkit::ui::timeEffect;
     syncAttachment = action::bindSync (sync, parameter (ids::preDelaySyncId), action::Target::preDelay);
     action::bindKeyListen (keyListen, [&p] (bool held) { p.setKeyListen (held); });
-    action::bindFreeze (freeze, "Holds the current reverb tail.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
+    action::bindFreeze (freeze, "Hold the current tail and block new input.", processor.freezeOn(), [this] (bool on) { processor.setFreeze (on); });
 
     addAndMakeVisible (duckGateRow);
     duckGateRow.isOn = [this] {
