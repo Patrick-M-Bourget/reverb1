@@ -154,7 +154,10 @@ TEST_CASE ("Every knob's name is under it, and what it does shows in the help st
     CHECK (staple::helpAt (&tone).text == "Turn the centre for a darker or brighter tail. The outer ring cuts bass.");
     CHECK (staple::helpAt (&tone).title == "Brightness");
     auto& decay = host.showing<staple::Knob> ("Decay");
-    CHECK (staple::helpAt (&decay).text == "How long it rings");
+    strip.showHelpOf (&decay);
+    CHECK (strip.shown().text.contains ("Infinite"));
+    CHECK (strip.shown().text.contains ("Freeze"));
+    CHECK (strip.shown().text.contains ("blocks new input"));
     strip.showHelpOf (&tone);
     CHECK (strip.shown().text == "Turn the centre for a darker or brighter tail. The outer ring cuts bass.");
 }
