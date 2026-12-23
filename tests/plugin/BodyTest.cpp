@@ -340,6 +340,44 @@ TEST_CASE ("The wheel's dots pick the Space, one undo step; a Space moves no kno
     CHECK (history.undoSteps() == steps + 1);
 }
 
+TEST_CASE ("A Space blend from a different dot is one edit and restores the previous blend")
+{
+    Editor host;
+    auto& dots = *bodyOf (host).decayWheel().choiceDots();
+    auto& history = host.processor.session().editHistory();
+    host.set (ids::spaceId, 0.25f);
+    host.set (ids::decayId, 3.25f);
+    host.set (ids::sizeId, 137.0f);
+    host.settle();
+    const auto before = history.undoSteps();
+    CHECK (staple::helpAt (&dots).text.contains ("arrow keys"));
+    const juce::ModifierKeys left { juce::ModifierKeys::leftButtonModifier };
+    const auto hall = dots.centreOf (2);
+    const auto between = hall + (dots.centreOf (3) - hall) * 0.4f;
+    dots.mouseDown (harness::mouseEvent (dots, hall, left));
+    const auto drag = harness::mouseEvent (dots, between, left, hall);
+    dots.mouseDrag (drag);
+    dots.mouseUp (drag);
+    host.settle();
+    CHECK_THAT (host.value (ids::spaceId), WithinAbs (2.4, 0.02));
+    CHECK (history.undoSteps() == before + 1);
+    history.undo();
+    host.settle();
+    CHECK_THAT (host.value (ids::spaceId), WithinAbs (0.25, 0.001));
+    history.redo();
+    host.settle();
+    CHECK_THAT (host.value (ids::spaceId), WithinAbs (2.4, 0.02));
+    CHECK (dots.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK_THAT (host.value (ids::spaceId), WithinAbs (2.0, 0.001));
+    CHECK (dots.keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    CHECK_THAT (host.value (ids::spaceId), WithinAbs (3.0, 0.001));
+    const auto steps = history.undoSteps();
+    dots.pick (3);
+    CHECK (history.undoSteps() == steps);
+    CHECK_THAT (host.value (ids::decayId), WithinAbs (3.25, 0.001));
+    CHECK_THAT (host.value (ids::sizeId), WithinAbs (137.0, 0.01));
+}
+
 TEST_CASE ("Width carries Duck independently of Gate and the Output Mix")
 {
     Editor host;

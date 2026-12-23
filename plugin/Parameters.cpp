@@ -2,6 +2,7 @@
 
 #include "plugkit/InputStage.h"
 #include "plugkit/ui/ParameterTable.h"
+#include "plugkit/ui/ReverbSpaceText.h"
 #include "plugkit/ui/ValueText.h"
 #include "plugkit/ui/eq/BandParameters.h"
 
@@ -45,15 +46,8 @@ juce::AudioParameterFloatAttributes multiplierText()
 
 juce::String spaceText (float value)
 {
-    const float clamped = std::clamp (value, 0.0f, static_cast<float> (spaces.size() - 1));
-    const int lower = static_cast<int> (clamped);
-    const int percent = juce::roundToInt ((clamped - static_cast<float> (lower)) * 100.0f);
-    if (percent == 0)
-        return spaceName (spaces[static_cast<std::size_t> (lower)]);
-    if (percent == 100)
-        return spaceName (spaces[static_cast<std::size_t> (lower + 1)]);
-    return juce::String (spaceName (spaces[static_cast<std::size_t> (lower)])) + " " + juce::String (percent) + "% "
-           + spaceName (spaces[static_cast<std::size_t> (lower + 1)]);
+    static const auto names = spaceNames();
+    return plugkit::ui::reverbSpaceText (value, names);
 }
 
 float spaceFromText (const juce::String& text)
