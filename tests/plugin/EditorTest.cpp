@@ -44,6 +44,55 @@ TEST_CASE ("The editor opens with the product's header, on a stereo and on a mon
     }
 }
 
+TEST_CASE ("A mono track can recenter an audible Input Pan before Reverb1's stereo processing")
+{
+    namespace ids = reverb1::parameters;
+    Editor host;
+    host.editor.reset();
+    auto layout = host.processor.getBusesLayout();
+    layout.inputBuses.set (0, juce::AudioChannelSet::mono());
+    layout.inputBuses.set (1, juce::AudioChannelSet::disabled());
+    REQUIRE (host.processor.setBusesLayout (layout));
+    // A saved pan still affects the signal because the processor copies the mono input to
+    // both sides before applying Input Pan. Listen dry to isolate that balance from the tail.
+    host.set (ids::inputPanId, 100.0f);
+    host.set (ids::mixId, 0.0f);
+    host.processor.prepareToPlay (48000.0, 512);
+    host.editor.reset (host.processor.createEditor());
+    host.editor->addToDesktop (0);
+    host.editor->setVisible (true);
+
+    juce::AudioBuffer<float> audio (2, 512);
+    juce::MidiBuffer midi;
+    auto play = [&] {
+        for (int block = 0; block < 12; ++block)
+        {
+            audio.clear();
+            for (int i = 0; i < audio.getNumSamples(); ++i)
+                audio.setSample (0, i, 0.25f);
+            host.processor.processBlock (audio, midi);
+        }
+    };
+    play();
+    CHECK (audio.getMagnitude (0, 0, 512) < 0.001f);
+    CHECK (audio.getMagnitude (1, 0, 512) > 0.24f);
+
+    auto& footer = dynamic_cast<reverb1::PluginEditor&> (*host.editor).footer();
+    footer.inputReadout().onClick();
+    auto* pan = footer.inputPopover().inputPanRing();
+    REQUIRE (pan->isEnabled());
+    CHECK (std::abs (pan->getValue() - 100.0) < 0.001);
+    REQUIRE (pan->keyPressed (juce::KeyPress (juce::KeyPress::homeKey)));
+    CHECK (std::abs (host.value (ids::inputPanId)) < 0.001f);
+    play();
+    CHECK (audio.getMagnitude (0, 0, 512) > 0.24f);
+    CHECK (audio.getMagnitude (1, 0, 512) > 0.24f);
+    footer.outputReadout().onClick();
+    REQUIRE (footer.outputPopover().outputPanRing() != nullptr);
+    CHECK (footer.outputPopover().outputPanRing()->isEnabled());
+    host.processor.releaseResources();
+}
+
 TEST_CASE ("The Output readout reads Output Gain, and greys out under Global Bypass")
 {
     Editor host;
