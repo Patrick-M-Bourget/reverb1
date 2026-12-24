@@ -115,17 +115,14 @@ Body::Body (PluginProcessor& p)
     addChildComponent (duckGate);
     using Binding = plugkit::ui::WetGateBinding;
     Binding::attachTab (duckGateRow, duckGate, picture, [this] (bool open) { processor.setDuckGateOpen (open); });
-    duckGate.setKnobs (staple::SlideOutPanel::Knobs::oneWithRing);
     wetGate = std::make_unique<Binding> (duckGate, gateOn,
                                          Binding::Parameters { parameter (ids::gateId), parameter (ids::gateThresholdId),
-                                                               parameter (ids::gateReleaseId), nullptr, &parameter (ids::gateAutoId) },
+                                                               parameter (ids::gateReleaseId), parameter (ids::gateAutoId),
+                                                               parameter (ids::gateHoldId), parameter (ids::gateHoldNoteId),
+                                                               parameter (ids::gateHoldSyncId) },
                                          processor.session().editHistory());
-    wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing, parameter (ids::duckId));
+    wetGate->bindSectionBypass (parameter (ids::duckGateBypassId), *duckRing);
     duckGate.threshold().readLevel = [this] { return keyDb; };
-    auto& release = duckGate.firstKnob();
-    holdRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldId));
-    holdNoteRing = std::make_unique<staple::ParameterRing> (release, parameter (ids::gateHoldNoteId));
-    wetGate->bindHold (*holdRing, *holdNoteRing, holdSync, parameter (ids::gateHoldSyncId), parameter (ids::gateHoldNoteId));
 
     // Tab goes as the eye does: the view, Freeze and Key Listen on its top bar, then the strip left to right, each knob's icons
     // before it and its ring after it, the wheel (Decay, Size, then the Space's dots), then Gate, Width and Duck.
@@ -178,9 +175,9 @@ staple::ParameterRing& Body::ring (const juce::String& parameterId)
     if (parameterId == ids::duckId)
         return *duckRing;
     if (parameterId == ids::gateHoldId)
-        return *holdRing;
+        return wetGate->holdRing();
     if (parameterId == ids::gateHoldNoteId)
-        return *holdNoteRing;
+        return wetGate->noteRing();
     jassert (parameterId == ids::shimmerPitchId);
     return *shimmerPitchRing;
 }

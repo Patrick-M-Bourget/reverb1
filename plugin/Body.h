@@ -79,7 +79,7 @@ public:
     staple::IconButton& keyListenButton() { return keyListen; }
     staple::IconButton& freezeButton() { return freeze; }
     staple::IconButton& gateButton() { return gateOn; }
-    staple::IconButton& holdSyncButton() { return holdSync; }
+    staple::IconButton& holdSyncButton() { return wetGate->holdSyncButton(); }
 
     // The strip's small knobs and its two a step larger (Distance and Tone, Pro-R 2's), and the Output meter's column.
     static constexpr float smallKnob = staple::tokens::knob::refined::small, mediumKnob = staple::tokens::knob::refined::medium;
@@ -112,14 +112,13 @@ private:
     staple::IconButton keyListen { "Key Listen", staple::Icon::headphones };
     staple::IconButton freeze { "Freeze", staple::Icon::freeze };
     staple::IconButton gateOn { "Gate", staple::Icon::power };
-    staple::IconButton holdSync { "Gate Hold Sync", staple::Icon::note };
     std::vector<std::unique_ptr<LabelledKnob>> knobs;
     LabelledKnob *characterKnob = nullptr, *shimmerKnob = nullptr, *distanceKnob = nullptr, *toneKnob = nullptr,
                  *widthKnob = nullptr;
     staple::SectionTab duckGateRow { "Gate" };
     staple::SlideOutPanel duckGate;
     // Ring destructors detach from the knobs, including Release inside duckGate.
-    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, lowCutRing, duckRing, holdRing, holdNoteRing;
+    std::unique_ptr<staple::ParameterRing> shimmerPitchRing, lowCutRing, duckRing;
     std::unique_ptr<plugkit::ui::WetGateBinding> wetGate;
     // The key's level as last read, for the Gate's fader.
     double keyDb = plugkit::levelFloorDb;
