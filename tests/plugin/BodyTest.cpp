@@ -240,13 +240,17 @@ TEST_CASE ("No Advanced: the footer holds Input, Key, Output and UI Scale; the s
     CHECK (selectors.front()->getLabel() == "Key");
     CHECK (selectors.front()->getX() >= footer.inputReadout().getRight());
     CHECK (selectors.front()->getRight() <= footer.outputReadout().getX());
+    CHECK (key.getBounds() == selectors.front()->getLocalBounds());
+    const auto keyBounds = selectors.front()->getBounds();
     CHECK (key.getButtonText() == "Internal");
     key.pick (1);
     host.settle();
     CHECK (host.processor.heldSettings().keySource == reverb1::KeySource::sidechain);
     CHECK (key.getButtonText() == "External");
+    CHECK (selectors.front()->getBounds() == keyBounds);
     host.processor.session().editHistory().undo();
     host.settle();
+    CHECK (key.getBounds() == selectors.front()->getLocalBounds());
     CHECK (key.getButtonText() == "Internal");
 
     // At the smallest window, and the default, every strip control sits on the strip, inside the body.
@@ -508,6 +512,8 @@ TEST_CASE ("The Gate card above Width holds threshold, power, Auto and Release w
     CHECK (sync.getX() > card.firstKnob().getBounds().getCentreX());
     CHECK (sync.getBottom() < card.firstKnob().getBounds().getCentreY());
     CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
+    REQUIRE (freeRing.commitTypedText ("250 ms"));
+    CHECK_FALSE (freeRing.commitTypedText ("3 dB"));
     sync.setToggleState (true, juce::sendNotificationSync);
     host.settle();
     CHECK (host.processor.heldSettings().gateHoldSync);
@@ -520,6 +526,7 @@ TEST_CASE ("The Gate card above Width holds threshold, power, Auto and Release w
     sync.setToggleState (false, juce::sendNotificationSync);
     host.settle();
     CHECK (body.ring (ids::gateHoldId).getParentComponent() == &card);
+    CHECK_THAT (freeRing.getValue(), WithinAbs (250.0, 0.01));
 
     dragHold();
     CHECK (noteRing.getValue() == noteRing.getMaximum());
