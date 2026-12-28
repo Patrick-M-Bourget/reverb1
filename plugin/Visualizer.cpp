@@ -1,7 +1,7 @@
 #include "Visualizer.h"
 
 #include "plugkit/ui/AssumedSampleRate.h"
-#include "plugkit/ui/display/AnalyzerLayer.h"
+#include "plugkit/ui/display/AnalyzerFrame.h"
 
 #include "Controls.h"
 #include "Parameters.h"
@@ -50,9 +50,9 @@ Visualizer::Visualizer (PluginProcessor& p)
         paintDecayCurve (g, shape, false);
     };
     decayEq.display().paintUnder = [this] (juce::Graphics& g, const plugkit::ui::display::DisplayGeometry& shape) {
-        plugkit::ui::display::paintAnalyzer (g, shape, { .settings = postEq.analyzerSettings(),
-                                                         .preEq = postEq.display().spectrum (plugkit::ui::eq::Tap::preEq),
-                                                         .postEq = postEq.display().spectrum (plugkit::ui::eq::Tap::postEq) });
+        decayEq.display().paintAnalyzer (g, shape, { .settings = postEq.analyzerSettings(),
+                                                     .preEq = postEq.display().spectrum (plugkit::ui::eq::Tap::preEq),
+                                                     .postEq = postEq.display().spectrum (plugkit::ui::eq::Tap::postEq) });
         paintDecayCurve (g, shape, true);
     };
     for (auto* layer : { &postEq, &decayEq })
