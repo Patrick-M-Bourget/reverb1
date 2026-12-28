@@ -609,6 +609,7 @@ TEST_CASE ("Synced Pre-delay reports the line limit only while the tempo is too 
     playHits (host, 0.1);
     host.settleUntil ([&] { return hint().startsWith ("1.00 s at this tempo"); });
     CHECK (hint().startsWith ("1.00 s at this tempo"));
+    CHECK (knob.getDescription() == hint());
     CHECK (knob.tooltipValue() == "1/2");
     host.processor.setPlayHead (nullptr);
 }
@@ -1315,6 +1316,13 @@ TEST_CASE ("Key Listen beside Freeze releases on mouse up, keyboard focus loss, 
     listen.grabKeyboardFocus();
     REQUIRE (host.hold (juce::KeyPress (juce::KeyPress::spaceKey)));
     REQUIRE (host.processor.keyListen());
+    CHECK (staple::helpTextOf (listen).contains ("Escape"));
+    REQUIRE (listen.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (host.processor.keyListen());
+    CHECK (staple::helpTextOf (listen).startsWith ("Hold to hear"));
+    host.release();
+    REQUIRE (host.hold (juce::KeyPress (juce::KeyPress::spaceKey)));
+    REQUIRE (host.processor.keyListen());
     body.freezeButton().grabKeyboardFocus();
     CHECK_FALSE (host.processor.keyListen());
     host.release();
@@ -1764,12 +1772,14 @@ TEST_CASE ("Freeze Space taps latch while long holds release on key-up, focus lo
     REQUIRE (host.press (space));
     CHECK (host.processor.freezeOn());
     CHECK_FALSE (freeze.isHeldOn());
+    CHECK (staple::helpTextOf (freeze).contains ("Latched"));
     REQUIRE (host.press (space));
     CHECK_FALSE (host.processor.freezeOn());
 
     REQUIRE (host.hold (space));
     REQUIRE (host.processor.freezeOn());
     REQUIRE (freeze.isHeldOn());
+    CHECK (staple::helpTextOf (freeze).contains ("Holding"));
     juce::Thread::sleep (staple::tokens::controls::momentaryHoldMs + 10);
     REQUIRE (host.hold (space)); // Key repeat must not restart the clock.
     host.release();
