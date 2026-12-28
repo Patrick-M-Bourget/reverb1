@@ -313,6 +313,34 @@ TEST_CASE ("Pre-delay synced to 1/16 at 120 BPM puts the first reflection 125 ms
     }
 }
 
+TEST_CASE ("Pre-delay, Distance and Width return to their fixed taps after moving")
+{
+    Settings settings;
+    settings.preDelayMs = 23.5;
+    settings.distance = 0.7;
+    auto fixed = prepared (settings);
+    auto moving = prepared (settings);
+    for (bool away : { true, false })
+    {
+        auto next = settings;
+        if (away)
+        {
+            next.preDelayMs = 0.0;
+            next.distance = 0.0;
+            next.width = 0.25;
+        }
+        moving->setSettings (next);
+        Channels silence (2, std::vector<float> (48000));
+        play (*fixed, silence);
+        play (*moving, silence, nullptr, 37);
+    }
+    auto reference = plugkit::test::noise (2, 24000, 177);
+    auto result = reference;
+    play (*fixed, reference);
+    play (*moving, result, nullptr, 37);
+    CHECK (result == reference);
+}
+
 TEST_CASE ("Shimmer at +12 raises the tail's spectral centroid as it rings, and Shimmer 0% plays as with no shifter")
 {
     // A 300 Hz tone for 0.2 s into a long, bright Hall.
