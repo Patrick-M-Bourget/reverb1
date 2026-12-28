@@ -336,10 +336,16 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
                                                                    : plugkit::dynamics::KeySource::Input;
     const ConstAudioBlock* key = plugkit::dynamics::keyBlock (source, input, sidechain);
 
+    // Both targets are whole samples. Once their crossfades have settled, the taps stay
+    // fixed for the entire piece. The line still advances, including during Freeze.
+    const bool fixed = preDelay.isSettled() && tailDelay.isSettled();
+    const int earlyTap = static_cast<int> (preDelay.delay());
+    const int lateTap = static_cast<int> (tailDelay.delay());
+    const bool freezeSettled = freeze.isSettled();
     // Into the reverb: the input at Freeze's input share, through Low Cut and Pre-delay.
     for (int i = 0; i < n; ++i)
     {
-        const double share = freeze.next().input;
+        const double share = freezeSettled ? freeze.shares().input : freeze.next().input;
         std::array<double, maxChannels> into { static_cast<double> (main.channels[0][i]),
                                                static_cast<double> (main.channels[channels - 1][i]) };
         for (std::size_t c = 0; c < into.size(); ++c)
@@ -351,13 +357,16 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
             preDelayLine.write (static_cast<int> (c), static_cast<float> (into[c]));
         }
         preDelayLine.advance();
-        preDelay.next();
-        tailDelay.next();
+        if (! fixed)
+        {
+            preDelay.next();
+            tailDelay.next();
+        }
         for (std::size_t c = 0; c < maxChannels; ++c)
         {
             const auto ch = static_cast<int> (c);
-            reflections[c][static_cast<std::size_t> (i)] = preDelay.read (preDelayLine, ch, preDelayInterpolation);
-            wet[c][static_cast<std::size_t> (i)] = tailDelay.read (preDelayLine, ch, preDelayInterpolation);
+            reflections[c][static_cast<std::size_t> (i)] = fixed ? preDelayLine.readWhole (ch, earlyTap) : preDelay.read (preDelayLine, ch, preDelayInterpolation);
+            wet[c][static_cast<std::size_t> (i)] = fixed ? preDelayLine.readWhole (ch, lateTap) : tailDelay.read (preDelayLine, ch, preDelayInterpolation);
         }
     }
 
@@ -392,29 +401,35 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
                   });
 
     // Early and late, by Distance, through the post EQ, then Width.
+    // At unity Width a stereo output can take the post-EQ signal in place.
+    const bool direct = channels == maxChannels && width.isSettled() && width.value() == 1.0;
+    std::array<float*, maxChannels> scratch { post[0].data(), post[1].data() };
+    auto* const* postPointers = direct ? main.channels : scratch.data();
+    const bool levelSettled = lateLevel.isSettled();
     double energy = 0.0;
     for (int i = 0; i < n; ++i)
     {
         const auto s = static_cast<std::size_t> (i);
-        const double level = lateLevel.next();
+        const double level = levelSettled ? lateLevel.value() : lateLevel.next();
         for (std::size_t c = 0; c < maxChannels; ++c)
         {
             const double late = static_cast<double> (tail[c][s]);
             energy += late * late;
-            post[c][s] = static_cast<float> (level * late + static_cast<double> (reflections[c][s]));
+            postPointers[c][s] = static_cast<float> (level * late + static_cast<double> (reflections[c][s]));
         }
     }
-    std::array<float*, maxChannels> postPointers { post[0].data(), post[1].data() };
-    postEq.process (postPointers.data(), maxChannels, n);
-    wetAnalysis.push (ConstAudioBlock { postPointers.data(), maxChannels, n });
+    postEq.process (postPointers, maxChannels, n);
+    wetAnalysis.push (ConstAudioBlock { postPointers, maxChannels, n });
 
     float piecePeak = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const auto s = static_cast<std::size_t> (i);
-        std::array<double, maxChannels> sides { static_cast<double> (post[0][s]), static_cast<double> (post[1][s]) };
+        std::array<double, maxChannels> sides { static_cast<double> (postPointers[0][s]), static_cast<double> (postPointers[1][s]) };
         for (const double side : sides)
             piecePeak = std::max (piecePeak, static_cast<float> (std::abs (side)));
+        if (direct)
+            continue;
         const double wide = width.next();
         if (wide != 1.0)
         {
