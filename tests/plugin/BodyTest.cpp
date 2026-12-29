@@ -1745,6 +1745,45 @@ TEST_CASE ("Frequency is eq1's EQ over the post EQ: Low Cut and Brightness as fi
     CHECK (saved->toString().contains ("frequency"));
 }
 
+TEST_CASE ("Field preserves the post EQ: Band 2's settings and undo step survive the view round trip")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    auto& display = picture.eq().display();
+    click (body.viewSwitch().segment (3));
+    host.settle (200);
+    REQUIRE (picture.view() == View::frequency);
+    REQUIRE (body.viewSwitch().chosen() == 3);
+
+    // Band 2 starts out of use, so the double-click is what enables it.
+    REQUIRE (! host.processor.heldSettings().postBands[0].inUse);
+    const auto at = juce::Point<float> (static_cast<float> (display.getWidth()) * 0.5f, static_cast<float> (display.getHeight()) * 0.3f);
+    display.mouseDoubleClick (harness::mouseEvent (display, at));
+    host.settle (100);
+    REQUIRE (host.value (ids::postBandId (2, "in_use")) > 0.5);
+    const auto held = host.processor.heldSettings().postBands[0];
+    REQUIRE (held.inUse);
+    REQUIRE (held.gain > 0.0);
+    const int steps = host.processor.session().editHistory().undoSteps();
+    REQUIRE (steps > 0);
+
+    click (body.viewSwitch().segment (2));
+    settleSpan (host);
+    REQUIRE (picture.view() == View::field);
+    REQUIRE (body.viewSwitch().chosen() == 2);
+
+    click (body.viewSwitch().segment (3));
+    host.settle (200);
+    REQUIRE (picture.view() == View::frequency);
+    REQUIRE (body.viewSwitch().chosen() == 3);
+    const auto after = host.processor.heldSettings().postBands[0];
+    CHECK (after.inUse == held.inUse);
+    CHECK (after.frequency == held.frequency);
+    CHECK (after.gain == held.gain);
+    CHECK (host.processor.session().editHistory().undoSteps() == steps);
+}
+
 TEST_CASE ("Frequency shows what plays: the input's spectrum and the reverb's, from the moment the view opens")
 {
     Editor host;
