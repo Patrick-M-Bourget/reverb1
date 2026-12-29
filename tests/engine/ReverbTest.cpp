@@ -71,6 +71,26 @@ double centroidHz (const std::vector<float>& samples, std::size_t from)
 
 } // namespace
 
+TEST_CASE ("Short tank decay follows the dial across Space, Size and Character", "[response]")
+{
+    for (const auto space : spaces)
+        for (const double size : { 0.5, 1.0, 2.0 })
+            for (const double character : { 0.0, 0.3, 1.0 })
+                for (const double decay : { 0.2, 0.25, 0.3, 0.4, 0.5, 0.8, 1.0 })
+                {
+                    auto settings = plainTail (space, decay);
+                    settings.size = size;
+                    settings.character = character;
+                    auto engine = prepared (settings);
+                    const auto response = impulseResponse (*engine, sampleRate, 2.0);
+                    const double measured = plugkit::test::rt60 (response, sampleRate);
+                    const double late = plugkit::test::rt60 (response, sampleRate, -25.0, -55.0);
+                    INFO ("short-grid " << spaceName (space) << "," << size << "," << character << "," << decay
+                                        << "," << measured << "," << late);
+                    CHECK (std::abs (measured / decay - 1.0) < 0.1);
+                }
+}
+
 TEST_CASE ("Short diffuse tails fall below -60 dB by the host end")
 {
     for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })

@@ -36,6 +36,22 @@ double tankCorner (double tone, double rate)
     return rate / std::numbers::pi * std::atan (ratio * plugkit::prewarpedGain (anchor, rate));
 }
 
+// Limit ringing in the eight allpasses when their lengths are large relative to Decay.
+// A stage repeats with amplitude g^n. Scaling log(g) with length / Decay bounds its
+// ringing without retuning the delays. At 0.6 seconds per unit scale even the largest
+// coefficient (0.75) is below the limit.
+double shortDiffusion (double amount, double lengthScale, double decay)
+{
+    if (decay >= 0.6 * lengthScale)
+        return amount;
+    constexpr double dampingSeconds = 0.17;
+    // At the largest Sizes keep enough recirculation to spread the initially sparse reflections.
+    constexpr double minimumLimit = 0.30;
+    const double seconds = std::max (decay, parameterRanges::decaySeconds.low);
+    const double limit = std::max (minimumLimit, std::exp (-dampingSeconds * lengthScale / seconds));
+    return std::min (amount, limit / plugkit::maxDiffusionCoefficient);
+}
+
 double octavesOf (double hz) { return std::log2 (hz); }
 
 } // namespace
@@ -163,7 +179,8 @@ void Engine::apply (bool snap)
         shapedMorph = current.spaceMorph;
         shapedSize = size;
     }
-    diffuser.setSize (v.diffuserScale * size);
+    const double diffuserSize = v.diffuserScale * size;
+    diffuser.setSize (diffuserSize);
     early.setPattern (v.reflections);
     early.setBlend (v.blendToward, v.blendWeight);
     early.setSize (size);
@@ -187,7 +204,7 @@ void Engine::apply (bool snap)
     tank.setModulation (character.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
     tank.setFeedbackShare (current.shimmer);
     const auto distance = distanceVoicing (current.distance);
-    diffuser.setDiffusion (character.diffusion + distance.extraDiffusion);
+    diffuser.setDiffusion (shortDiffusion (character.diffusion + distance.extraDiffusion, diffuserSize, current.decaySeconds));
     earlyHighCutOn = distance.earlyHighCutHz > 0.0;
     if (earlyHighCutOn)
         earlyHighCutCoefficients = plugkit::onePole (distance.earlyHighCutHz, sampleRate);

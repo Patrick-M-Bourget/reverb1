@@ -16,7 +16,8 @@
 // - Early reflections: plugkit's EarlyReflections, the Space's pattern at Size, from the pre-delayed input, through a
 //   one-pole high cut that darkens them as Distance moves away (distanceVoicing).
 // - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, its density from
-//   Character (characterVoicing) plus a little more as Distance moves away. It reads the pre-delay line up to 20 ms
+//   Character (characterVoicing) plus a little more as Distance moves away. Short Decay limits stage feedback.
+//   It reads the pre-delay line up to 20 ms
 //   later than the early reflections do, as far away the tail builds up later (distanceVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
 //   multipliers (High Decay times Tone's brightnessDecayFactor), Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
