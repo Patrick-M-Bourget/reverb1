@@ -1,5 +1,7 @@
 # Reverb decay and frequency response
 
+[Phase 4 fixes, results and rerun commands](phase4/README.md) cover the current build. The remaining sections describe the original baseline.
+
 [Investigation #146](https://github.com/Patrick-M-Bourget/reverb1/issues/146) covers the measurement framework, calibrated VST3 baseline and decay analysis. This is an acoustic baseline. No plugin code, presets or parameters changed.
 
 **The 2.5 s Hall tracks its target closely in the midrange.** The old broadband result of about 2 s includes frequency-dependent damping. A global increase in feedback would lengthen the midrange too. The short Hall and the sample-rate dependence of high-frequency decay deserve separate attention.
@@ -77,7 +79,7 @@ python benchmark.py "$ref" pro-r "$out/pro-r-cost.csv"
 python tail.py "$out/tail.csv" --plugin "$own"
 ```
 
-Run `python tail.py results/tail.csv --verify` to reproduce the known **non-zero exit** for #151. Substitute the new CSV for a fresh run. The VST3 probe mirrors the baseline formula for these settings, 1.2 × Decay + 20 ms × Distance fraction. Update this mirror when the duration changes and test the actual Engine and Plugin Shell methods independently. The native short Hall diagnostic calls the Engine directly. The VST3 probe holds Character at 30%, Tone at maximum and both decay multipliers at unity.
+Run `python tail.py results/tail.csv --verify` to reproduce the known **non-zero exit** for #151. Substitute the new CSV for a fresh run. The archived CSV used the baseline formula for these settings, 1.2 × Decay + 20 ms × Distance fraction. The current script includes the diffuser allowance. Use the phase 4 instructions for a new run. The native short Hall diagnostic calls the Engine directly. The VST3 probe holds Character at 30%, Tone at maximum and both decay multipliers at unity.
 
 For the archived REAPER comparison use `python archive.py /path/to/audit "$out/reaper.csv"` with the original pair11.wav and pair12.wav at 48 kHz. It reads 0.5–5 s, before the stepped tones. To recreate manually use the raw normalized parameters from historical.json, render a single left impulse of 0.5 at sample 24000 into stereo silence for at least five seconds, and disable normalization. The checker always uses the committed REAPER numbers for comparison.
 
