@@ -1,5 +1,7 @@
 # Reverb decay and frequency response
 
+[Phase 6 Shimmer and Size automation](phase6/README.md) separates pitch movement from isolated edges using held controls, matched step replays and synthetic injections.
+
 [Distance fix and Pro-R 2 retest](distance/README.md) cover all 50 isolated Distance movements and the static response comparison.
 
 [Phase 5 spatial and automation measurements](phase5/README.md) cover early reflections, diffusion, stereo width, mono compatibility and the Distance discontinuity.

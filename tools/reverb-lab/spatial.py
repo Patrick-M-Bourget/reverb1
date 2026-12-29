@@ -192,19 +192,27 @@ def automate(host, case, mode, sr, block, x):
     for name in names:
         k, lo, _ = choices[name]
         initial[k] = lo
+    y, events_at = stream(
+        host, initial, [choices[n] for n in names], mode, sr, block, x
+    )
+    return stream_metrics(case, mode, sr, block, y, events_at)
+
+
+def stream(host, initial, changes, mode, sr, block, x, *, hold_from=None):
+    """Render uninterrupted host updates and return their exact sample indices."""
     p, params = host.fresh(initial)
-    controls = [(params[k], lo, hi) for k, lo, hi in (choices[n] for n in names)]
+    controls = [(params[k], lo, hi) for k, lo, hi in changes]
     previous = 0
     events_at = []
     chunks = []
     for j in range(0, x.shape[1], block):
         u = position(j / sr, mode)
-        if u != previous and controls:
+        if u != previous and controls and (hold_from is None or j < hold_from):
             for control, lo, hi in controls:
                 target = lo + u * (hi - lo)
                 control.raw_value = target
                 if abs(control.raw_value - target) > 1e-5:
-                    raise ValueError((case, control.string_value, target))
+                    raise ValueError((mode, control.string_value, target))
             events_at.append(j)
             previous = u
         chunks.append(
@@ -215,14 +223,19 @@ def automate(host, case, mode, sr, block, x):
         y.shape != x.shape
         or not np.isfinite(y).all()
         or p.reported_latency_samples
-        or previous
+        or (previous and hold_from is None)
     ):
-        raise ValueError((case, mode, sr, block))
-    if case == "static":
-        q, _ = host.fresh(config("neutral", host.ref))
+        raise ValueError((mode, sr, block))
+    # Pro-R Character varies across fresh instances, including at a fixed endpoint.
+    if not controls and not (host.ref and initial["character"] != 0):
+        q, _ = host.fresh(initial)
         direct = q.process(x.copy(), sr, buffer_size=block)
         if abs(y - direct).max() > 1e-6:
             raise ValueError(("segmented render", sr, block, abs(y - direct).max()))
+    return y, events_at
+
+
+def stream_metrics(case, mode, sr, block, y, events_at):
     t = y[:, round(0.5 * sr) : round(2.4 * sr)]
     pks = np.max(abs(t), axis=1)
     d = np.max(abs(np.diff(t, n=2)), axis=1)

@@ -127,3 +127,47 @@ TEST_CASE ("Distance automation controls isolate the early path at zero")
     CHECK (step (0.0, 1.0, 1.0f) < plugkit::test::clickLimit);
     CHECK (step (1.0, 0.0, 1.0f) < plugkit::test::clickLimit);
 }
+
+TEST_CASE ("Shimmer and Size enter a playing Hall without an immediate output jump")
+{
+    constexpr int change = 71 * 512;
+    const auto render = [] (double shimmer, double size)
+    {
+        auto settings = hall();
+        auto engine = reverb1::test::prepared (settings);
+        const auto tone = plugkit::test::sine (frequency, -18.0, rate, rate);
+        Channels audio { tone, tone };
+        float* start[] = { audio[0].data(), audio[1].data() };
+        for (int i = 0; i < rate; i += 512)
+        {
+            if (i == change)
+            {
+                settings.shimmer = shimmer;
+                settings.size = size;
+                engine->setSettings (settings);
+            }
+            float* block[] = { start[0] + i, start[1] + i };
+            engine->process (block, 2, std::min (512, rate - i));
+        }
+        return audio;
+    };
+
+    const auto reference = render (0.0, 1.0);
+    for (const bool shimmer : { false, true })
+    {
+        const auto moved = shimmer ? render (0.5, 1.0) : render (0.0, 2.0);
+        // Shimmer enters through the tank feedback. Size can affect the first sample as the glide starts.
+        const int quiet = shimmer ? rate / 50 : 1;
+        float first = 0.0f, later = 0.0f;
+        for (std::size_t ch = 0; ch < 2; ++ch)
+            for (std::size_t i = change; i < moved[ch].size(); ++i)
+            {
+                const float delta = std::abs (moved[ch][i] - reference[ch][i]);
+                auto& peak = i < static_cast<std::size_t> (change + quiet) ? first : later;
+                peak = std::max (peak, delta);
+            }
+        CAPTURE (shimmer, first, later);
+        CHECK (first < 1.0e-5f);
+        CHECK (later > 0.001f);
+    }
+}
