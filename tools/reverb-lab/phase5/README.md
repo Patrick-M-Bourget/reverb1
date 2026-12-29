@@ -78,6 +78,27 @@ python spatial_check.py "$out" --strict-distance
 
 **The last command should fail on this build.** The default checker verifies the matrix, settings, numeric consistency, stereo invariants, timing and recovery. The strict mode additionally requires sharpness below 2 in every reverb1 full, tiny and reversed Distance stream. The hidden native measurement prints the crossing results with -s and enforces only finiteness and the two negative controls pending #160.
 
+## Independent repeat
+
+A second complete run from fresh processes reproduced both manifests and both reverb1 tables byte for byte. For Pro-R 2, 18 of 70 [field rows](repeat/pro-r-field.csv) and 30 of 145 [automation rows](repeat/pro-r-automation.csv) varied. All differences involved nonzero Character or moves including Character. Neutral and isolated Distance rows repeated exactly. The counts of automation flags by control were unchanged. This pair of runs establishes observed variation only.
+
+Among the differing reference fields, the largest absolute change was 0.263 dB in c80, 0.037 in full correlation and 80 ms in sustained density time. Musical density at 48 kHz with the 0.5 s lead moved from 320 to 300 ms. Treat individual peaks and exact times in these profiles as run-specific. Repeat both capture commands into another fresh directory and run the checker again. To list changed profiles with the standard library, run this from tools/reverb-lab with the fresh output directory in `$out`.
+
+```sh
+python3 - "$out" <<'PYTHON'
+from collections import Counter
+from pathlib import Path
+from sys import argv
+from check import read
+
+for path in sorted(Path("phase5").glob("*.csv")):
+    rows = read(path)
+    fresh = read(Path(argv[1]) / path.name)
+    key = "profile" if "profile" in rows[0] else "control"
+    print(path.name, Counter(a[key] for a, b in zip(rows, fresh, strict=True) if a != b))
+PYTHON
+```
+
 ## Reading the captures
 
 [Matrix](../spatial_matrix.py) and [capture code](../spatial.py) define the conditions. Each row uses a fresh plugin, phase 4 startup checks and host readback. The manifests ([reverb1](reverb1.json), [Pro-R 2](pro-r.json)) include executable SHA-256, profile overrides and movement endpoints. Tiny moves may round to the same display text. No plugin binaries or audio are distributed.
