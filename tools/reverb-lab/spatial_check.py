@@ -66,6 +66,8 @@ def check(root, key):
         key,
         "automation matrix",
     )
+    distance = {name for name, (param, _, _) in moves(ref).items() if param == "distance"}
+    total = sum(case[0] in distance for case in cases)
     failures = []
     for case, r in cases.items():
         name, mode, *_ = case
@@ -76,10 +78,10 @@ def check(root, key):
         sharp = float(r["sharpness"])
         if mode == "hold":
             require(0.9 < sharp < 1.2, case)
-        if name in ("distance", "threshold", "reverse") and sharp >= 2:
+        if name in distance and sharp >= 2:
             failures.append(case)
     print(
-        f"{key} passed {len(rows)} field and {len(cases)} automation integrity checks. Distance flags {len(failures)}/30"
+        f"{key} passed {len(rows)} field and {len(cases)} automation integrity checks. Distance flags {len(failures)}/{total}"
     )
     return failures
 
@@ -92,4 +94,4 @@ if __name__ == "__main__":
     failures = check(args.root, "reverb1")
     check(args.root, "pro-r")
     if args.strict_distance and failures:
-        raise SystemExit(f"reverb1 Distance sharpness >= 2 (#160) in {failures}")
+        raise SystemExit(f"reverb1 Distance sharpness >= 2 in {failures}")

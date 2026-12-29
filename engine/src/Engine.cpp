@@ -88,7 +88,7 @@ void Engine::prepare (double newSampleRate, int, int numChannels)
 
     // Every glide at plugkit's time constant, settled once within a millionth.
     const double timeConstant = plugkit::glideTimeConstantSeconds * sampleRate;
-    for (auto* smoother : { &lowCutOctaves, &lateLevel, &tankInput, &width })
+    for (auto* smoother : { &lowCutOctaves, &earlyHighCutMix, &earlyHighCutGain, &lateLevel, &tankInput, &width })
         smoother->configure (timeConstant, 1.0e-6);
     tankInput.reset (1.0);
     postEq.prepare (sampleRate, maxChannels);
@@ -205,9 +205,6 @@ void Engine::apply (bool snap)
     tank.setFeedbackShare (current.shimmer);
     const auto distance = distanceVoicing (current.distance);
     diffuser.setDiffusion (shortDiffusion (character.diffusion + distance.extraDiffusion, diffuserSize, current.decaySeconds));
-    earlyHighCutOn = distance.earlyHighCutHz > 0.0;
-    if (earlyHighCutOn)
-        earlyHighCutCoefficients = plugkit::onePole (distance.earlyHighCutHz, sampleRate);
     diffuser.setModulation (character.modulation * plugkit::maxDiffuserModulationMs * v.modulationScale);
     shifter.setSemitones (current.shimmerSemitones);
     early.setLevel (earlyLevelScale * std::pow (10.0, character.reflectionGainDb / 20.0) * (1.0 - std::clamp (current.distance, 0.0, 1.0)));
@@ -223,6 +220,21 @@ void Engine::apply (bool snap)
         else
             smoother.setTarget (value);
     };
+    // Keep the last corner through fade-out. Only discard filter history after full bypass.
+    const bool cut = distance.earlyHighCutHz > 0.0;
+    if (cut)
+    {
+        earlyHighCutCoefficients = plugkit::onePole (distance.earlyHighCutHz, sampleRate);
+        if (snap || (earlyHighCutMix.isSettled() && earlyHighCutMix.value() == 0.0))
+        {
+            for (auto& state : earlyHighCut)
+                state.reset();
+            earlyHighCutGain.reset (earlyHighCutCoefficients.g);
+        }
+        else
+            earlyHighCutGain.setTarget (earlyHighCutCoefficients.g);
+    }
+    glideTo (earlyHighCutMix, cut ? 1.0 : 0.0);
     glideTo (lateLevel, lateLevelFor (current) * (0.5 + 0.5 * std::clamp (current.distance, 0.0, 1.0)));
     glideTo (width, current.width);
     for (std::size_t band = 0; band < current.postBands.size(); ++band)
@@ -416,7 +428,22 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
 
     // The early reflections, from the pre-delayed input, darker as Distance moves away.
     early.process ({ reflectionPointers.data(), maxChannels, n });
-    if (earlyHighCutOn)
+    if (! earlyHighCutMix.isSettled() || (earlyHighCutMix.value() > 0.0 && ! earlyHighCutGain.isSettled()))
+    {
+        for (std::size_t i = 0; i < static_cast<std::size_t> (n); ++i)
+        {
+            const double mix = earlyHighCutMix.next();
+            const double g = earlyHighCutGain.next();
+            const plugkit::OnePoleCoefficients coefficients { g, g / (1.0 + g) };
+            for (std::size_t c = 0; c < maxChannels; ++c)
+            {
+                const double input = reflections[c][i];
+                const double filtered = earlyHighCut[c].lowPass (coefficients, input);
+                reflections[c][i] = static_cast<float> (input + mix * (filtered - input));
+            }
+        }
+    }
+    else if (earlyHighCutMix.value() > 0.0)
         for (std::size_t c = 0; c < maxChannels; ++c)
             for (std::size_t i = 0; i < static_cast<std::size_t> (n); ++i)
                 reflections[c][i] = static_cast<float> (earlyHighCut[c].lowPass (earlyHighCutCoefficients, reflections[c][i]));

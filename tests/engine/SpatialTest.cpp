@@ -40,7 +40,7 @@ Channels impulse (double width, float right)
     return x;
 }
 
-double step (double from, double to, float polarity)
+double step (double from, double to, float polarity, int changes = 1)
 {
     auto s = hall();
     s.distance = from;
@@ -52,9 +52,10 @@ double step (double from, double to, float polarity)
     constexpr int block = 512;
     for (int start = 0; start < rate; start += block)
     {
-        if (start == 71 * block)
+        const int change = start / block - 71;
+        if (change >= 0 && change < changes)
         {
-            s.distance = to;
+            s.distance = change % 2 == 0 ? to : from;
             engine->setSettings (s);
         }
         float* channels[] = { x[0].data() + start, x[1].data() + start };
@@ -110,15 +111,19 @@ TEST_CASE ("Opposite input polarity removes the first Hall reflections but leave
     }
 }
 
-TEST_CASE ("Distance automation controls isolate the early path at zero", "[.measurement]")
+TEST_CASE ("Distance automation controls isolate the early path at zero")
 {
     const double crossing = step (0.0, 0.0001, 1.0f);
     const double reverse = step (0.0001, 0.0, 1.0f);
     const double interior = step (0.0001, 0.0002, 1.0f);
     const double cancelled = step (0.0, 0.0001, -1.0f);
     CAPTURE (crossing, reverse, interior, cancelled);
-    CHECK (std::isfinite (crossing));
-    CHECK (std::isfinite (reverse));
+    CHECK (crossing < plugkit::test::clickLimit);
+    CHECK (reverse < plugkit::test::clickLimit);
     CHECK (interior < plugkit::test::clickLimit);
     CHECK (cancelled < plugkit::test::clickLimit);
+    // Reverse the fade before it settles. Dropping the filter state here reintroduces the edge.
+    CHECK (step (0.0001, 0.0, 1.0f, 8) < plugkit::test::clickLimit);
+    CHECK (step (0.0, 1.0, 1.0f) < plugkit::test::clickLimit);
+    CHECK (step (1.0, 0.0, 1.0f) < plugkit::test::clickLimit);
 }

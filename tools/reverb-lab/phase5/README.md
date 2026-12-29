@@ -4,6 +4,8 @@
 
 **Fix the Distance transition first.** It produced a repeatable discontinuity even at a 0.01 percentage point change. See [#160](https://github.com/Patrick-M-Bourget/reverb1/issues/160). The Hall starts later and fills in faster than Modern. Both give a decorrelated wet signal at nominal Width. The measurements alone give no reason to retune the Hall or narrow its stereo field. Judging preference, envelopment or audibility would require level-matched listening.
 
+The [Distance follow-up](../distance/README.md) preserves this archive. The current native test enforces the limit in both directions and the strict checker now also includes 20 movements above zero. This report describes the original build and checker.
+
 ## Early energy and diffusion (#158)
 
 Dual-mono impulse, 48 kHz, 512 frames, 0.5 s lead, fully wet. The neutral pair uses 2.5 s Hall and Modern, 100% Width, no pre-delay, Distance or Character, maximum Tone or neutral Brightness and no active EQ bands. The algorithms and output gains differ. Compare energy fractions within each response.
