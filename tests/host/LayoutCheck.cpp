@@ -109,12 +109,44 @@ int main (int argc, char* argv[])
     }
     const juce::ScopedJuceInitialiser_GUI juce;
     juce::AudioPluginFormatManager formats;
-    juce::addHeadlessDefaultFormatsToManager (formats);
+    const bool checkEditor = juce::String (argv[1]) != "AU";
+    if (checkEditor)
+        juce::addDefaultFormatsToManager (formats);
+    else
+        juce::addHeadlessDefaultFormatsToManager (formats);
     auto plugin = load (formats, argv[1]);
     if (plugin == nullptr)
     {
         std::cerr << "reverb1 not found: " << argv[1] << "\n";
         return 1;
+    }
+    // A headless scan can pass even when the wrapper crashes on editor creation.
+    // Destroy the view before restoring state and again before processing audio.
+    if (checkEditor)
+    {
+        const auto opens = [&] {
+            std::unique_ptr<juce::AudioProcessorEditor> editor (plugin->createEditorAndMakeActive());
+            return editor && editor->getWidth() > 0 && editor->getHeight() > 0;
+        };
+        if (! opens())
+        {
+            std::cerr << "VST3 editor failed to open\n";
+            return 1;
+        }
+        juce::MemoryBlock state;
+        plugin->getStateInformation (state);
+        if (state.getSize() == 0)
+        {
+            std::cerr << "Empty VST3 state\n";
+            return 1;
+        }
+        plugin->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+        if (! opens())
+        {
+            std::cerr << "VST3 editor failed to reopen after state recall\n";
+            return 1;
+        }
+        std::cout << "  ok    VST3 editor opened before and after state recall\n";
     }
     std::cout << "Main layouts through " << plugin->getPluginDescription().pluginFormatName << "\n";
     int failures = 0;
