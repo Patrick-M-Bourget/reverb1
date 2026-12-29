@@ -1,0 +1,1320 @@
+{
+ "sha256": "7d27db02b296d09290a64812365ad1b47a40778576108269b7aaad46a60fae77",
+ "profiles": {
+  "neutral": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "musical": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.400000006,
+    "40.0"
+   ],
+   "character": [
+    0.300000012,
+    "30.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.200000003,
+    "20.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "band_2_in_use": [
+    1.0,
+    "On"
+   ],
+   "band_2_shape": [
+    0.333333343,
+    "High Shelf"
+   ],
+   "band_2_frequency_hz": [
+    0.748337448,
+    "4000.0"
+   ],
+   "band_2_gain_db": [
+    0.383333325,
+    "-7.00"
+   ],
+   "band_2_q": [
+    0.453004062,
+    "0.707"
+   ]
+  },
+  "short": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.048455007,
+    "0.25"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "Room": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.0,
+    "Room"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "Chamber": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.333333343,
+    "Chamber"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "Hall": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "Plate": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    1.0,
+    "Plate"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "morph-0.5": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.166666672,
+    "Room 50% Chamber"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "morph-1.5": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.5,
+    "Chamber 50% Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "morph-2.5": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.833333313,
+    "Hall 50% Plate"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "size-0.5": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "size": [
+    0.0,
+    "50"
+   ]
+  },
+  "size-2": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "size": [
+    1.0,
+    "200"
+   ]
+  },
+  "distance-0.4": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.400000006,
+    "40.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "distance-0.8": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.800000012,
+    "80.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "distance-1": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    1.0,
+    "100.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "character-0.3": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.300000012,
+    "30.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "character-0.6": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.600000024,
+    "60.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "character-1": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    1.0,
+    "100.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  },
+  "width-0": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "width": [
+    0.0,
+    "0.0"
+   ]
+  },
+  "width-50": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "width": [
+    0.333333343,
+    "50.0"
+   ]
+  },
+  "width-120": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "width": [
+    0.800000012,
+    "120.0"
+   ]
+  },
+  "width-150": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.0,
+    "0.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ],
+   "width": [
+    1.0,
+    "150.0"
+   ]
+  },
+  "pre-20": {
+   "mix": [
+    1.0,
+    "100.0"
+   ],
+   "distance": [
+    0.0,
+    "0.0"
+   ],
+   "character": [
+    0.0,
+    "0.0"
+   ],
+   "space": [
+    0.666666687,
+    "Hall"
+   ],
+   "decay_s": [
+    0.548455,
+    "2.50"
+   ],
+   "pre_delay_ms": [
+    0.200000003,
+    "20.0"
+   ],
+   "low_decay_x": [
+    0.5,
+    "x1.00"
+   ],
+   "high_decay_x": [
+    1.0,
+    "x1.00"
+   ],
+   "low_decay_frequency_hz": [
+    0.537243545,
+    "250"
+   ],
+   "high_decay_frequency_hz": [
+    0.5,
+    "4000"
+   ],
+   "low_cut_hz": [
+    0.0,
+    "Off"
+   ],
+   "tone_hz": [
+    1.0,
+    "20000"
+   ]
+  }
+ },
+ "moves": {
+  "width": [
+   "width",
+   0.6666666666666666,
+   "100.0",
+   0,
+   "0.0"
+  ],
+  "distance": [
+   "distance",
+   0,
+   "0.0",
+   1,
+   "100.0"
+  ],
+  "threshold": [
+   "distance",
+   0,
+   "0.0",
+   0.0001,
+   "0.0"
+  ],
+  "interior": [
+   "distance",
+   0.0001,
+   "0.0",
+   0.0002,
+   "0.0"
+  ],
+  "reverse": [
+   "distance",
+   0.0001,
+   "0.0",
+   0,
+   "0.0"
+  ],
+  "above": [
+   "distance",
+   0.01,
+   "1.0",
+   1,
+   "100.0"
+  ],
+  "character": [
+   "character",
+   0,
+   "0.0",
+   1,
+   "100.0"
+  ],
+  "predelay": [
+   "pre_delay_ms",
+   0,
+   "0.0",
+   0.4472135954999579,
+   "100.0"
+  ],
+  "decay": [
+   "decay_s",
+   0.5484550065040282,
+   "2.50",
+   0.24742501084004698,
+   "0.62"
+  ],
+  "tone": [
+   "tone_hz",
+   1,
+   "20000",
+   0,
+   "1000"
+  ],
+  "space": [
+   "space",
+   0.6666666666666666,
+   "Hall",
+   0,
+   "Room"
+  ],
+  "size": [
+   "size",
+   0.3333333333333333,
+   "100",
+   1,
+   "200"
+  ],
+  "shimmer": [
+   "shimmer",
+   0,
+   "0.0",
+   0.5,
+   "50.0"
+  ],
+  "short": [
+   "decay_s",
+   0.5484550065040282,
+   "2.50",
+   0,
+   "0.20"
+  ],
+  "infinite": [
+   "decay_s",
+   0.5484550065040282,
+   "2.50",
+   1,
+   "Infinite"
+  ],
+  "high": [
+   "high_decay_x",
+   1,
+   "x1.00",
+   0,
+   "x0.20"
+  ],
+  "low": [
+   "low_decay_x",
+   0.5,
+   "x1.00",
+   1,
+   "x2.00"
+  ]
+ }
+}
