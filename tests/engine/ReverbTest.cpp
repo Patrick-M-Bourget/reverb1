@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -69,6 +70,56 @@ double centroidHz (const std::vector<float>& samples, std::size_t from)
 }
 
 } // namespace
+
+TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurement]")
+{
+    for (const double decay : { 0.2, 0.25, 0.3, 0.4, 0.5 })
+    {
+        const auto settings = plainTail (Space::hall, decay);
+        auto engine = prepared (settings);
+        const auto response = impulseResponse (*engine, sampleRate, decay + 1.0);
+        const double measured = plugkit::test::rt60 (response, sampleRate);
+        const double end = Engine::tailSecondsFor (settings);
+        float peak = 0.0f;
+        for (auto i = static_cast<std::size_t> (std::ceil (end * sampleRate)); i < response.size(); ++i)
+            peak = std::max (peak, std::abs (response[i]));
+        INFO (decay << " s: RT60 " << measured << " s, end " << end << " s, residual peak " << peak);
+        CHECK (measured > 0.0);
+        CHECK (std::isfinite (measured));
+        CHECK (std::isfinite (peak));
+    }
+}
+
+TEST_CASE ("Hall high band with Tone off and at the host maximum", "[.measurement]")
+{
+    constexpr double decay = 2.5;
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+        for (const double tone : { 0.0, 20000.0 })
+        {
+            auto settings = plainTail (Space::hall, decay);
+            settings.toneHz = tone;
+            auto engine = prepared (settings, rate);
+            const auto response = impulseResponse (*engine, rate, decay + 0.5);
+            const double high = plugkit::test::rt60 (band (response, 5657.0, 11314.0, rate), rate);
+            INFO (rate << " Hz, Tone " << tone << " Hz: high RT60 " << high << " s");
+            CHECK (std::isfinite (high));
+            CHECK (high > 0.0);
+            if (tone == 0.0)
+                CHECK (std::abs (high / decay - 1.0) < 0.1);
+        }
+}
+
+TEST_CASE ("Hall with a flat tank tracks 2.5 seconds at all supported sample rates")
+{
+    constexpr double decay = 2.5;
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+    {
+        auto engine = prepared (plainTail (Space::hall, decay), rate);
+        const double measured = plugkit::test::rt60 (impulseResponse (*engine, rate, decay + 0.5), rate);
+        INFO (rate << " Hz: RT60 " << measured << " s");
+        CHECK (std::abs (measured / decay - 1.0) < 0.1);
+    }
+}
 
 TEST_CASE ("The measured RT60 is Decay within 10%, at 0.5, 2.4 and 8 s, in every Space")
 {
