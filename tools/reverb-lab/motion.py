@@ -9,13 +9,12 @@ import numpy as np
 from analysis import db
 from lab import settings
 from motion_matrix import cases, profile
-from motion_metrics import departure, metrics, sensitivity
+from motion_metrics import departure, gain_images, metrics, sensitivity
 from spatial import Host, save, stimulus, stream, stream_metrics
 
 
-def step_deltas(host, name, sr, block, x, y, updates):
+def step_deltas(host, name, sr, block, x, y, updates, initial, changes):
     """Replay each step through 50 ms past the update, leaving that last update out."""
-    initial, _, changes = profile(host.ref, name)
     for i, j in enumerate(updates):
         stop = j + round(sr * 0.05)
         control, prior = stream(
@@ -36,15 +35,15 @@ def step_deltas(host, name, sr, block, x, y, updates):
         }
 
 
-def capture(path, key, out):
+def capture(path, key, out, decay_space=False):
     host = Host(path, key)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     deltas = []
     host.metadata["profiles"] = {}
     inputs = {}
-    for name, mode, sr, block in cases(host.ref):
-        initial, targets, changes = profile(host.ref, name)
+    for name, mode, sr, block in cases(host.ref, decay_space):
+        initial, targets, changes = profile(host.ref, name, decay_space)
         if name not in host.metadata["profiles"]:
             pair = []
             for values in (initial, targets):
@@ -65,13 +64,19 @@ def capture(path, key, out):
         )
         row = stream_metrics(name, mode, sr, block, y, updates)
         row.update(metrics(y, sr, updates))
+        if decay_space:
+            row.update(gain_images(y, sr))
         if name == "static":
             baseline = y
         row.update(departure(y, baseline, sr, updates))
         row.update(sensitivity(y, sr, updates))
         rows.append(row)
         if mode == "step" and not host.ref:
-            deltas.extend(step_deltas(host, name, sr, block, inputs[sr], y, updates))
+            deltas.extend(
+                step_deltas(
+                    host, name, sr, block, inputs[sr], y, updates, initial, changes
+                )
+            )
     if deltas:
         save(out / "step-deltas.csv", deltas)
     save(out / f"{key}.csv", rows)
@@ -84,5 +89,6 @@ if __name__ == "__main__":
     parser.add_argument("plugin", type=Path)
     parser.add_argument("key", choices=("reverb1", "pro-r"))
     parser.add_argument("out", type=Path)
+    parser.add_argument("--decay-space", action="store_true")
     args = parser.parse_args()
-    capture(args.plugin, args.key, args.out)
+    capture(args.plugin, args.key, args.out, args.decay_space)

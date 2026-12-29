@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 from scipy.signal import chirp
 
-from motion_metrics import departure, metrics, sensitivity
+from motion_metrics import departure, gain_images, metrics, sensitivity
 from spatial import stream_metrics
 from spatial_matrix import RATES
 
@@ -27,6 +27,19 @@ class MotionCalibration(unittest.TestCase):
         self.assertAlmostEqual(
             stream_metrics("octave", "hold", sr, 512, y, [])["sharpness"], 4, delta=0.01
         )
+
+    def test_update_images(self):
+        for sr in RATES:
+            t = np.arange(sr) / sr
+            carrier = np.sin(2 * np.pi * 440 * t)
+            y = np.tile(0.125 * carrier, (2, 1))
+            self.assertLess(max(gain_images(y, sr).values()), -130)
+            # A 2% amplitude modulation adds two sidebands with 1% of the carrier amplitude.
+            y[1] *= 1 + 0.02 * np.cos(2 * np.pi * (sr / 16) * t)
+            bands = gain_images(y, sr)
+            for side in ("lower", "upper"):
+                self.assertAlmostEqual(bands["image_1_" + side], -58.06, delta=1.5)
+                self.assertLess(bands["image_2_" + side], -130)
 
     def test_injected_edges(self):
         for sr in RATES:
