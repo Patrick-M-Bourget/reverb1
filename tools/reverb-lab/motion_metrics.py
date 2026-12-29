@@ -92,3 +92,19 @@ def sensitivity(y, sr, updates):
                 np.any((q[:, radius] >= 10 ** (-70 / 20)) & (ratio[:, radius] >= 4))
             )
     return result
+
+
+def gain_images(y, sr):
+    """Peak Hann-corrected amplitude around the first two gain update images."""
+    start, stop = round(0.76 * sr), round(0.90 * sr)
+    frame = y[:, start:stop]
+    window = np.hanning(frame.shape[1])
+    spectrum = abs(np.fft.rfft(frame * window, axis=1)) * 2 / window.sum()
+    hz = np.fft.rfftfreq(len(window), 1 / sr)
+    result = {}
+    for harmonic in (1, 2):
+        center = harmonic * sr / 16
+        for side, offset in (("lower", -440), ("upper", 440)):
+            band = abs(hz - (center + offset)) <= 80
+            result[f"image_{harmonic}_{side}"] = db(spectrum[:, band].max() ** 2)
+    return result

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 namespace
@@ -170,4 +171,29 @@ TEST_CASE ("Shimmer and Size enter a playing Hall without an immediate output ju
         CHECK (first < 1.0e-5f);
         CHECK (later > 0.001f);
     }
+}
+
+TEST_CASE ("Shortening Hall Decay at 96 kHz keeps a playing tone smooth")
+{
+    constexpr int sr = 96000;
+    constexpr int block = 512;
+    constexpr int change = 141 * block; // First host block at or after 750 ms.
+    auto settings = hall();
+    auto engine = reverb1::test::prepared (settings, sr);
+    auto tone = plugkit::test::sine (frequency, -18.0, sr, sr);
+    constexpr std::size_t fade = sr / 20;
+    for (std::size_t i = 0; i < fade; ++i)
+        tone[i] *= static_cast<float> (0.5 - 0.5 * std::cos (std::numbers::pi * static_cast<double> (i) / fade));
+    Channels audio { tone, tone };
+    for (int i = 0; i < sr; i += block)
+    {
+        if (i == change)
+        {
+            settings.decaySeconds = 0.2;
+            engine->setSettings (settings);
+        }
+        float* data[] = { audio[0].data() + i, audio[1].data() + i };
+        engine->process (data, 2, std::min (block, sr - i));
+    }
+    CHECK (plugkit::test::discontinuity (audio, frequency, sr, sr / 2) < plugkit::test::clickLimit);
 }

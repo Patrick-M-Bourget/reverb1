@@ -1,5 +1,7 @@
 # Reverb decay and frequency response
 
+[Decay and Space automation](decay-space/README.md) includes the shared tank gain fix, sideband checks and matched Pro-R 2 captures.
+
 [Phase 6 Shimmer and Size automation](phase6/README.md) separates pitch movement from isolated edges using held controls, matched step replays and synthetic injections.
 
 [Distance fix and Pro-R 2 retest](distance/README.md) cover all 50 isolated Distance movements and the static response comparison.
