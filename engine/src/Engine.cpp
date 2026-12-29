@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 namespace reverb1
 {
@@ -21,6 +22,35 @@ constexpr auto preDelayInterpolation = plugkit::Interpolation::linear;
 // falls before the input goes back in, in dB.
 constexpr double tankEnergySeconds = 0.05;
 constexpr double ceilingHysteresisDb = 1.0;
+
+// Preserve the 48 kHz voicing of bright Tone settings. A bilinear one-pole's loss at 8 kHz
+// depends on the ratio of the prewarped gains there and at its corner. Keep that ratio
+// fixed across rates. At and below 8 kHz retain the dial's exact corner.
+double tankCorner (double tone, double rate)
+{
+    constexpr double referenceRate = 48000.0;
+    constexpr double anchor = 8000.0;
+    if (tone <= anchor || rate == referenceRate || rate <= 2.0 * anchor)
+        return tone;
+    const double ratio = plugkit::prewarpedGain (tone, referenceRate) / plugkit::prewarpedGain (anchor, referenceRate);
+    return rate / std::numbers::pi * std::atan (ratio * plugkit::prewarpedGain (anchor, rate));
+}
+
+// Limit ringing in the eight allpasses when their lengths are large relative to Decay.
+// A stage repeats with amplitude g^n. Scaling log(g) with length / Decay bounds its
+// ringing without retuning the delays. At 0.6 seconds per unit scale even the largest
+// coefficient (0.75) is below the limit.
+double shortDiffusion (double amount, double lengthScale, double decay)
+{
+    if (decay >= 0.6 * lengthScale)
+        return amount;
+    constexpr double dampingSeconds = 0.17;
+    // At the largest Sizes keep enough recirculation to spread the initially sparse reflections.
+    constexpr double minimumLimit = 0.30;
+    const double seconds = std::max (decay, parameterRanges::decaySeconds.low);
+    const double limit = std::max (minimumLimit, std::exp (-dampingSeconds * lengthScale / seconds));
+    return std::min (amount, limit / plugkit::maxDiffusionCoefficient);
+}
 
 double octavesOf (double hz) { return std::log2 (hz); }
 
@@ -96,8 +126,12 @@ double Engine::tailSecondsFor (const Settings& settings, double bpm)
 {
     if (settings.freeze || isInfinite (settings))
         return std::numeric_limits<double>::infinity();
+    // At short Decay the input diffuser can outlast the tank. Its stage times scale with Space and Size.
+    const double diffuserSeconds = 0.5 * voicing (settings.space, settings.spaceMorph).diffuserScale
+                                   * std::clamp (settings.size, parameterRanges::size.low, parameterRanges::size.high);
+    const double tankSeconds = 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
     return preDelaySeconds (settings, bpm) + distanceVoicing (settings.distance).tailOnsetMs / 1000.0
-           + 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
+           + std::max (tankSeconds, diffuserSeconds);
 }
 
 int Engine::latencySamplesFor (const Settings&, double) { return 0; }
@@ -145,7 +179,8 @@ void Engine::apply (bool snap)
         shapedMorph = current.spaceMorph;
         shapedSize = size;
     }
-    diffuser.setSize (v.diffuserScale * size);
+    const double diffuserSize = v.diffuserScale * size;
+    diffuser.setSize (diffuserSize);
     early.setPattern (v.reflections);
     early.setBlend (v.blendToward, v.blendWeight);
     early.setSize (size);
@@ -159,13 +194,17 @@ void Engine::apply (bool snap)
         tank.setCrossovers (crossovers.first, crossovers.second);
         shapedCrossovers = crossovers;
     }
-    tank.setHighCut (current.toneHz);
+    if (snap || current.toneHz != shapedTone)
+    {
+        tank.setHighCut (tankCorner (current.toneHz, sampleRate));
+        shapedTone = current.toneHz;
+    }
     tank.setLossless (current.freeze || infinite);
     const auto character = characterVoicing (current.character);
     tank.setModulation (character.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);
     tank.setFeedbackShare (current.shimmer);
     const auto distance = distanceVoicing (current.distance);
-    diffuser.setDiffusion (character.diffusion + distance.extraDiffusion);
+    diffuser.setDiffusion (shortDiffusion (character.diffusion + distance.extraDiffusion, diffuserSize, current.decaySeconds));
     earlyHighCutOn = distance.earlyHighCutHz > 0.0;
     if (earlyHighCutOn)
         earlyHighCutCoefficients = plugkit::onePole (distance.earlyHighCutHz, sampleRate);

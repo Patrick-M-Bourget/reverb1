@@ -16,7 +16,8 @@
 // - Early reflections: plugkit's EarlyReflections, the Space's pattern at Size, from the pre-delayed input, through a
 //   one-pole high cut that darkens them as Distance moves away (distanceVoicing).
 // - Input diffusion: plugkit's Diffuser, eight allpass stages at the Space's scale times Size, its density from
-//   Character (characterVoicing) plus a little more as Distance moves away. It reads the pre-delay line up to 20 ms
+//   Character (characterVoicing) plus a little more as Distance moves away. Short Decay limits stage feedback.
+//   It reads the pre-delay line up to 20 ms
 //   later than the early reflections do, as far away the tail builds up later (distanceVoicing).
 // - Tank: plugkit's ReverbTank, its lines from the Space and Size, Decay as its RT60 with Low Decay and High Decay as
 //   multipliers (High Decay times Tone's brightnessDecayFactor), Tone as its high cut, Character as its reads' wobble. Freeze and Infinite Decay make it lossless.
@@ -124,8 +125,8 @@ public:
     void setTransport (const plugkit::Transport& transport);
 
     // How long the output rings on after the input stops, in seconds, with these settings at bpm (the host's tempo, for
-    // a synced Pre-delay): Pre-delay plus 1.2 times the longest band's RT60 (Decay, or Decay times Low Decay where it
-    // is over 1), so the tail is 72 dB down. Infinite under Freeze or with Decay at Infinite: the host keeps calling.
+    // a synced Pre-delay): Pre-delay plus Distance onset plus the longer of the diffuser allowance and 1.2
+    // times the longest band's RT60. Infinite under Freeze or with Decay at Infinite: the host keeps calling.
     // Any thread.
     static double tailSecondsFor (const Settings& settings, double bpm = plugkit::fallbackBpm);
 
@@ -225,6 +226,7 @@ private:
     Space shapedSpace = Space::hall;
     double shapedMorph = 0.0;
     double shapedSize = 0.0;
+    double shapedTone = -1.0;
     std::pair<double, double> shapedCrossovers {}; // the tank's, as last set
 
     // A piece's buffers: the dry input kept as the Input key, the wet signal, the early reflections and the tank's

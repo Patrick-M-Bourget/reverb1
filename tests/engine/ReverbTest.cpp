@@ -71,6 +71,45 @@ double centroidHz (const std::vector<float>& samples, std::size_t from)
 
 } // namespace
 
+TEST_CASE ("Short tank decay follows the dial across Space, Size and Character", "[response]")
+{
+    for (const auto space : spaces)
+        for (const double size : { 0.5, 1.0, 2.0 })
+            for (const double character : { 0.0, 0.3, 1.0 })
+                for (const double decay : { 0.2, 0.25, 0.3, 0.4, 0.5, 0.8, 1.0 })
+                {
+                    auto settings = plainTail (space, decay);
+                    settings.size = size;
+                    settings.character = character;
+                    auto engine = prepared (settings);
+                    const auto response = impulseResponse (*engine, sampleRate, 2.0);
+                    const double measured = plugkit::test::rt60 (response, sampleRate);
+                    const double late = plugkit::test::rt60 (response, sampleRate, -25.0, -55.0);
+                    INFO ("short-grid " << spaceName (space) << "," << size << "," << character << "," << decay
+                                        << "," << measured << "," << late);
+                    CHECK (std::abs (measured / decay - 1.0) < 0.1);
+                }
+}
+
+TEST_CASE ("Short diffuse tails fall below -60 dB by the host end")
+{
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+        for (const double decay : { 0.2, 0.25 })
+        {
+            auto settings = plainTail (Space::hall, decay);
+            settings.toneHz = 20000.0;
+            const auto end = static_cast<std::size_t> (std::ceil (Engine::tailSecondsFor (settings) * rate));
+            auto engine = prepared (settings, rate);
+            const auto response = impulseResponse (*engine, rate, 1.0);
+            REQUIRE (end < response.size());
+            float peak = 0.0f;
+            for (auto i = end; i < response.size(); ++i)
+                peak = std::max (peak, std::abs (response[i]));
+            CAPTURE (rate, decay, peak);
+            CHECK (peak < 0.001f);
+        }
+}
+
 TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurement]")
 {
     for (const double decay : { 0.2, 0.25, 0.3, 0.4, 0.5 })
@@ -86,11 +125,11 @@ TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurem
         INFO (decay << " s: RT60 " << measured << " s, end " << end << " s, residual peak " << peak);
         CHECK (measured > 0.0);
         CHECK (std::isfinite (measured));
-        CHECK (std::isfinite (peak));
+        CHECK (peak < 0.001f);
     }
 }
 
-TEST_CASE ("Hall high band with Tone off and at the host maximum", "[.measurement]")
+TEST_CASE ("Hall high band with Tone off and at the host maximum")
 {
     constexpr double decay = 2.5;
     for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
@@ -104,8 +143,9 @@ TEST_CASE ("Hall high band with Tone off and at the host maximum", "[.measuremen
             INFO (rate << " Hz, Tone " << tone << " Hz: high RT60 " << high << " s");
             CHECK (std::isfinite (high));
             CHECK (high > 0.0);
-            if (tone == 0.0)
-                CHECK (std::abs (high / decay - 1.0) < 0.1);
+            // Match the existing 48 kHz decay at the bright end of Tone.
+            const double reference = tone == 0.0 ? decay : 2.28;
+            CHECK (std::abs (high / reference - 1.0) < 0.05);
         }
 }
 

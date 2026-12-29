@@ -30,6 +30,17 @@ void playBlock (juce::AudioProcessor& processor, int blockSize)
 
 } // namespace
 
+TEST_CASE ("The host tail covers the Hall diffuser at short Decay and follows Size")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    host::TemporaryProcessor processor;
+    set (processor, reverb1::parameters::decayId, 0.2f);
+    set (processor, reverb1::parameters::distanceId, 100.0f);
+    CHECK (std::abs (processor.getTailLengthSeconds() - 0.54) < 1.0e-6);
+    set (processor, reverb1::parameters::sizeId, 200.0f);
+    CHECK (std::abs (processor.getTailLengthSeconds() - 1.04) < 1.0e-6);
+}
+
 TEST_CASE ("The host is told the Engine's tail for the settings the host parameters hold")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

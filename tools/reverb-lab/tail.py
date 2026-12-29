@@ -27,8 +27,8 @@ def capture(plugin, path):
                         if abs(m[k].raw_value - v) > 1e-5:
                             raise ValueError(k)
                     y = render(p, rate, d=d, route="same") * np.sqrt(2)
-                    # Mirror Engine::tailSecondsFor at the baseline revision, no pre-delay.
-                    end = round((1.2 * d + 0.02 * dist) * rate)
+                    # Mirror Engine::tailSecondsFor for Hall at Size 100%, no pre-delay.
+                    end = round((max(0.5, 1.2 * d) + 0.02 * dist) * rate)
                     peak = abs(y[:, end:]).max()
                     writer.writerow(
                         (rate, d, dist, end, round(20 * np.log10(max(peak, 1e-10)), 4))
@@ -46,6 +46,6 @@ if __name__ == "__main__":
     with args.csv.open() as f:
         rows = list(csv.DictReader(f))
     failed = [r for r in rows if float(r["residual_db"]) >= -60]
-    print(len(failed), "of", len(rows), "exceed the baseline duration at -60 dB")
+    print(len(failed), "of", len(rows), "exceed the reported duration at -60 dB")
     if args.verify and (failed or len(rows) != 36):
         raise SystemExit(1)
