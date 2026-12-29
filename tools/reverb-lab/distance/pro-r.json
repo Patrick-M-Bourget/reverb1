@@ -1,0 +1,1474 @@
+{
+ "sha256": "3d152617f492a85f8cb5dea592ca87e83850909ad327f1d0e46e0ae82a11cab0",
+ "profiles": {
+  "neutral": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "musical": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.400000006,
+    "40.0%"
+   ],
+   "character": [
+    0.300000012,
+    "30.0%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.333333343,
+    "20.00 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.461999238,
+    "90.00%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "short": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.0,
+    "200.0 ms"
+   ],
+   "decay_rate": [
+    0.580482006,
+    "125.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "Modern": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "Vintage": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.5,
+    "Vintage"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "Plate": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    1.0,
+    "Plate"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "distance-0.4": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.400000006,
+    "40.0%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "distance-0.8": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.800000012,
+    "80.0%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "distance-1": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    1.0,
+    "100%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "character-0.3": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.300000012,
+    "30.0%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "character-0.6": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.600000024,
+    "60.0%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "character-1": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    1.0,
+    "100%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "width-0": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.0,
+    "0.000%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "width-50": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.416666657,
+    "50.00%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "width-120": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    1.0,
+    "120.0%"
+   ],
+   "predelay": [
+    0.0,
+    "0.000 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  },
+  "pre-20": {
+   "mix": [
+    1.0,
+    "100%"
+   ],
+   "distance": [
+    0.0,
+    "0.00%"
+   ],
+   "character": [
+    0.0,
+    "0.00%"
+   ],
+   "style": [
+    0.0,
+    "Modern"
+   ],
+   "stereo_width": [
+    0.833333313,
+    "100.0%"
+   ],
+   "predelay": [
+    0.333333343,
+    "20.00 ms"
+   ],
+   "space": [
+    0.5,
+    "2.500 sec"
+   ],
+   "decay_rate": [
+    0.5,
+    "100.0%"
+   ],
+   "brightness": [
+    0.5,
+    "0.00%"
+   ],
+   "decay_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "decay_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_1_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_2_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_3_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_4_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_5_used": [
+    0.0,
+    "Unused"
+   ],
+   "post_eq_band_6_used": [
+    0.0,
+    "Unused"
+   ]
+  }
+ },
+ "moves": {
+  "width": [
+   "stereo_width",
+   0.8333333333333334,
+   "100.0%",
+   0,
+   "0.000%"
+  ],
+  "distance": [
+   "distance",
+   0,
+   "0.00%",
+   1,
+   "100%"
+  ],
+  "threshold": [
+   "distance",
+   0,
+   "0.00%",
+   0.0001,
+   "0.01%"
+  ],
+  "interior": [
+   "distance",
+   0.0001,
+   "0.01%",
+   0.0002,
+   "0.02%"
+  ],
+  "reverse": [
+   "distance",
+   0.0001,
+   "0.01%",
+   0,
+   "0.00%"
+  ],
+  "above": [
+   "distance",
+   0.01,
+   "1.00%",
+   1,
+   "100%"
+  ],
+  "character": [
+   "character",
+   0,
+   "0.00%",
+   1,
+   "100%"
+  ],
+  "predelay": [
+   "predelay",
+   0,
+   "0.000 ms",
+   0.6166666666666667,
+   "100.0 ms"
+  ],
+  "decay": [
+   "decay_rate",
+   0.5,
+   "100.0%",
+   0,
+   "25.00%"
+  ],
+  "tone": [
+   "brightness",
+   0.5,
+   "0.00%",
+   0,
+   "-100%"
+  ],
+  "space": [
+   "space",
+   0.5,
+   "2.500 sec",
+   0.25,
+   "1000 ms"
+  ],
+  "style": [
+   "style",
+   0,
+   "Modern",
+   1,
+   "Plate"
+  ],
+  "freeze": [
+   "freeze",
+   0,
+   "Freeze Off",
+   1,
+   "Freeze On"
+  ]
+ }
+}

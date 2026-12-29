@@ -203,7 +203,7 @@ private:
     // Distance's high cut on the early reflections, a one-pole low-pass while Distance is above 0.
     std::array<plugkit::OnePoleState, maxChannels> earlyHighCut {};
     plugkit::OnePoleCoefficients earlyHighCutCoefficients {};
-    bool earlyHighCutOn = false;
+    plugkit::Smoother earlyHighCutMix, earlyHighCutGain;
     plugkit::Diffuser diffuser;
     plugkit::ReverbTank tank;
     plugkit::PitchShifter shifter;

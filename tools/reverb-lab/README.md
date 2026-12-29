@@ -1,8 +1,10 @@
 # Reverb decay and frequency response
 
+[Distance fix and Pro-R 2 retest](distance/README.md) cover all 50 isolated Distance movements and the static response comparison.
+
 [Phase 5 spatial and automation measurements](phase5/README.md) cover early reflections, diffusion, stereo width, mono compatibility and the Distance discontinuity.
 
-[Phase 4 fixes, results and rerun commands](phase4/README.md) cover the current build. The remaining sections describe the original baseline.
+[Phase 4 fixes, results and rerun commands](phase4/README.md) cover decay and host duration. The remaining sections describe the original baseline.
 
 [Investigation #146](https://github.com/Patrick-M-Bourget/reverb1/issues/146) covers the measurement framework, calibrated VST3 baseline and decay analysis. This is an acoustic baseline. No plugin code, presets or parameters changed.
 
