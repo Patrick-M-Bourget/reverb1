@@ -457,14 +457,22 @@ void Engine::processPiece (AudioBlock main, const ConstAudioBlock* sidechain)
             wet[0][static_cast<std::size_t> (i)] *= share;
             wet[1][static_cast<std::size_t> (i)] *= share;
         }
-    tank.process (ConstAudioBlock { wetPointers.data(), maxChannels, n }, { tailPointers.data(), maxChannels, n },
-                  [this] (float& left, float& right)
-                  {
-                      float frame[maxChannels] { left, right };
-                      shifter.processFrame (frame);
-                      left = frame[0];
-                      right = frame[1];
-                  });
+    const ConstAudioBlock tankSource { wetPointers.data(), maxChannels, n };
+    const AudioBlock result { tailPointers.data(), maxChannels, n };
+    if (tank.feedbackStageSilent())
+        tank.process (tankSource, result, [this] (float left, float right)
+        {
+            const float frame[maxChannels] { left, right };
+            shifter.pushFrame (frame);
+        });
+    else
+        tank.process (tankSource, result, [this] (float& left, float& right)
+        {
+            float frame[maxChannels] { left, right };
+            shifter.processFrame (frame);
+            left = frame[0];
+            right = frame[1];
+        });
 
     // Early and late, by Distance, through the post EQ, then Width.
     // At unity Width a stereo output can take the post-EQ signal in place.
