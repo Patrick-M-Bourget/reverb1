@@ -1,7 +1,7 @@
 // The tail and the latency the Engine reports, held against what it plays: Global Bypass passes the input delayed by
 // exactly the latency (none), and the tail falls below -60 dB of the input within the reported tail once the input
 // stops, in every Space, with Global Bypass on or off (a tail rings out under Global Bypass: plugkit's docs/adr/0005).
-// The last cases pin the tail's formula: Pre-delay plus Distance's onset plus 1.2 times the longest band's RT60, and an infinite tail under
+// The last cases pin the tank-limited tail: Pre-delay plus Distance's onset plus 1.2 times the longest band's RT60, and an infinite tail under
 // Freeze or at Infinite, so the host keeps calling.
 
 #include "Play.h"
@@ -85,7 +85,7 @@ TEST_CASE ("The tail falls below -60 dB within the Engine's tail once the input 
     CHECK (after < floor);
 }
 
-TEST_CASE ("The tail is Pre-delay plus Distance's onset plus 1.2 times the longest band's RT60, and infinite under Freeze or at Infinite")
+TEST_CASE ("The tank-limited tail is Pre-delay plus Distance's onset plus 1.2 times the longest band's RT60, and infinite under Freeze or at Infinite")
 {
     const auto infinity = std::numeric_limits<double>::infinity();
     CHECK (std::abs (Engine::tailSecondsFor ({ .decaySeconds = 2.4, .preDelayMs = 20.0, .distance = 0.0, .lowDecay = 1.0 }) - (0.02 + 1.2 * 2.4)) < 1.0e-12);

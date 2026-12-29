@@ -124,8 +124,8 @@ public:
     void setTransport (const plugkit::Transport& transport);
 
     // How long the output rings on after the input stops, in seconds, with these settings at bpm (the host's tempo, for
-    // a synced Pre-delay): Pre-delay plus 1.2 times the longest band's RT60 (Decay, or Decay times Low Decay where it
-    // is over 1), so the tail is 72 dB down. Infinite under Freeze or with Decay at Infinite: the host keeps calling.
+    // a synced Pre-delay): Pre-delay plus Distance onset plus the longer of the diffuser allowance and 1.2
+    // times the longest band's RT60. Infinite under Freeze or with Decay at Infinite: the host keeps calling.
     // Any thread.
     static double tailSecondsFor (const Settings& settings, double bpm = plugkit::fallbackBpm);
 

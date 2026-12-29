@@ -71,6 +71,25 @@ double centroidHz (const std::vector<float>& samples, std::size_t from)
 
 } // namespace
 
+TEST_CASE ("Short diffuse tails fall below -60 dB by the host end")
+{
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+        for (const double decay : { 0.2, 0.25 })
+        {
+            auto settings = plainTail (Space::hall, decay);
+            settings.toneHz = 20000.0;
+            const auto end = static_cast<std::size_t> (std::ceil (Engine::tailSecondsFor (settings) * rate));
+            auto engine = prepared (settings, rate);
+            const auto response = impulseResponse (*engine, rate, 1.0);
+            REQUIRE (end < response.size());
+            float peak = 0.0f;
+            for (auto i = end; i < response.size(); ++i)
+                peak = std::max (peak, std::abs (response[i]));
+            CAPTURE (rate, decay, peak);
+            CHECK (peak < 0.001f);
+        }
+}
+
 TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurement]")
 {
     for (const double decay : { 0.2, 0.25, 0.3, 0.4, 0.5 })
@@ -86,7 +105,7 @@ TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurem
         INFO (decay << " s: RT60 " << measured << " s, end " << end << " s, residual peak " << peak);
         CHECK (measured > 0.0);
         CHECK (std::isfinite (measured));
-        CHECK (std::isfinite (peak));
+        CHECK (peak < 0.001f);
     }
 }
 

@@ -96,8 +96,12 @@ double Engine::tailSecondsFor (const Settings& settings, double bpm)
 {
     if (settings.freeze || isInfinite (settings))
         return std::numeric_limits<double>::infinity();
+    // At short Decay the input diffuser can outlast the tank. Its stage times scale with Space and Size.
+    const double diffuserSeconds = 0.5 * voicing (settings.space, settings.spaceMorph).diffuserScale
+                                   * std::clamp (settings.size, parameterRanges::size.low, parameterRanges::size.high);
+    const double tankSeconds = 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
     return preDelaySeconds (settings, bpm) + distanceVoicing (settings.distance).tailOnsetMs / 1000.0
-           + 1.2 * settings.decaySeconds * std::max (1.0, settings.lowDecay);
+           + std::max (tankSeconds, diffuserSeconds);
 }
 
 int Engine::latencySamplesFor (const Settings&, double) { return 0; }
