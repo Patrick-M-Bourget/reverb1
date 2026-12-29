@@ -225,6 +225,7 @@ private:
     Space shapedSpace = Space::hall;
     double shapedMorph = 0.0;
     double shapedSize = 0.0;
+    double shapedTone = -1.0;
     std::pair<double, double> shapedCrossovers {}; // the tank's, as last set
 
     // A piece's buffers: the dry input kept as the Input key, the wet signal, the early reflections and the tank's

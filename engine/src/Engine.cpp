@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 namespace reverb1
 {
@@ -21,6 +22,19 @@ constexpr auto preDelayInterpolation = plugkit::Interpolation::linear;
 // falls before the input goes back in, in dB.
 constexpr double tankEnergySeconds = 0.05;
 constexpr double ceilingHysteresisDb = 1.0;
+
+// Preserve the 48 kHz voicing of bright Tone settings. A bilinear one-pole's loss at 8 kHz
+// depends on the ratio of the prewarped gains there and at its corner. Keep that ratio
+// fixed across rates. At and below 8 kHz retain the dial's exact corner.
+double tankCorner (double tone, double rate)
+{
+    constexpr double referenceRate = 48000.0;
+    constexpr double anchor = 8000.0;
+    if (tone <= anchor || rate == referenceRate || rate <= 2.0 * anchor)
+        return tone;
+    const double ratio = plugkit::prewarpedGain (tone, referenceRate) / plugkit::prewarpedGain (anchor, referenceRate);
+    return rate / std::numbers::pi * std::atan (ratio * plugkit::prewarpedGain (anchor, rate));
+}
 
 double octavesOf (double hz) { return std::log2 (hz); }
 
@@ -163,7 +177,11 @@ void Engine::apply (bool snap)
         tank.setCrossovers (crossovers.first, crossovers.second);
         shapedCrossovers = crossovers;
     }
-    tank.setHighCut (current.toneHz);
+    if (snap || current.toneHz != shapedTone)
+    {
+        tank.setHighCut (tankCorner (current.toneHz, sampleRate));
+        shapedTone = current.toneHz;
+    }
     tank.setLossless (current.freeze || infinite);
     const auto character = characterVoicing (current.character);
     tank.setModulation (character.modulation * plugkit::maxTankModulationMs * v.modulationScale, v.modulationHz);

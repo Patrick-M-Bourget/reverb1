@@ -109,7 +109,7 @@ TEST_CASE ("Short Hall decay and residual peak at the reported end", "[.measurem
     }
 }
 
-TEST_CASE ("Hall high band with Tone off and at the host maximum", "[.measurement]")
+TEST_CASE ("Hall high band with Tone off and at the host maximum")
 {
     constexpr double decay = 2.5;
     for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
@@ -123,8 +123,9 @@ TEST_CASE ("Hall high band with Tone off and at the host maximum", "[.measuremen
             INFO (rate << " Hz, Tone " << tone << " Hz: high RT60 " << high << " s");
             CHECK (std::isfinite (high));
             CHECK (high > 0.0);
-            if (tone == 0.0)
-                CHECK (std::abs (high / decay - 1.0) < 0.1);
+            // Match the existing 48 kHz decay at the bright end of Tone.
+            const double reference = tone == 0.0 ? decay : 2.28;
+            CHECK (std::abs (high / reference - 1.0) < 0.05);
         }
 }
 
