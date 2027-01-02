@@ -1784,6 +1784,76 @@ TEST_CASE ("Field preserves the post EQ: Band 2's settings and undo step survive
     CHECK (host.processor.session().editHistory().undoSteps() == steps);
 }
 
+TEST_CASE ("Field hits keep ageing through Frequency and return during uninterrupted playback", "[reverb67]")
+{
+    Editor host;
+    auto& body = bodyOf (host);
+    auto& picture = body.visualizer();
+    click (body.viewSwitch().segment (2));
+    settleSpan (host);
+    REQUIRE (picture.view() == View::field);
+    REQUIRE (picture.hits().empty());
+
+    // Prepare once, then feed the same processor continuously. playHits would re-prepare the Engine on every call.
+    constexpr int block = 960;
+    constexpr double tickSeconds = 0.02;
+    host.fixTickSeconds (tickSeconds);
+    host.processor.prepareToPlay (48000.0, block);
+    juce::AudioBuffer<float> buffer (std::max (host.processor.getTotalNumInputChannels(), host.processor.getTotalNumOutputChannels()), block);
+    juce::MidiBuffer midi;
+    const int mainChannels = host.processor.getMainBusNumInputChannels();
+    auto playBlock = [&] (bool hit) {
+        buffer.clear();
+        if (hit)
+            for (int i = 0; i < block; ++i)
+                for (int ch = 0; ch < mainChannels; ++ch)
+                    buffer.setSample (ch, i, static_cast<float> (0.5 * std::sin (2.0 * std::numbers::pi * 440.0 * i / 48000.0)));
+        const int before = host.editorTick().count();
+        host.processor.processBlock (buffer, midi);
+        REQUIRE (host.settleUntil ([&] { return host.editorTick().count() > before; }));
+    };
+
+    const auto settings = host.processor.heldSettings();
+    const int steps = host.processor.session().editHistory().undoSteps();
+
+    playBlock (true);
+    REQUIRE (picture.hits().size() == 1);
+    const double originalAge = picture.hits().front();
+    const int originalTick = host.editorTick().count();
+
+    click (body.viewSwitch().segment (3));
+    REQUIRE (host.settleUntil ([&] { return picture.view() == View::frequency && picture.eq().display().isVisible(); }));
+
+    // Twenty silent blocks allow the input follower to fall below the first hit, while the existing tail keeps
+    // playing. Count actual editor ticks, not wall time or an assumed one timer callback per audio block.
+    for (int i = 0; i < 20; ++i)
+        playBlock (false);
+    REQUIRE (picture.hits().size() == 1);
+    const auto expectedAge = [&] { return originalAge + tickSeconds * (host.editorTick().count() - originalTick); };
+    CHECK_THAT (picture.hits().front(), WithinAbs (expectedAge(), 1.0e-8));
+    CHECK (picture.hits().front() > originalAge);
+
+    // An onset while Frequency shows must be retained too, not just the one recorded before entering it.
+    playBlock (true);
+    REQUIRE (picture.hits().size() == 2);
+    CHECK_THAT (picture.hits().front(), WithinAbs (expectedAge(), 1.0e-8));
+    CHECK (picture.hits().back() < picture.hits().front());
+    const auto agesInFrequency = picture.hits();
+    const int frequencyTick = host.editorTick().count();
+
+    click (body.viewSwitch().segment (2));
+    REQUIRE (host.settleUntil ([&] { return picture.view() == View::field && ! picture.eq().display().isVisible(); }));
+    playBlock (false);
+    REQUIRE (picture.hits().size() == agesInFrequency.size());
+    const double elapsed = tickSeconds * (host.editorTick().count() - frequencyTick);
+    REQUIRE (elapsed > 0.0);
+    for (std::size_t i = 0; i < agesInFrequency.size(); ++i)
+        CHECK_THAT (picture.hits()[i], WithinAbs (agesInFrequency[i] + elapsed, 1.0e-8));
+
+    CHECK (host.processor.heldSettings() == settings);
+    CHECK (host.processor.session().editHistory().undoSteps() == steps);
+}
+
 TEST_CASE ("Frequency shows what plays: the input's spectrum and the reverb's, from the moment the view opens")
 {
     Editor host;

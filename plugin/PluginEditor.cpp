@@ -10,7 +10,7 @@ namespace
 plugkit::ui::OutputPopover::Options outputPopoverOptions()
 {
     plugkit::ui::OutputPopover::Options options;
-    options.autoGainTooltip = "Auto Gain: brings the output back to the input's loudness, so the reverb is heard without a loudness bias";
+    options.autoGainHelp = "Brings the output back to the input's loudness, so the reverb is heard without a loudness bias";
     return options;
 }
 
